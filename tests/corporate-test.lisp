@@ -90,29 +90,23 @@ audience = \"demiurge-session\"
                  ("cn" "readers")
                  ("member" "cn=alice,ou=people,dc=example,dc=com"))))))
 
-(defun %memory-corporate (tmp &key config tenant ldap-directory
-                              oidc-discovery oidc-jwks oidc-key
-                              oidc-algorithms token-exchange
-                              group-role-map role-grants)
-  (make-corporate-profile
-   :data-dir tmp
-   :config (or config (current-demiurge-config))
-   :tenant (or tenant "acme")
-   :force-recording t
-   :journal (task-protocol:make-in-memory-journal)
-   :session-store (conv:make-in-memory-conversation-store)
-   :rag-store (rag-backend-memory:make-memory-vector-store)
-   :chunker (rag-backend-text:make-recursive-character-chunker
-             :size 200 :overlap 20)
-   :ldap-directory ldap-directory
-   :oidc-discovery oidc-discovery
-   :oidc-jwks oidc-jwks
-   :oidc-key oidc-key
-   :oidc-algorithms (or oidc-algorithms '("HS256"))
-   :token-exchange token-exchange
-   :group-role-map group-role-map
-   :role-grants role-grants
-   :session-secret (%corporate-hs-key)))
+(defun %memory-corporate (tmp &rest keys &key config tenant oidc-algorithms &allow-other-keys)
+  "An in-memory corporate profile; KEYS go to MAKE-CORPORATE-PROFILE."
+  (apply #'make-corporate-profile
+         :data-dir tmp
+         :config (or config (current-demiurge-config))
+         :tenant (or tenant "acme")
+         :force-recording t
+         :journal (task-protocol:make-in-memory-journal)
+         :session-store (conv:make-in-memory-conversation-store)
+         :rag-store (rag-backend-memory:make-memory-vector-store)
+         :chunker (rag-backend-text:make-recursive-character-chunker
+                   :size 200 :overlap 20)
+         :oidc-algorithms (or oidc-algorithms '("HS256"))
+         :session-secret (%corporate-hs-key)
+         (loop for (k v) on keys by #'cddr
+               unless (member k '(:config :tenant :oidc-algorithms))
+                 collect k and collect v)))
 
 (deftest corporate-config-parses-issuer-dsn-tenant
   (let ((cfg (%corporate-cfg)))
@@ -377,6 +371,11 @@ The KS runs on a KSAR worker; the principal is bound here."
         (let* ((cb (funcall app
                             (list :request-method :get
                                   :path-info "/callback"
+                                  :headers (let ((ht (make-hash-table :test #'equal))
+                                                 (set-cookie (getf (second login) :set-cookie)))
+                                             (setf (gethash "cookie" ht)
+                                                   (subseq set-cookie 0 (position #\; set-cookie)))
+                                             ht)
                                   :query-string
                                   (format nil "code=abc&state=~a&id_token=~a"
                                           (quri:url-encode state)
@@ -401,17 +400,127 @@ The KS runs on a KSAR worker; the principal is bound here."
             (ok (search "Secure" cookie)
                 "production session cookie is Secure")))))))
 
+;;; The callback (#37): the state must be one this app issued to this browser,
+;;; it works once, and it is checked before the token is read.
+
+(defun %oidc-app (tmp &rest keys)
+  "→ (values app exchanges): EXCHANGES a function, the codes exchanged so far."
+  (let ((codes '()))
+    (values (wrap-corporate-auth
+             (constantly '(200 () ("ok")))
+             (apply #'%memory-corporate tmp
+                    :config (%corporate-cfg)
+                    :oidc-discovery (oauth2:parse-oidc-discovery *corporate-oidc-discovery-json*)
+                    :oidc-key (%corporate-hs-key)
+                    :token-exchange (lambda (code profile)
+                                      (declare (ignore profile))
+                                      (push code codes)
+                                      nil)
+                    keys))
+            (lambda () codes))))
+
+(defun %oidc-start (app)
+  "GET /login → (values state nonce cookie set-cookie), COOKIE the pair the browser keeps."
+  (let* ((login (funcall app '(:request-method :get :path-info "/login" :url-scheme :http
+                               :server-name "app.example" :server-port 80)))
+         (query (quri:uri-query-params (quri:uri (getf (second login) :location))))
+         (set-cookie (getf (second login) :set-cookie)))
+    (values (cdr (assoc "state" query :test #'string=))
+            (cdr (assoc "nonce" query :test #'string=))
+            (and set-cookie (subseq set-cookie 0 (position #\; set-cookie)))
+            set-cookie)))
+
+(defun %oidc-finish (app cookie &rest query)
+  "GET /callback with the QUERY fields (name value …) and COOKIE."
+  (let ((headers (make-hash-table :test #'equal)))
+    (when cookie (setf (gethash "cookie" headers) cookie))
+    (funcall app (list :request-method :get :path-info "/callback" :headers headers
+                       :query-string (format nil "~{~A=~A~^&~}" query)))))
+
+(defun %refused-callback-p (response)
+  (and (= 400 (first response))
+       (null (getf (second response) :set-cookie))))
+
+(deftest corporate-oidc-callback-refuses-a-state-it-did-not-issue
+  (with-tmp-dir (tmp)
+    (multiple-value-bind (app exchanges) (%oidc-app tmp)
+      (multiple-value-bind (state nonce cookie) (%oidc-start app)
+        (declare (ignore state))
+        (let ((token (%corporate-id-token :nonce nonce)))
+          (ok (%refused-callback-p (%oidc-finish app cookie "code" "x" "id_token" token)) "no state")
+          (ok (%refused-callback-p (%oidc-finish app cookie "code" "x" "state" "" "id_token" token))
+              "an empty state")
+          (ok (%refused-callback-p (%oidc-finish app cookie "code" "x" "state" "made-up"
+                                                 "id_token" token))
+              "a state never issued")
+          (ok (%refused-callback-p (%oidc-finish app "demiurge_login_made-up=1" "code" "x"
+                                                 "state" "made-up" "id_token" token))
+              "a state never issued, with a cookie for it")
+          (ok (%refused-callback-p (%oidc-finish app cookie "code" "x" "state" "made-up")))
+          (ok (null (funcall exchanges)) "no code was exchanged"))))))
+
+(deftest corporate-oidc-callback-is-for-the-browser-that-logged-in
+  (with-tmp-dir (tmp)
+    (multiple-value-bind (app exchanges) (%oidc-app tmp)
+      (multiple-value-bind (state nonce cookie set-cookie) (%oidc-start app)
+        (let ((token (%corporate-id-token :nonce nonce)))
+          (ok (search "HttpOnly" set-cookie))
+          (ok (search "SameSite=Lax" set-cookie) "sent on the redirect back from the issuer")
+          (ok (search "Secure" set-cookie))
+          (ok (%refused-callback-p (%oidc-finish app nil "code" "x" "state" state "id_token" token))
+              "another browser, no cookie: a login link made by someone else")
+          (ok (%refused-callback-p (%oidc-finish app (nth-value 2 (%oidc-start app))
+                                                 "code" "x" "state" state "id_token" token))
+              "another browser with its own login under way")
+          (ok (null (funcall exchanges)))
+          (ok (= 302 (first (%oidc-finish app cookie "code" "x" "state" state "id_token" token)))
+              "the refusals did not use up the state"))))))
+
+(deftest corporate-oidc-callback-uses-a-state-once
+  (with-tmp-dir (tmp)
+    (let ((app (%oidc-app tmp)))
+      (multiple-value-bind (state nonce cookie) (%oidc-start app)
+        (let ((token (%corporate-id-token :nonce nonce)))
+          (flet ((finish () (%oidc-finish app cookie "code" "x" "state" state "id_token" token)))
+            (ok (= 302 (first (finish))))
+            (ok (%refused-callback-p (finish)) "the second time")))))))
+
+(deftest corporate-oidc-two-logins-in-one-browser
+  (with-tmp-dir (tmp)
+    (let ((app (%oidc-app tmp)))
+      (multiple-value-bind (state-1 nonce-1 cookie-1) (%oidc-start app)
+        (multiple-value-bind (state-2 nonce-2 cookie-2) (%oidc-start app)
+          (let ((cookies (format nil "~A; ~A" cookie-1 cookie-2)))
+            (ok (= 302 (first (%oidc-finish app cookies "code" "x" "state" state-1
+                                            "id_token" (%corporate-id-token :nonce nonce-1)))))
+            (ok (= 302 (first (%oidc-finish app cookies "code" "x" "state" state-2
+                                            "id_token" (%corporate-id-token :nonce nonce-2)))))))))))
+
+(deftest corporate-oidc-callback-always-checks-the-nonce
+  (with-tmp-dir (tmp)
+    (let ((app (%oidc-app tmp)))
+      (multiple-value-bind (state nonce cookie) (%oidc-start app)
+        (ok (signals (%oidc-finish app cookie "code" "x" "state" state
+                                   "id_token" (%corporate-id-token :nonce "other"))
+                     'oauth2:oidc-claim-error))
+        (ok (%refused-callback-p (%oidc-finish app cookie "code" "x" "state" state
+                                               "id_token" (%corporate-id-token :nonce nonce)))
+            "the failed attempt used the state")))))
+
+(deftest corporate-oidc-login-expires
+  (with-tmp-dir (tmp)
+    (let ((app (%oidc-app tmp :oidc-login-ttl 0)))
+      (multiple-value-bind (state nonce cookie) (%oidc-start app)
+        (ok (%refused-callback-p (%oidc-finish app cookie "code" "x" "state" state
+                                               "id_token" (%corporate-id-token :nonce nonce))))))))
+
 (deftest corporate-oidc-callback-refuses-a-token-without-iat
   (with-tmp-dir (tmp)
-    (let* ((profile (%memory-corporate tmp :config (%corporate-cfg)
-                                           :oidc-key (%corporate-hs-key)))
-           (app (wrap-corporate-auth (constantly '(200 () ("ok"))) profile)))
-      (setf (gethash "s1" (demiurge::corporate-profile-pending profile)) '(:nonce "n1"))
-      (ok (signals (funcall app (list :request-method :get :path-info "/callback"
-                                      :query-string
-                                      (format nil "code=abc&state=s1&id_token=~a"
-                                              (%corporate-id-token :iat nil))))
-                   'oauth2:oidc-claim-error)))))
+    (let ((app (%oidc-app tmp)))
+      (multiple-value-bind (state nonce cookie) (%oidc-start app)
+        (ok (signals (%oidc-finish app cookie "code" "abc" "state" state
+                                   "id_token" (%corporate-id-token :iat nil :nonce nonce))
+                     'oauth2:oidc-claim-error))))))
 
 (deftest corporate-tenant-isolation-error
   (with-tenant "acme"

@@ -25,6 +25,9 @@
 (defvar *oidc-token-exchange-fn* nil
   "Optional (lambda (code profile) id-token-string) (tests).")
 
+(defparameter +default-oidc-login-ttl+ 600
+  "Seconds a started OIDC login stays pending.")
+
 (defclass corporate-profile (deployment-profile)
   ((tenant :initarg :tenant :accessor profile-tenant :initform "default")
    (oidc-discovery :initarg :oidc-discovery
@@ -75,6 +78,10 @@
    (pending :initarg :pending
             :accessor corporate-profile-pending
             :initform (make-hash-table :test #'equal))
+   (oidc-login-ttl :initarg :oidc-login-ttl
+                   :accessor corporate-profile-oidc-login-ttl
+                   :initform +default-oidc-login-ttl+
+                   :documentation "Seconds from /login within which /callback is accepted.")
    (migrate-directory :initarg :migrate-directory
                       :accessor corporate-profile-migrate-directory
                       :initform nil)
@@ -861,7 +868,8 @@ CATALOGUE-FOR-REQUEST of the request that makes it."
                                  skill-store (require-hitl-p nil)
                                  tenant
                                  oidc-discovery oidc-jwks oidc-http oidc-key
-                                 oidc-algorithms token-exchange session-secret
+                                 oidc-algorithms (oidc-login-ttl +default-oidc-login-ttl+)
+                                 token-exchange session-secret
                                  session-kid session-keys session-issuer
                                  session-audience previous-secret previous-kid
                                  insecure-local-p
@@ -927,6 +935,8 @@ CATALOGUE-FOR-REQUEST of the request that makes it."
                      :oidc-http oidc-http
                      :oidc-key oidc-key
                      :oidc-algorithms (or oidc-algorithms '("RS256"))
+                     :oidc-login-ttl
+                     oidc-login-ttl
                      :token-exchange token-exchange
                      :session-secret secret
                      :session-kid kid
@@ -1164,6 +1174,50 @@ CATALOGUE-FOR-REQUEST of the request that makes it."
         (%redirect "/login")
         '(401 (:content-type "text/plain; charset=utf-8") ("unauthorized")))))
 
+(defvar *pending-logins-lock* (bt2:make-lock :name "demiurge-pending-logins")
+  "Guards every profile's pending table: /login and /callback run on server threads.")
+
+(defun %login-cookie-name (state)
+  "The cookie that ties STATE to the browser that asked for it. One per login, so
+two tabs, or a page and its favicon, do not replace each other's."
+  (format nil "demiurge_login_~a" state))
+
+(defun %login-cookie-header (profile state)
+  "SameSite=Lax: the issuer's redirect back is a cross-site top-level GET."
+  (format nil "~a=1; Path=/callback; Max-Age=~d; HttpOnly; SameSite=Lax~:[; Secure~;~]"
+          (%login-cookie-name state)
+          (corporate-profile-oidc-login-ttl profile)
+          (corporate-profile-insecure-local-p profile)))
+
+(defun %pending-login-live-p (profile pending)
+  (< (jwt:unix-time)
+     (+ (getf pending :created) (corporate-profile-oidc-login-ttl profile))))
+
+(defun %add-pending-login (profile state pending)
+  "Record PENDING under STATE, and drop the logins that expired."
+  (let ((table (corporate-profile-pending profile)))
+    (bt2:with-lock-held (*pending-logins-lock*)
+      (loop for old being the hash-keys of table using (hash-value login)
+            unless (%pending-login-live-p profile login)
+              collect old into expired
+            finally (dolist (old expired) (remhash old table)))
+      (setf (gethash state table) pending))))
+
+(defun %take-pending-login (profile env state)
+  "The pending login of STATE, removed: each state works once. NIL when STATE is
+missing, was never issued, was used, expired, or belongs to another browser (no
+login cookie; the login then stays pending for its own browser)."
+  (when (and state
+             (assoc (%login-cookie-name state) (%parse-cookies (%header env "cookie"))
+                    :test #'string=))
+    (let* ((table (corporate-profile-pending profile))
+           (pending (bt2:with-lock-held (*pending-logins-lock*)
+                      (prog1 (gethash state table)
+                        (remhash state table)))))
+      (and pending
+           (%pending-login-live-p profile pending)
+           pending))))
+
 (defun %oidc-login (profile env)
   (let* ((cfg (profile-config profile))
          (discovery (%ensure-oidc-discovery profile))
@@ -1179,13 +1233,14 @@ CATALOGUE-FOR-REQUEST of the request that makes it."
                   :authorize-url (oauth2:oidc-authorization-endpoint discovery)
                   :token-url (oauth2:oidc-token-endpoint discovery))))
       (oauth2:apply-oidc-discovery! auth discovery)
-      (let ((url (oauth2:oidc-authorization-url auth :pkce t)))
-        (setf (gethash (oauth2:oauth2-state auth)
-                       (corporate-profile-pending profile))
-              (list :nonce (oauth2:oauth2-nonce auth)
-                    :verifier (oauth2:oauth2-code-verifier auth)
-                    :auth auth))
-        (%redirect url)))))
+      (let* ((url (oauth2:oidc-authorization-url auth :pkce t))
+             (state (oauth2:oauth2-state auth)))
+        (%add-pending-login profile state
+                            (list :nonce (oauth2:oauth2-nonce auth)
+                                  :verifier (oauth2:oauth2-code-verifier auth)
+                                  :created (jwt:unix-time)
+                                  :auth auth))
+        (%redirect url (%login-cookie-header profile state))))))
 
 (defun %exchange-id-token (profile code)
   (let ((fn (or (corporate-profile-token-exchange profile)
@@ -1194,40 +1249,43 @@ CATALOGUE-FOR-REQUEST of the request that makes it."
       (funcall fn code profile))))
 
 (defun %oidc-callback (profile env)
+  "The issuer's redirect back. The state comes first: unless it is a login this
+browser started, 400, and neither the code nor the token is looked at (login
+CSRF, #37). The token must then carry that login's nonce."
   (let* ((qs (%parse-query (or (getf env :query-string) "")))
-         (code (cdr (assoc "code" qs :test #'string=)))
-         (state (cdr (assoc "state" qs :test #'string=)))
-         (id-token (or (cdr (assoc "id_token" qs :test #'string=))
-                       (%exchange-id-token profile code)))
-         (pending (and state
-                       (gethash state (corporate-profile-pending profile))))
-         (cfg (profile-config profile))
-         (issuer (and cfg (demiurge-config-corporate-oidc-issuer cfg)))
-         (audience (and cfg (demiurge-config-corporate-oidc-client-id cfg))))
-    (unless id-token
+         (pending (%take-pending-login profile env (cdr (assoc "state" qs :test #'string=)))))
+    (unless pending
       (return-from %oidc-callback
         '(400 (:content-type "text/plain; charset=utf-8")
-          ("missing id_token"))))
-    (when state
-      (remhash state (corporate-profile-pending profile)))
-    (multiple-value-bind (claims header)
-        (oauth2:validate-id-token
-         id-token
-         :algorithms (corporate-profile-oidc-algorithms profile)
-         :jwks (corporate-profile-oidc-jwks profile)
-         :key (corporate-profile-oidc-key profile)
-         :issuer issuer
-         :audience audience
-         :nonce (getf pending :nonce)
-         :http (or (corporate-profile-oidc-http profile) *oidc-http-fn*))
-      (declare (ignore header))
-      (let* ((sub (cdr (assoc "sub" claims :test #'string=)))
-             (tenant (or (cdr (assoc "tenant" claims :test #'string=))
-                         (profile-tenant profile)
-                         "default"))
-             (roles (resolve-principal-roles profile sub claims))
-             (cookie (%encode-session-cookie profile sub tenant roles)))
-        (%redirect "/" (%set-cookie-header cookie profile))))))
+          ("no such login in progress; start again at /login"))))
+    (let* ((code (cdr (assoc "code" qs :test #'string=)))
+           (id-token (or (cdr (assoc "id_token" qs :test #'string=))
+                         (%exchange-id-token profile code)))
+           (cfg (profile-config profile))
+           (issuer (and cfg (demiurge-config-corporate-oidc-issuer cfg)))
+           (audience (and cfg (demiurge-config-corporate-oidc-client-id cfg))))
+      (unless id-token
+        (return-from %oidc-callback
+          '(400 (:content-type "text/plain; charset=utf-8")
+            ("missing id_token"))))
+      (multiple-value-bind (claims header)
+          (oauth2:validate-id-token
+           id-token
+           :algorithms (corporate-profile-oidc-algorithms profile)
+           :jwks (corporate-profile-oidc-jwks profile)
+           :key (corporate-profile-oidc-key profile)
+           :issuer issuer
+           :audience audience
+           :nonce (getf pending :nonce)
+           :http (or (corporate-profile-oidc-http profile) *oidc-http-fn*))
+        (declare (ignore header))
+        (let* ((sub (cdr (assoc "sub" claims :test #'string=)))
+               (tenant (or (cdr (assoc "tenant" claims :test #'string=))
+                           (profile-tenant profile)
+                           "default"))
+               (roles (resolve-principal-roles profile sub claims))
+               (cookie (%encode-session-cookie profile sub tenant roles)))
+          (%redirect "/" (%set-cookie-header cookie profile)))))))
 
 (defun wrap-corporate-auth (app profile)
   "OIDC login middleware. /healthz and /readyz stay unauthenticated.

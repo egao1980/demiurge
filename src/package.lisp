@@ -2,6 +2,7 @@
   (:use #:cl)
   (:nicknames #:stack-demiurge)
   (:local-nicknames (#:bb #:blackboard-protocol)
+                    (#:bt2 #:bordeaux-threads-2)
                     (#:bbj #:blackboard-journal)
                     (#:cap #:capability-protocol)
                     (#:agent #:ai-agent-protocol)
