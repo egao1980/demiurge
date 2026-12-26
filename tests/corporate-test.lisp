@@ -14,12 +14,14 @@
   "secret-key-123456789012345678901234")
 
 (defun %corporate-id-token (&key (iss "https://idp.example")
-                                 (aud "app")
-                                 (nonce "n1")
-                                 (sub "alice")
-                                 (tenant "acme")
-                                 (exp (+ (jwt:unix-time) 3600))
-                                 (kid "k1"))
+                              (aud "app")
+                              (nonce "n1")
+                              (sub "alice")
+                              (tenant "acme")
+                              (iat (jwt:unix-time))
+                              (exp (+ (jwt:unix-time) 3600))
+                              (kid "k1"))
+  "IAT NIL: a token without the claim."
   (jwt:encode
    :hs256 (%corporate-hs-key)
    `(("iss" . ,iss)
@@ -27,6 +29,7 @@
      ("nonce" . ,nonce)
      ("sub" . ,sub)
      ("tenant" . ,tenant)
+     ,@(when iat `(("iat" . ,iat)))
      ("exp" . ,exp))
    :headers `(("kid" . ,kid))))
 
@@ -182,6 +185,120 @@ issuer = \"https://file.example\"
       (ok (stringp (cap:invoke-operation prin-cap 'lookup-symbol "car"))
           "granted op still invokes on the inner capability"))))
 
+(defclass counting-comm (cap:communication-capability)
+  ((sent :initform 0 :accessor sent-count)))
+
+(defmethod cap:send-message ((cap counting-comm) to body &key)
+  (declare (ignore to body))
+  (incf (sent-count cap)))
+
+(deftest refused-operation-does-not-run-and-is-recorded
+  (flet ((catalogue (cap)
+           (let ((catalogue (cap:make-catalogue :world)))
+             (cap:register-capability catalogue cap)
+             catalogue)))
+    (testing "a role without the grant"
+      (let* ((demiurge::*capability-denial-audit* nil)
+             (cap (make-instance 'counting-comm))
+             (filtered (filter-catalogue-for-roles
+                        (catalogue cap) '("reader") '(("reader" . ("lookup-symbol")))
+                        :principal "alice" :tenant "acme"))
+             (tool (first (catalogue-function-tools (catalogue cap)))))
+        (ok (signals (cap:invoke-operation (cap:get-capability filtered :communication)
+                                           'cap:send-message "bob" "hi")
+                     'capability-denied))
+        (ok (zerop (sent-count cap)))
+        (ok (= 1 (length demiurge::*capability-denial-audit*)))
+        (ok (null (catalogue-function-tools filtered)) "no tool for a refused operation")
+        (ok tool "the unfiltered catalogue has the tool")))
+    (testing "a trial catalogue without side effects"
+      (let* ((cap (make-instance 'counting-comm))
+             (restricted (make-restricted-catalogue (catalogue cap))))
+        (ok (signals (cap:invoke-operation (cap:get-capability restricted :communication)
+                                           'cap:send-message "bob" "hi")
+                     'cap:unknown-operation))
+        (ok (zerop (sent-count cap)))
+        (ok (= 1 (length (restricted-catalogue-recordings restricted))))))))
+
+(cap:defcapability :pager "A pager with one operation, which takes no arguments."
+  (:operation ring-pager () :doc "Ring the pager."))
+
+(defclass counting-pager (pager-capability)
+  ((rings :initform 0 :accessor ring-count)))
+
+(defmethod ring-pager ((cap counting-pager) &key)
+  (incf (ring-count cap)))
+
+(defun %rings-in-expert-run (tmp &key grants principal roles principal-catalogue
+                                   (call (lambda (domain)
+                                           (run-expert domain :trigger '(:prompt "ring")
+                                                              :timeout 10))))
+  "How often SEND-MESSAGE ran when the model of an expert's agent KS calls it.
+The KS runs on a KSAR worker; the principal is bound here."
+  (with-clean-registry
+    (let* ((cap (make-instance 'counting-pager))
+           (catalogue (cap:make-capability-catalogue
+                       :name :pagers :description "Pagers." :defined-names '(:pager)))
+           (llm (llm:make-mock-llm-backend
+                 :handler
+                 (lambda (backend turns &key &allow-other-keys)
+                   (declare (ignore backend))
+                   (if (eq :user (llm:llm-turn-role (car (last turns))))
+                       (llm:make-llm-response
+                        :parts (list (llm:make-llm-tool-call-part
+                                      :id "c1" :name "pager/ring-pager"
+                                      :arguments "{}"))
+                        :finish-reason :tool-use)
+                       (llm:make-llm-response
+                        :parts (list (llm:make-llm-text-part :text "done"))
+                        :finish-reason :stop)))))
+           (domain (progn
+                     (cap:register-capability catalogue cap)
+                     (make-expert-domain
+                      :name "grants-demo"
+                      :ks-set (list (make-agent-ks
+                                     :name 'grants
+                                     :agent (agent:make-ai-agent :name "grants"
+                                                                 :backend llm)))
+                      :profile (%memory-corporate tmp :role-grants grants)
+                      :catalogue catalogue))))
+      (let ((*principal* principal)
+            (*principal-roles* roles)
+            (*principal-catalogue* principal-catalogue))
+        (funcall call domain))
+      (ring-count cap))))
+
+(deftest role-grants-hold-on-the-ksar-worker
+  (with-tmp-dir (tmp)
+    (let ((grants '(("reader" . ("lookup-symbol")) ("writer" . ("ring-pager")))))
+      (ok (zerop (%rings-in-expert-run tmp :grants grants :principal "alice"
+                                           :roles '("reader")))
+          "a role without the grant")
+      (ok (= 1 (%rings-in-expert-run tmp :grants grants :principal "alice"
+                                         :roles '("writer")))
+          "a role with the grant")
+      (ok (zerop (%rings-in-expert-run
+                  tmp :principal "alice"
+                  :principal-catalogue (cap:make-catalogue :world)))
+          "a principal's own catalogue replaces the expert's"))))
+
+(deftest role-grants-hold-for-mcp-tools
+  (with-tmp-dir (tmp)
+    (let ((grants '(("reader" . ("lookup-symbol")) ("writer" . ("ring-pager"))))
+          ;; Not bound: the denial is recorded on the worker.
+          (before (length demiurge::*capability-denial-audit*)))
+      (flet ((rings (role)
+               (%rings-in-expert-run
+                tmp :grants grants :principal "alice" :roles (list role)
+                :call (lambda (domain)
+                        (handler-case
+                            (mcp:call-tool (make-expert-mcp-server domain)
+                                           "pager/ring-pager" (mcp:json-object))
+                          (error ()))))))
+        (ok (zerop (rings "reader")) "a role without the grant")
+        (ok (= (1+ before) (length demiurge::*capability-denial-audit*)) "the denial is recorded")
+        (ok (= 1 (rings "writer")) "a role with the grant")))))
+
 (deftest corporate-ldap-group-role-map
   (let* ((dir (%corporate-ldap))
          (groups (ldap-groups-for-dn
@@ -283,6 +400,18 @@ issuer = \"https://file.example\"
                 "authenticated GET /feedback is 404, not a login redirect")
             (ok (search "Secure" cookie)
                 "production session cookie is Secure")))))))
+
+(deftest corporate-oidc-callback-refuses-a-token-without-iat
+  (with-tmp-dir (tmp)
+    (let* ((profile (%memory-corporate tmp :config (%corporate-cfg)
+                                           :oidc-key (%corporate-hs-key)))
+           (app (wrap-corporate-auth (constantly '(200 () ("ok"))) profile)))
+      (setf (gethash "s1" (demiurge::corporate-profile-pending profile)) '(:nonce "n1"))
+      (ok (signals (funcall app (list :request-method :get :path-info "/callback"
+                                      :query-string
+                                      (format nil "code=abc&state=s1&id_token=~a"
+                                              (%corporate-id-token :iat nil))))
+                   'oauth2:oidc-claim-error)))))
 
 (deftest corporate-tenant-isolation-error
   (with-tenant "acme"

@@ -42,27 +42,31 @@
              (copy-list (cap:capability-operations
                          (restricted-capability-inner cap)))))
 
+;; :AROUND, so that the call is recorded: the library refuses an operation
+;; missing from CAPABILITY-OPERATIONS before any primary method runs
+;; (capability-protocol 0.5.0).
+(defmethod cap:invoke-operation :around ((cap restricted-capability) op-name &rest args)
+  (when (member op-name (restricted-capability-removed cap)
+                :test (lambda (a b)
+                        (string-equal (string a) (string b))))
+    (let ((rec (restricted-capability-record cap)))
+      (when rec
+        (push (list :capability (cap:capability-name cap)
+                    :op op-name
+                    :args args)
+              (cdr rec))))
+    (restart-case
+        (error 'cap:unknown-operation :capability cap :name op-name)
+      (use-value (value)
+        :report "Use a supplied stub result"
+        (return-from cap:invoke-operation value))
+      (skip ()
+        :report "Skip the removed operation"
+        (return-from cap:invoke-operation nil))))
+  (call-next-method))
+
 (defmethod cap:invoke-operation ((cap restricted-capability) op-name &rest args)
-  (let ((removed (member op-name (restricted-capability-removed cap)
-                         :test (lambda (a b)
-                                 (string-equal (string a) (string b))))))
-    (when removed
-      (let ((rec (restricted-capability-record cap)))
-        (when rec
-          (push (list :capability (cap:capability-name cap)
-                      :op op-name
-                      :args args)
-                (cdr rec))))
-      (restart-case
-          (error 'cap:unknown-operation :capability cap :name op-name)
-        (use-value (value)
-          :report "Use a supplied stub result"
-          (return-from cap:invoke-operation value))
-        (skip ()
-          :report "Skip the removed operation"
-          (return-from cap:invoke-operation nil))))
-    (apply #'cap:invoke-operation
-           (restricted-capability-inner cap) op-name args)))
+  (apply #'cap:invoke-operation (restricted-capability-inner cap) op-name args))
 
 (defclass restricted-catalogue (cap:capability-catalogue)
   ((recordings :initform (cons :recordings nil)

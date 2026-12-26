@@ -54,7 +54,7 @@
   "Catalogue tools + ask_expert + record_feedback + workspace:// when available."
   (check-type domain expert-domain)
   (let ((server (wire.mcp:make-mcp-server-from-catalogue
-                 (expert-catalogue domain)
+                 (make-request-catalogue domain)
                  :blackboard blackboard
                  :name (or name (expert-name domain))
                  :version "0.3.1"
