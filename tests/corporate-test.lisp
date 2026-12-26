@@ -182,6 +182,41 @@ issuer = \"https://file.example\"
       (ok (stringp (cap:invoke-operation prin-cap 'lookup-symbol "car"))
           "granted op still invokes on the inner capability"))))
 
+(defclass counting-comm (cap:communication-capability)
+  ((sent :initform 0 :accessor sent-count)))
+
+(defmethod cap:send-message ((cap counting-comm) to body &key)
+  (declare (ignore to body))
+  (incf (sent-count cap)))
+
+(deftest refused-operation-does-not-run-and-is-recorded
+  (flet ((catalogue (cap)
+           (let ((catalogue (cap:make-catalogue :world)))
+             (cap:register-capability catalogue cap)
+             catalogue)))
+    (testing "a role without the grant"
+      (let* ((demiurge::*capability-denial-audit* nil)
+             (cap (make-instance 'counting-comm))
+             (filtered (filter-catalogue-for-roles
+                        (catalogue cap) '("reader") '(("reader" . ("lookup-symbol")))
+                        :principal "alice" :tenant "acme"))
+             (tool (first (catalogue-function-tools (catalogue cap)))))
+        (ok (signals (cap:invoke-operation (cap:get-capability filtered :communication)
+                                           'cap:send-message "bob" "hi")
+                     'capability-denied))
+        (ok (zerop (sent-count cap)))
+        (ok (= 1 (length demiurge::*capability-denial-audit*)))
+        (ok (null (catalogue-function-tools filtered)) "no tool for a refused operation")
+        (ok tool "the unfiltered catalogue has the tool")))
+    (testing "a trial catalogue without side effects"
+      (let* ((cap (make-instance 'counting-comm))
+             (restricted (make-restricted-catalogue (catalogue cap))))
+        (ok (signals (cap:invoke-operation (cap:get-capability restricted :communication)
+                                           'cap:send-message "bob" "hi")
+                     'cap:unknown-operation))
+        (ok (zerop (sent-count cap)))
+        (ok (= 1 (length (restricted-catalogue-recordings restricted))))))))
+
 (deftest corporate-ldap-group-role-map
   (let* ((dir (%corporate-ldap))
          (groups (ldap-groups-for-dn

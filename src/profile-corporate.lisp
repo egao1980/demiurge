@@ -341,7 +341,11 @@
                           (cap:capability-name cap)))
    (copy-list (cap:capability-operations (granted-capability-inner cap)))))
 
-(defmethod cap:invoke-operation ((cap granted-capability) op-name &rest args)
+;; :AROUND, so that the refusal is recorded: the library refuses an operation
+;; missing from CAPABILITY-OPERATIONS before any primary method runs
+;; (capability-protocol 0.5.0).
+(defmethod cap:invoke-operation :around ((cap granted-capability) op-name &rest args)
+  (declare (ignore args))
   (unless (operation-granted-p op-name
                                (granted-capability-allowed-ops cap)
                                (cap:capability-name cap))
@@ -366,6 +370,9 @@
       (use-value (value)
         :report "Use a supplied result instead"
         (return-from cap:invoke-operation value))))
+  (call-next-method))
+
+(defmethod cap:invoke-operation ((cap granted-capability) op-name &rest args)
   (apply #'cap:invoke-operation (granted-capability-inner cap) op-name args))
 
 (defun make-principal-catalogue (source &key allowed-ops principal roles tenant)
