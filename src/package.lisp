@@ -267,7 +267,8 @@
    #:session-cookie-header
    #:parse-postgres-dsn
    #:postgres-claimable-lease-sql
-   #:claim-task-postgres)
+   #:claim-task-postgres
+   #:make-request-catalogue)
   (:documentation
    "Expert-domain model + KSAR controller. Persistence is the task-protocol journal."))
 

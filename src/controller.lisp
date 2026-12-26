@@ -78,6 +78,11 @@
      (loop for (key value) on trigger by #'cddr
            do (bb:write-section blackboard key value)))))
 
+;;; CATALOGUE-FOR-REQUEST runs on the KSAR worker; without these it would see
+;;; no roles, and the expert's whole catalogue in place of the principal's.
+(dolist (variable '(*principal-roles* *principal-catalogue*))
+  (pushnew variable bb:*ksar-dynamic-variables*))
+
 (defun %bind-request-session (handler)
   "Close over the request-thread session. KSAR workers do not inherit specials."
   (if handler

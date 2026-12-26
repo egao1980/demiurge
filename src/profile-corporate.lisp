@@ -427,6 +427,47 @@
                                            :tenant *tenant*))))
       (and (expert-domain-p domain) (expert-catalogue domain))))
 
+(defclass request-capability (cap:capability)
+  ((inner :initarg :inner :reader request-capability-inner)
+   (domain :initarg :domain :reader request-capability-domain))
+  (:documentation "A capability of DOMAIN that runs as the catalogue of the current
+request grants it, for a server whose tools are made before the request."))
+
+(defmethod cap:capability-operations ((cap request-capability))
+  (cap:capability-operations (request-capability-inner cap)))
+
+(defmethod cap:invoke-operation :around ((cap request-capability) op-name &rest args)
+  (let ((granted (cap:get-capability
+                  (catalogue-for-request (request-capability-domain cap))
+                  (cap:capability-name cap))))
+    (cond
+      (granted (apply #'cap:invoke-operation granted op-name args))
+      (t
+       (record-capability-denial :capability cap :operation op-name
+                                 :principal *principal* :tenant *tenant*)
+       (error 'capability-denied
+              :capability cap :operation op-name
+              :principal *principal* :tenant *tenant*
+              :message (format nil "operation ~S is not granted" op-name))))))
+
+(defun make-request-catalogue (domain)
+  "DOMAIN's catalogue for a server: each call is checked against
+CATALOGUE-FOR-REQUEST of the request that makes it."
+  (let* ((source (expert-catalogue domain))
+         (copy (cap:make-capability-catalogue
+                :name (cap:catalogue-name source)
+                :description (cap:catalogue-description source)
+                :defined-names (copy-list (cap:catalogue-defined-names source)))))
+    (dolist (row (cap:list-capabilities source) copy)
+      (let ((inner (cap:get-capability source (getf row :name))))
+        (when inner
+          (cap:register-capability
+           copy (make-instance 'request-capability
+                               :name (cap:capability-name inner)
+                               :version (cap:capability-version inner)
+                               :description (cap:capability-description inner)
+                               :inner inner :domain domain)))))))
+
 ;;; ---------------------------------------------------------------------------
 ;;; LDAP group → role
 ;;; ---------------------------------------------------------------------------
