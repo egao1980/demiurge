@@ -80,8 +80,12 @@
     (cap:register-capability cat cap)
     (let ((tools (catalogue-function-tools cat)))
       (ok (plusp (length tools)))
-      (ok (find "communication/send-message" tools
-                :key #'llm:llm-tool-name :test #'equal)))))
+      (let ((tool (find "communication/send-message" tools
+                        :key #'llm:llm-tool-name :test #'equal)))
+        (ok tool)
+        (ok (equal '("communication/send-message" "*")
+                   (agent:tool-permission-resources tool "communication/send-message" "{}"))
+            "a deny rule on a specific resource asks")))))
 
 
 (deftest defexpert-agent-ks-writes-result

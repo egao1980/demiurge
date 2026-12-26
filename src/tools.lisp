@@ -42,6 +42,10 @@
     (agent:make-function-tool
      :name (%tool-name-for (cap:capability-name capability) op-name)
      :description (or (cap:capability-operation-doc op) "")
+     ;; its name, and "*": what the operation touches is the capability's to
+     ;; know, so a deny rule on a specific resource asks
+     :permission-resources (constantly
+                            (list (%tool-name-for (cap:capability-name capability) op-name) "*"))
      :handler (lambda (args)
                 (let* ((*operation-catalogue* catalogue)
                        (out (apply #'cap:invoke-operation
@@ -69,4 +73,9 @@
 (defun %maybe-mcp-source (peer)
   "MAKE-MCP-TOOL-SOURCE when PEER is supplied."
   (when peer
-    (agent.mcp:make-mcp-tool-source peer)))
+    (agent.mcp:make-mcp-tool-source
+     peer
+     ;; as a capability tool: the server knows what a call touches
+     :permission-resources (lambda (name arguments)
+                             (declare (ignore arguments))
+                             (list name "*")))))
