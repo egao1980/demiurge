@@ -199,11 +199,12 @@ ends after thirty days, with `unpair-member`, or with the service. Views with a 
 - An entry that an expert derives or computes follows from its inputs, so it
   stays.
 - With a section `rejections` in the manifest the case is appended to it, in the
-  same update: `:entry :event :value :author :origin :from :support :reason :by`.
+  same update: `:entry :event :value :author :origin :from :support :reason :by`, and
+  what [S11](SPACE-S11.md) adds to it.
   Without it a derived entry cannot be rejected (`cannot-reject`).
 
-What is left for S11 (#56): an eval case and a proposed rule change made from
-these cases, and their trial by `demiurge/improve`.
+The rules and skills proposed from these cases, and their trial by
+`demiurge/improve`, are [S11](SPACE-S11.md).
 
 ## Conditions
 

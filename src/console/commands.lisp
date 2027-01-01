@@ -139,43 +139,19 @@ one S-expression, like the values of the tool `space`."
   "The section the cases go to, when the manifest declares it: a list of plists, newest
 last. S11 makes eval cases and proposed rules from it.")
 
-(defun rejection (space member name reason)
-  "The case: what was concluded, by whom and from what, and what is wrong with it."
-  (let ((why (space:entry-justification space name)))
-    (flet ((references (key)
-             (loop for reference in (getf why key)
-                   when (readable-p space member (getf reference :entry))
-                     collect (list :entry (getf reference :entry)
-                                   :event (getf reference :event)))))
-      (list :entry name :event (getf why :event)
-            :value (space:space-read space member name)
-            :author (getf why :author) :origin (getf why :origin)
-            :from (references :from) :support (references :support)
-            :reason reason :by member))))
-
 (defun reject (space member name reason)
-  "Take the entry NAME off the board as MEMBER and keep the case, as one update. An entry
-an expert derives or computes stays: it follows from what it was made from, so only the
-case is kept. Returns what was done, a string."
-  (let ((by (space:section-derived-by space name))
-        (keep (space:find-section space *rejections*)))
+  "Take the entry NAME off the board as MEMBER and keep the case, as one update
+(DEMIURGE/SPACE:CORRECT-ENTRY). An entry an expert derives or computes stays: it follows
+from what it was made from, so only the case is kept. Returns what was done, a string."
+  (let ((by (space:section-derived-by space name)))
     (unless (and (readable-p space member name) (space:entry-justification space name))
       (error 'cannot-reject :entry name :reason "there is no such entry for you to read."))
-    (when (and by (not keep))
+    (when (and by (not (space:find-section space *rejections*)))
       (error 'cannot-reject
              :entry name
              :reason (format nil "the expert ~a makes it again from what it watches. Change ~
                                   that, or declare the section ~(~a~) to keep the case."
                              by *rejections*)))
-    (let ((case (rejection space member name reason)))
-      (space:with-space-member (space member)
-        (bb:update-sections
-         (space:space-board space)
-         (lambda (board)
-           (when keep
-             (bb:write-section board *rejections*
-                               (append (bb:read-section board *rejections*) (list case))))
-           (unless by
-             (bb:remove-section board (intern (string-upcase name) '#:keyword)))))))
+    (space:correct-entry space member name reason)
     (format nil "rejected ~a~:[~; (~a keeps it; the case is in ~(~a~))~]"
             name by by *rejections*)))

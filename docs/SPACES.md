@@ -277,12 +277,12 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S5e | #63 | impasses and subgoal workspaces | S5d | done, 0.15.0; blackboard-protocol 0.9.0 |
 | S5f | #64 | propose and verify: checkers on sections | S5b | done, 0.13.0 |
 | S5g | #65 | recorded tool calls and replay of pure tools | S5a | done, 0.7.0 |
-| S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, the rest is S11. Over `ui-wire` and from `[[app]]` in 0.24.0 (#105) |
+| S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, S11 learns from it. Over `ui-wire` and from `[[app]]` in 0.24.0 (#105) |
 | S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog came with S10 |
 | S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
 | S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
 | S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
-| S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11) | S5e | open |
+| S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.26.0 |
 | S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |
 | later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | | |
 

@@ -1,0 +1,15 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  ;; an agent may make lessons and try them
+  (permit :id agents-propose :action propose :resource "space/learned/*" :when (role agent))
+  (permit :id agents-try :action trial :resource "space/learned/*" :when (role agent))
+  (permit :id agents-accept :action accept :resource "space/learned/*" :when (role agent))
+  ;; this one may accept them when a person says so
+  (ask :id scribes-ask :action accept :resource "space/learned/*" :when (role scribe)
+       :feedback "A person has to agree.")
+  (permit :id workers-read :action read :when (role worker))
+  (permit :id workers-write :action write :resource (:exact "verdicts") :when (role worker))
+  (permit :id writers-write :action write :resource (:exact "result") :when (role worker))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

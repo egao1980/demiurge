@@ -249,10 +249,9 @@ version after @, or the entry's own name."
         (subseq bundle 0 (position #\@ bundle))
         (demiurge/space:expert-entry-name expert))))
 
-(defun space-expert-sections (space name)
-  "The section the expert NAME of kind agent in SPACE takes a prompt from, and the
-one it writes its answer to: those of its first agent knowledge source. NIL for
-an expert that is not running or takes no prompt."
+(defun space-expert-ks (space name)
+  "The first agent knowledge source of the expert NAME of kind agent in SPACE, and as
+second value its expert-domain. NIL for an expert that is not running or has none."
   (let* ((expert (and (member name (demiurge/space:space-running-experts space)
                               :test #'string=)
                       (find name (demiurge/space:space-experts space)
@@ -261,7 +260,21 @@ an expert that is not running or takes no prompt."
                       (eq :agent (demiurge/space:expert-entry-kind expert))
                       (find-expert (%expert-domain-name expert))))
          (ks (and domain (find-if #'agent-ks-p (expert-ks-set domain)))))
+    (and ks (values ks domain))))
+
+(defun space-expert-sections (space name)
+  "The section the expert NAME of kind agent in SPACE takes a prompt from, and the
+one it writes its answer to: those of its first agent knowledge source. NIL for
+an expert that is not running or takes no prompt."
+  (let ((ks (space-expert-ks space name)))
     (and ks (values (agent-ks-prompt-key ks) (agent-ks-result-key ks)))))
+
+(defmethod demiurge/space:expert-case-sections (space expert (kind (eql :agent)))
+  (multiple-value-bind (prompt result)
+      (space-expert-sections space (demiurge/space:expert-entry-name expert))
+    (if prompt
+        (values (list prompt) (list result))
+        (values '() '()))))
 
 (defun %drop-space-expert (board member)
   "Take the knowledge sources of the expert MEMBER off BOARD and forget that

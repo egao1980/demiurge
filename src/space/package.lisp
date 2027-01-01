@@ -238,6 +238,26 @@
    #:expert-entry-accept
    #:expert-entry-backend
    #:expert-entry-budget
+   ;; learning through review (docs/SPACE-S11.md)
+   #:correct-entry
+   #:learning-cases
+   #:unmet-expectation
+   #:expert-case-sections
+   #:expert-conclusions
+   #:propose-rule
+   #:propose-skill
+   #:space-lessons
+   #:try-lesson
+   #:accept-lesson
+   #:reject-lesson
+   #:retire-lesson
+   #:learned-skills
+   #:lesson-error
+   #:lesson-error-id
+   #:lesson-error-reason
+   #:lesson-not-trialled
+   #:lesson-repeated
+   ;; apps
    #:register-app-program
    #:find-app-program
    #:make-app

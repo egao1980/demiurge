@@ -310,6 +310,8 @@
           (ok (eq :asserted (getf case :origin)))
           (ok (equal "They run in parallel." (getf case :reason)))
           (ok (equal "owner" (getf case :by)))
+          (ok (equal "correction/1" (getf case :case)))
+          (ok (equal '((:not "The tests run one by one.")) (getf case :expect)))
           (ok (equal '("slowest" "report")
                      (mapcar (lambda (support) (getf support :entry)) (getf case :support))))))
       (testing "and a person reads it, field by field"

@@ -85,7 +85,9 @@
    #:revised-ks-chunker
    #:*improve-phase-hook*
    #:run-improvement-cycle
-   #:default-improve-gate)
+   #:default-improve-gate
+   ;; rules and skills of a space (docs/SPACE-S11.md)
+   #:trial-lesson)
   (:documentation
    "Self-improvement loop: versioned-ks A/B, sandboxed trials, eval gates."))
 

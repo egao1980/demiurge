@@ -34,6 +34,9 @@
                (context (format nil "~{~A~^~%~}" pieces)))
           (if budget (subseq context 0 (min budget (length context))) context))))))
 
+(defun %skills-text (skills)
+  (format nil "~{~A~^~%~}" skills))
+
 (defun %turn-id ()
   (format nil "turn/~36,16,'0r" (random (expt 36 16) (make-random-state t))))
 
@@ -66,7 +69,11 @@
       (multiple-value-bind (journal task) (%turn-journal space)
         (unwind-protect
              (progn
-               (setf context (%turn-context space *turn-members* (getf request :projection))
+               (setf context (%skills-text
+                              (append (getf request :skills)
+                                      (let ((projected (%turn-context space *turn-members* (getf request :projection))))
+                                        (when (plusp (length projected))
+                                          (list projected)))))
                      (getf prepared :context) (copy-seq context)
                      (getf prepared :turn) turn
                      (getf prepared :tools)
@@ -108,3 +115,25 @@
           (list :text (agent:agent-run-text run) :run run
                 :tool-calls (agent:agent-run-invocations run)
                 :usage (and response (llm:llm-response-usage response))))))))
+
+(defun try-agent-ks (ks prompt &key skills catalogue)
+  "The text that the agent of KS answers PROMPT with when SKILLS, a list of texts, come
+before it. For a trial: it is asked in this process, on no board, with a memory of its
+own that is thrown away, and with no tools but those of CATALOGUE, if any, and of its
+steering. Its own tools, its handoffs and an MCP peer are left out, since nothing says
+which of them change something."
+  (let* ((agent (agent-ks-agent ks))
+         (trial (agent:make-ai-agent
+                 :name (agent:ai-agent-name agent)
+                 :backend (agent:ai-agent-backend agent)
+                 :instructions (agent:ai-agent-instructions agent)
+                 :settings (agent:ai-agent-settings agent)))
+         (steering (%ensure-agent-steering ks trial))
+         (tools (append (and catalogue (catalogue-function-tools catalogue))
+                        (%skill-tool-sources steering)))
+         (text (%model-prompt (list :context (%skills-text skills) :prompt prompt))))
+    (flet ((run ()
+             (agent:agent-run-text
+              (%run-ai-agent trial text
+                             :tools (%offered-tools ks nil (list (%ks-name-string ks)) tools)))))
+      (if event:*event-loop* (run) (call-with-event-loop #'run)))))

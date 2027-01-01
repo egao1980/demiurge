@@ -186,6 +186,22 @@ KEY. CAUSE is the error when the checker itself failed.")
 (define-condition impasse-attempt-repeated (impasse-error) ()
   (:documentation "An attempt with the same changes failed before. The REASON says why."))
 
+(define-condition lesson-error (space-error)
+  ((id :initarg :id :initform nil :reader lesson-error-id)
+   (reason :initarg :reason :reader lesson-error-reason))
+  (:report (lambda (c s)
+             (format s "Lesson~@[ ~a~]~@[ of ~a~]: ~a"
+                     (lesson-error-id c)
+                     (%space-label (space-error-space c))
+                     (lesson-error-reason c))))
+  (:documentation "What was asked of a lesson or a case cannot be done."))
+
+(define-condition lesson-not-trialled (lesson-error) ()
+  (:documentation "It passed no trial, or what it was tried on changed since."))
+
+(define-condition lesson-repeated (lesson-error) ()
+  (:documentation "The same lesson was proposed before; the ID is that one's."))
+
 (define-condition invalid-support (space-error)
   ((key :initarg :key :reader invalid-support-key)
    (entry :initarg :entry :reader invalid-support-entry))

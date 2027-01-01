@@ -16,9 +16,10 @@ facts. space/control/rating holds rules.")
 (defparameter *instance-sections*
   (append *control-sections*
           '(("space/control/goal" :relation "goal")
-            ("space/impasse")))
-  "All the sections under space/ that a manifest may declare. The last two are for
-impasses (impasses.lisp) and take no part in a choice.")
+            ("space/impasse")
+            ("space/lesson")))
+  "All the sections under space/ that a manifest may declare. The last three are for
+impasses (impasses.lisp) and lessons (learning.lisp) and take no part in a choice.")
 
 (defparameter *control-argument-types*
   '((:strategy real string) (:focus string) (:handoff string) (:goal string))
@@ -77,10 +78,7 @@ impasses (impasses.lisp) and take no part in a choice.")
 says why they may not."
   (unless (stringp text)
     (error "rating rules are a text"))
-  (let* ((rules (mapcar #'%parse-rule
-                        (uiop:with-safe-io-syntax (:package '#:demiurge/space/rules)
-                          (with-input-from-string (stream text)
-                            (uiop:slurp-stream-forms stream)))))
+  (let* ((rules (%text-rules text))
          (arities (append (%control-relation-arities)
                           (%head-arities rules)))
          (given (remove :better
