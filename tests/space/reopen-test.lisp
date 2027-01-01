@@ -203,3 +203,22 @@ the file is written again."
         (ok (null (blackboard-journal:board-journal old))
             "and the journal does not hold it"))
       (space:close-space s))))
+
+(deftest a-space-closes-while-why-ran-reads-its-journal
+  ;; A console asks for the last choice on a thread of its own. Without the lock about one
+  ;; close in fourteen failed, so there are many.
+  (with-space-root (root)
+    (let ((s (load-fixture root))
+          (failures '()) (told '()))
+      (loop repeat 80
+            do (space:open-space s)
+               (let ((reader (bordeaux-threads-2:make-thread
+                              (lambda ()
+                                (handler-case (loop (space:why-ran s))
+                                  (error (condition) (type-of condition)))))))
+                 (sleep (random 0.01))
+                 (handler-case (space:close-space s)
+                   (error (condition) (push (type-of condition) failures)))
+                 (pushnew (bordeaux-threads-2:join-thread reader) told)))
+      (ok (equal '() failures))
+      (ok (equal '(space:space-not-open) told) "who asks later is told that it is closed"))))
