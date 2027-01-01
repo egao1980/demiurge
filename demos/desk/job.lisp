@@ -374,8 +374,11 @@ row that moved under the mouse is clicked again, as a person does."
     (remember desk :release-before (entry desk :release))
     (tell desk "an approval (S2), in the console (S6)"
           "claude-win wants to release. The policy asks a person, so its call waits"
-          (let ((line (seen owner "claude-win asks")))
-            (string-trim " " (subseq line 0 (position #\│ line)))))
+          (format nil "~{~a~^ ~}"
+                  (loop for line in (member-if (lambda (line) (search "claude-win asks" line))
+                                               (screen owner))
+                        until (search "[ Allow ]" line)
+                        collect (string-trim " " (subseq line 0 (position #\│ line))))))
     (click owner "[ Allow ]")
     (shows owner "Nothing needs you.")
     (bt2:join-thread asking)

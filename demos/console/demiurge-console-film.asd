@@ -6,7 +6,7 @@
   :description "The systems that film the demo of the console of a space"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "demiurge" "0.17.0")
+  :depends-on ((:version "demiurge" "0.29.0")
                "demiurge/console/terminal"
                "event-backend-libuv"
                "crypto-backend-ironclad"

@@ -6,7 +6,7 @@
   :description "The systems that film the demo of lessons over MCP and in the console"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "demiurge" "0.28.0")
+  :depends-on ((:version "demiurge" "0.29.0")
                "demiurge/console/terminal"
                "demiurge/serve"
                "event-backend-libuv"

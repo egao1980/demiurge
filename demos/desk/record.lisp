@@ -43,4 +43,4 @@
   (demiurge/console/film:record-pages
    (nreverse pages)
    (merge-pathnames "desk.mp4" (uiop:pathname-directory-pathname *load-truename*))
-   1116 1364))
+   1152 1364))
