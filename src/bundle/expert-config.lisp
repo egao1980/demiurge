@@ -300,12 +300,7 @@
   (typep x 'expert-config))
 
 (defun %ensure-toml-backend ()
-  (or toml:*toml-backend*
-      (let ((fn (find-symbol "USE-TOMLET-BACKEND" :toml-backend-tomlet)))
-        (if (and fn (fboundp fn))
-            (funcall fn)
-            (error 'expert-config-error
-                   :message "load toml-backend-tomlet to decode expert.toml")))))
+  (or toml:*toml-backend* (toml-backend-tomlet:use-tomlet-backend)))
 
 (defun %schema-valid-keys (schema)
   (let ((class (schema:schema-of schema)))
@@ -322,8 +317,7 @@
     (cond
       ((and elt (symbolp elt) (%schema-class-name-p elt)) elt)
       (t
-       (let* ((mop (find-symbol "SLOT-DEFINITION-TYPE" "CLOSER-MOP"))
-              (spec (and mop (funcall mop slot))))
+       (let ((spec (closer-mop:slot-definition-type slot)))
          (cond
            ((and spec (symbolp spec) (%schema-class-name-p spec)) spec)
            ((and (consp spec)
@@ -377,9 +371,7 @@
           (when (and nested val)
             (if (member (ignore-errors
                           (schema:type-kind
-                           (let ((mop (find-symbol "SLOT-DEFINITION-TYPE"
-                                                   "CLOSER-MOP")))
-                             (and mop (funcall mop slot)))))
+                           (closer-mop:slot-definition-type slot)))
                         '(:list :vector :sequence))
                 (map nil (lambda (item)
                            (when (hash-table-p item)
@@ -507,7 +499,12 @@
     (%normalize-config-table table)
     (%strip-unknown-keys 'expert-config table)
     (handler-case
-        (schema:parse 'expert-config table :coerce t)
+        (let* ((config (schema:parse 'expert-config table :coerce t))
+               (improve (expert-config-improve config)))
+          (when (and improve (plusp (length (expert-config-improve-schedule improve))))
+            (error 'expert-config-error :path path
+                                        :message "improve.schedule is unsupported. Leave it empty or run improve explicitly."))
+          config)
       (schema:schema-validation-error (err)
         (%wrap-schema-error err path)))))
 
@@ -823,6 +820,7 @@
 
 (defun load-expert-config (path &key profile llm (register nil) base-dir)
   "Load expert.toml at PATH → the same EXPERT-DOMAIN DEFEXPERT builds.
+   Return [serve] options as a second value for the CLI.
    Unknown keys signal UNKNOWN-EXPERT-CONFIG-KEY; CONTINUE ignores them
    and lists valid keys. Config may only reference declared ops/tools."
   (let* ((pathname (cond
@@ -867,7 +865,12 @@
                 seed))))
     (when register
       (register-expert domain))
-    domain))
+    (let ((serve (%maybe config #'expert-config-serve)))
+      (values domain
+              (when serve
+                (list :host (expert-config-serve-host serve)
+                      :port (expert-config-serve-port serve)
+                      :transports (coerce (expert-config-serve-transports serve) 'list)))))))
 
 (setf (fdefinition 'demiurge:load-expert-config)
       (fdefinition 'load-expert-config))

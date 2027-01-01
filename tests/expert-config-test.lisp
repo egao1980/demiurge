@@ -76,6 +76,27 @@ description = \"no name\"
 "))
                'expert-config-error)))
 
+(deftest expert-serving-options
+  (with-clean-registry
+    (multiple-value-bind (domain options)
+        (load-expert-config
+         (%write-tmp-toml "[expert]
+name = \"listener\"
+[serve]
+host = \"localhost\"
+port = 9123
+transports = [\"stdio\"]
+"))
+      (ok (expert-domain-p domain))
+      (ok (equal (getf options :host) "localhost"))
+      (ok (eql (getf options :port) 9123))
+      (ok (equal (getf options :transports) '("stdio")))))
+  (ok (signals (parse-expert-config "[expert]
+name = \"scheduled\"
+[improve]
+schedule = \"daily\"
+") 'expert-config-error)))
+
 (deftest expert-config-bad-name-type
   (ok (signals (load-expert-config
                 (%write-tmp-toml "[expert]
