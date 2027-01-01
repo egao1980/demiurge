@@ -21,6 +21,8 @@
    #:unknown-expert-kind
    #:unknown-expert-kind-kind
    #:unknown-expert-kind-expert
+   #:unknown-expert-function
+   #:unknown-expert-function-name
    #:space-forbidden
    #:space-forbidden-member
    #:space-forbidden-action
@@ -82,6 +84,8 @@
    #:expert-entry-kind
    #:expert-entry-roles
    #:expert-entry-watch
+   #:expert-entry-function
+   #:expert-entry-section
    #:expert-entry-rules
    #:expert-entry-bundle
    #:expert-entry-harness
@@ -115,6 +119,15 @@
 
    ;; experts
    #:start-expert
-   #:stop-expert)
+   #:stop-expert
+   ;; kind function: named functions, derived sections (docs/SPACE-S5A.md)
+   #:register-expert-function
+   #:find-expert-function
+   #:function-ks
+   #:make-function-ks
+   #:function-ks-function
+   #:function-ks-watch
+   #:function-ks-result-key
+   #:section-derived-by)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))

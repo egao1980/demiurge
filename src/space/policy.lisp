@@ -11,8 +11,9 @@
      (permit :id "owner" :when (role "owner"))
      (permit :id "member-with-role" :when (has-role))
      (forbid :id "instance-namespace" :action "write" :when (namespace "space"))
+     (forbid :id "derived-section" :action "write" :when (derived))
      (forbid :id "undeclared-section" :action "write"
-      :when (and (section) (not (declared)) (not (own-namespace))))
+             :when (and (section) (not (declared)) (not (own-namespace))))
      (forbid :id "tool-not-granted" :action "call" :when (not (granted)))
      (default (forbid :id "no-role"))))
   "The envelope of every space. Its forbids hold for the owner too.")
@@ -103,11 +104,16 @@ and grant its operation?"
 
 (defun %section-facts (space member resource)
   (let ((namespace (%key-namespace resource))
-        (object (%member-object space member)))
+        (object (%member-object space member))
+        (deriving (section-derived-by space resource)))
     (append (list (list "section"))
             (and namespace (list (list "namespace" namespace)))
             (and (or (space-anonymous-p space) (find-section space resource))
                  (list (list "declared")))
+            ;; derived, for everybody but the expert that derives it
+            (and deriving
+                 (not (and object (string= deriving (member-name object))))
+                 (list (list "derived")))
             (and object namespace
                  (string= namespace (%own-namespace object))
                  (list (list "own-namespace"))))))

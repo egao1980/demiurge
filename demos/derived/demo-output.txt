@@ -1,0 +1,46 @@
+   Space release: Is the release ready? Computed, not remembered.
+
+1. The derived sections follow their inputs
+   space/manifest: progress is derived by progress-of-checklist from checklist
+   space/manifest: headline is derived by headline-writer from version, progress
+   owner writes checklist ("[x] tests" "[ ] docs" "[ ] demo")
+   progress = "1 of 3"   (by progress-of-checklist, derived)
+   headline = "0.6.0 is not ready: 1 of 3."   (by headline-writer, derived)
+   claude-win writes checklist ("[x] tests" "[x] docs" "[ ] demo")
+   progress = "2 of 3"   (by progress-of-checklist, derived)
+   headline = "0.6.0 is not ready: 2 of 3."   (by headline-writer, derived)
+
+2. Nobody writes a derived section, the owner neither
+   owner writes headline "0.6.0 is ready."
+   => space-forbidden
+        Decision: forbid.
+        Deciding layer: instance.
+        Deciding rule: derived-section (forbid) on resource "headline".
+        Condition: (derived).
+   headline = "0.6.0 is not ready: 2 of 3."   (by headline-writer, derived)
+
+3. A function that fails withdraws its section, and what rests on it
+   claude-win writes checklist ("[x] tests" "[x] docs" "demo?")
+   progress is not there
+   headline is not there
+   on the board's error log: "demo?" is neither open nor done.
+   claude-win writes checklist ("[x] tests" "[x] docs" "[x] demo")
+   progress = "done"   (by progress-of-checklist, derived)
+   headline = "0.6.0 is ready."   (by headline-writer, derived)
+
+4. A change made just before closing is caught up with after opening
+   owner writes version "0.7.0"; the space is closed before its experts run
+   headline = "0.6.0 is ready."   (by headline-writer, derived)
+   headline = "0.7.0 is ready."   (by headline-writer, derived)
+
+5. The kind of an expert counts: an unknown one is an error with a restart
+   => unknown-expert-kind
+        No START-EXPERT method for kind :ORACLE (expert "oracle" of space "release").
+      restart skip-expert: Open the space without the expert "oracle".
+   open, with the experts progress-of-checklist, headline-writer
+
+6. Sections derived from each other in a circle are refused at load
+   => space-manifest-error
+        derived sections form a cycle: "headline" from "version" from "headline"
+
+Done.

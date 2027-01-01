@@ -196,6 +196,7 @@
   (name string :min-length 1 :accessor expert-config-ks-name)
   (kind string :optional t :default "agent-ks"
         :accessor expert-config-ks-kind)
+  (function string :optional t :default "" :accessor expert-config-ks-function)
   (watch string :optional t :default "(:prompt)"
          :accessor expert-config-ks-watch)
   (prompt-key string :optional t :default "prompt"
@@ -662,6 +663,8 @@
             (make-bundle-ks-definition
              :name (expert-config-ks-name ks)
              :kind (or (expert-config-ks-kind ks) "agent-ks")
+             :function
+             (or (expert-config-ks-function ks) "")
              :watch (or (expert-config-ks-watch ks) "(:prompt)")
              :prompt-key (or (expert-config-ks-prompt-key ks) "prompt")
              :result-key (or (expert-config-ks-result-key ks) "result")

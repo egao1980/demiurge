@@ -55,7 +55,9 @@ checked and kept on the space object; nothing is parsed and dropped.
 | `[[expert]]` | `name` (required) | `expert-entry-name` | string | member name of the expert |
 | | `kind` (required) | `expert-entry-kind` | keyword | picks the `start-expert` method |
 | | `roles` | `expert-entry-roles` | list of strings | roles of the expert as a member |
-| | `watch` | `expert-entry-watch` | list of keywords | kept (S5) |
+| | `watch` | `expert-entry-watch` | list of keywords | kind `function`: its arguments ([S5a](SPACE-S5A.md)); else kept (S5) |
+| | `function` | `expert-entry-function` | registered name | kind `function` ([S5a](SPACE-S5A.md)) |
+| | `section` | `expert-entry-section` | key of a `[[section]]` | kind `function`: the section it derives ([S5a](SPACE-S5A.md)) |
 | | `rules` | `expert-entry-rules` | string | kept (S5) |
 | | `bundle` | `expert-entry-bundle` | string `"name@version"` | kind `agent`: the name finds the expert-domain |
 | | `harness` | `expert-entry-harness` | name of a `[[harness]]` | checked, kept (S4) |
@@ -255,6 +257,7 @@ Facts in the request context:
 | `(section)` | read, write |
 | `(namespace NS)` | read, write, when the key has a namespace |
 | `(declared)` | the section is declared (always, in an anonymous space) |
+| `(derived)` | the section is derived and the requester is not the expert that derives it ([S5a](SPACE-S5A.md)) |
 | `(own-namespace)` | the key is in `member.<name>/` or `expert.<name>/` of the requester |
 | `(tool)` | call |
 | `(granted)` | a `[[tool]]` entry names the catalogue and grants the operation (always, in an anonymous space) |
@@ -402,7 +405,7 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - A sexp manifest: TOML is enough for S1.
 - Restoring the agenda on open: only sections are replayed.
 - Persisting accepted policies: they live as long as the space object.
-- Starting harnesses: S4. Expert kinds `rules`, `function`, a controller: S5. Running apps: S6.
+- Starting harnesses: S4. Expert kinds `rules`, a controller: S5 (`function` is there: [S5a](SPACE-S5A.md)). Running apps: S6.
 - Checking the bundle version: kept, not compared.
 - A background scheduler: `run-space` drains the agenda.
 - Operator rules as a raw Datalog `.dl` file: see Departures.

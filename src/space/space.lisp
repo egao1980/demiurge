@@ -20,6 +20,9 @@
    (kind :initarg :kind :reader expert-entry-kind)
    (roles :initarg :roles :initform '() :reader expert-entry-roles)
    (watch :initarg :watch :initform '() :reader expert-entry-watch)
+   (function :initarg :function :initform nil :reader expert-entry-function)
+   ;; kind function: the section it keeps, given or :EXPERT.<NAME>/RESULT
+   (section :initarg :section :initform nil :reader expert-entry-section)
    (rules :initarg :rules :initform nil :reader expert-entry-rules)
    (bundle :initarg :bundle :initform nil :reader expert-entry-bundle)
    (harness :initarg :harness :initform nil :reader expert-entry-harness))
@@ -112,6 +115,19 @@
     (find name (space-sections space)
           :key (lambda (section) (%lower (section-key section)))
           :test #'string=)))
+
+(defun %function-experts (experts)
+  (remove :function experts :key #'expert-entry-kind :test-not #'eq))
+
+(defun section-derived-by (space key)
+  "The name of the expert of kind function that keeps the section KEY (a keyword
+or a string) of SPACE, or NIL: a section with such an expert is a derived
+section, computed from others, and no other member may write it."
+  (let* ((name (%lower key))
+         (expert (find name (%function-experts (space-experts space))
+                       :key (lambda (expert) (%lower (expert-entry-section expert)))
+                       :test #'string=)))
+    (and expert (expert-entry-name expert))))
 
 ;;; Loaded spaces, by name.
 

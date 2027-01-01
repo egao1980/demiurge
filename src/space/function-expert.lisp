@@ -1,0 +1,144 @@
+(in-package #:demiurge/space)
+
+;;; Experts of kind function (docs/SPACE-S5A.md): a registered Lisp function of
+;;; the watched sections keeps one section current, like a formula in a
+;;; spreadsheet.
+
+(defclass function-ks (blackboard-protocol:knowledge-source)
+  ((function :initarg :function :reader function-ks-function)
+   (watch :initarg :watch :reader function-ks-watch)
+   (result-key :initarg :result-key :reader function-ks-result-key))
+  (:documentation "A knowledge source that calls the function registered under a
+name (REGISTER-EXPERT-FUNCTION) with the values of its watched sections and
+writes the result to its result key."))
+
+(defun make-function-ks (&key name function watch (result-key :result)
+                           (priority 0) (version "0.1.0"))
+  "A FUNCTION-KS. FUNCTION is the name it is registered under, a string."
+  (check-type function string)
+  (make-instance 'function-ks :name name :function function :watch watch
+                              :result-key result-key
+                              :priority priority :version version))
+
+(defun %inputs (ks board)
+  "The values of the watched sections of KS on BOARD, all read at one moment.
+Second value: are they all there?"
+  (blackboard-protocol:update-sections
+   board
+   (lambda (sections)
+     (if (every (lambda (key) (blackboard-protocol:section-bound-p sections key))
+                (function-ks-watch ks))
+         (values (mapcar (lambda (key) (blackboard-protocol:read-section sections key))
+                         (function-ks-watch ks))
+                 t)
+         (values '() nil)))))
+
+(defun %compute (ks inputs)
+  (let ((function (find-expert-function (function-ks-function ks))))
+    (unless function
+      (error 'unknown-expert-function :name (function-ks-function ks)))
+    (values (apply function inputs))))
+
+(defmethod blackboard-protocol:ks-execute ((ks function-ks) board)
+  (multiple-value-bind (inputs present) (%inputs ks board)
+    ;; an input may be gone again by the time the activation runs
+    (when present
+      (blackboard-protocol:write-section board (function-ks-result-key ks)
+                                         (%compute ks inputs)))))
+
+;;; The knowledge source of an [[expert]]: its result is a derived section, so
+;;; it never stays behind its inputs. Activations on the root board run one at
+;;; a time, and every change of an input is followed by an activation.
+
+(defclass %derived-ks (function-ks)
+  ((space :initarg :space :reader %derived-ks-space)))
+
+(defun %derive (ks board)
+  "Bring the derived section of KS up to date. It is removed when an input is
+missing and when the function or the write of its value fails: a derived
+section never holds a value its inputs do not give. An EQUAL value is not
+written again, so what is derived from it does not run."
+  (let ((key (function-ks-result-key ks)))
+    (flet ((withdraw ()
+             (when (blackboard-protocol:section-bound-p board key)
+               (blackboard-protocol:remove-section board key))))
+      (multiple-value-bind (inputs present) (%inputs ks board)
+        (if (not present)
+            (withdraw)
+            (let ((derived nil))
+              (unwind-protect
+                   (let ((value (%compute ks inputs)))
+                     (unless (and (blackboard-protocol:section-bound-p board key)
+                                  (equal value (blackboard-protocol:read-section board key)))
+                       (blackboard-protocol:write-section board key value))
+                     (setf derived t))
+                (unless derived
+                  ;; an expert the policy does not let write may not remove
+                  ;; either; the refusal of its write is on its way out
+                  (handler-case (withdraw)
+                    (space-forbidden () nil))))))))))
+
+(defmethod blackboard-protocol:ks-execute ((ks %derived-ks) board)
+  (call-with-space-expert (%derived-ks-space ks) (blackboard-protocol:ks-name ks)
+                          (lambda () (%derive ks board))))
+
+(defun %enqueue-derivation (ks board &optional triggered-key)
+  (blackboard-protocol:enqueue-ksar
+   board
+   (blackboard-protocol:make-ksar
+    :watcher-id (blackboard-protocol:ks-name ks)
+    :blackboard board
+    :triggered-key triggered-key
+    :priority (blackboard-protocol:ks-priority ks)
+    :handler (lambda (board ksar)
+               (declare (ignore ksar))
+               (blackboard-protocol:ks-execute ks board)))))
+
+(defun %note-removals (ks board)
+  "Activate KS when one of its inputs is removed from BOARD; a watcher fires for
+writes only. The interceptor runs before the change is committed, with the
+board's lock held: the activation reads the board after it."
+  (blackboard-protocol:add-section-write-interceptor
+   board ks
+   (lambda (written changes)
+     (let ((removal (and (eq written board)
+                         (find-if (lambda (change)
+                                    (and (eq :remove (blackboard-protocol:section-change-kind
+                                                      change))
+                                         (member (blackboard-protocol:section-change-key change)
+                                                 (function-ks-watch ks))))
+                                  changes))))
+       (when removal
+         (%enqueue-derivation ks board
+                              (blackboard-protocol:section-change-key removal)))))))
+
+(defmethod start-expert (space expert (kind (eql :function)))
+  (let ((board (space-board space))
+        (ks (make-instance '%derived-ks :space space
+                                        :name (expert-entry-name expert)
+                                        :function (expert-entry-function expert)
+                                        :watch (expert-entry-watch expert)
+                                        :result-key (expert-entry-section expert))))
+    (blackboard-protocol:register-ks board ks :requires (function-ks-watch ks))
+    (%note-removals ks board)
+    expert))
+
+(defmethod stop-expert (space expert (kind (eql :function)))
+  (let* ((board (space-board space))
+         (ks (blackboard-protocol:get-ks board (expert-entry-name expert))))
+    (when ks
+      (blackboard-protocol:unregister-ks board (blackboard-protocol:ks-name ks))
+      (blackboard-protocol:remove-section-write-interceptor board ks))
+    expert))
+
+(defun %recompute-derived (space)
+  "Activate the started function experts of SPACE that have something to derive
+or to withdraw. Opening replays sections and not activations, and a derived
+section may be behind: the space was closed before its expert ran, or its
+function is another one now."
+  (let ((board (space-board space)))
+    (dolist (expert (%function-experts (reverse (%space-started space))))
+      (let ((ks (blackboard-protocol:get-ks board (expert-entry-name expert))))
+        (when (or (blackboard-protocol:section-bound-p board (function-ks-result-key ks))
+                  (nth-value 1 (%inputs ks board)))
+          (%enqueue-derivation ks board))))))

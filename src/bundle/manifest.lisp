@@ -40,6 +40,7 @@
   "Serializable KS description used to rebuild a runnable domain."
   (name string :accessor bundle-ks-definition-name)
   (kind string :optional t :default "agent-ks" :accessor bundle-ks-definition-kind)
+  (function string :optional t :default "" :accessor bundle-ks-definition-function)
   (watch string :optional t :default "(:prompt)" :accessor bundle-ks-definition-watch)
   (prompt-key string :optional t :default "prompt"
               :accessor bundle-ks-definition-prompt-key)
@@ -199,16 +200,20 @@
         :payload (bundle-eval-dataset-ref-payload r)))
 
 (defun %readable-ks-definition (d)
-  (list :name (bundle-ks-definition-name d)
-        :kind (bundle-ks-definition-kind d)
-        :watch (bundle-ks-definition-watch d)
-        :prompt-key (bundle-ks-definition-prompt-key d)
-        :result-key (bundle-ks-definition-result-key d)
-        :instructions (bundle-ks-definition-instructions d)
-        :skill-ref (or (bundle-ks-definition-skill-ref d) "")
-        :tool-grants (or (bundle-ks-definition-tool-grants d) "()")
-        :mcp-url (or (bundle-ks-definition-mcp-url d) "")
-        :split-ratio (or (bundle-ks-definition-split-ratio d) 0)))
+  (let ((function (bundle-ks-definition-function d)))
+    `(:name ,(bundle-ks-definition-name d)
+      :kind ,(bundle-ks-definition-kind d)
+            ;; only when it is there: the text, and so the digest, of a bundle
+            ;; without one is what it was
+            ,@(and (plusp (length function)) (list :function function))
+      :watch ,(bundle-ks-definition-watch d)
+      :prompt-key ,(bundle-ks-definition-prompt-key d)
+      :result-key ,(bundle-ks-definition-result-key d)
+      :instructions ,(bundle-ks-definition-instructions d)
+      :skill-ref ,(or (bundle-ks-definition-skill-ref d) "")
+      :tool-grants ,(or (bundle-ks-definition-tool-grants d) "()")
+      :mcp-url ,(or (bundle-ks-definition-mcp-url d) "")
+      :split-ratio ,(or (bundle-ks-definition-split-ratio d) 0))))
 
 (defun %readable-provenance (p)
   (if (null p)
@@ -285,6 +290,8 @@
     (make-bundle-ks-definition
      :name (or (%g p :name) "")
      :kind (or (%g p :kind) "agent-ks")
+     :function
+     (or (%g p :function) "")
      :watch (or (%g p :watch) "(:prompt)")
      :prompt-key (or (%g p :prompt-key) "prompt")
      :result-key (or (%g p :result-key) "result")
@@ -350,6 +357,7 @@
                  :payload (or payload "")))
 
 (defun make-bundle-ks-definition (&key name (kind "agent-ks")
+                                    (function "")
                                     (watch "(:prompt)")
                                     (prompt-key "prompt")
                                     (result-key "result")
@@ -361,6 +369,8 @@
   (make-instance 'bundle-ks-definition
                  :name name
                  :kind (or kind "agent-ks")
+                 :function
+                 (or function "")
                  :watch (or watch "(:prompt)")
                  :prompt-key (or prompt-key "prompt")
                  :result-key (or result-key "result")
@@ -428,24 +438,31 @@
         0)))
 
 (defun %ks-definition (ks)
-  (let ((agent (and (agent-ks-p ks) (agent-ks-agent ks))))
-    (make-bundle-ks-definition
-     :name (string-downcase (string (bb:ks-name ks)))
-     :kind (if (agent-ks-p ks) "agent-ks" "ks")
-     :watch (%prin1-string (if (agent-ks-p ks)
-                               (agent-ks-watch ks)
-                               '(:prompt)))
-     :prompt-key (string-downcase
-                  (string (if (agent-ks-p ks)
-                              (agent-ks-prompt-key ks)
-                              :prompt)))
-     :result-key (string-downcase
-                  (string (if (agent-ks-p ks)
-                              (agent-ks-result-key ks)
-                              :result)))
-     :instructions (or (and agent (agent:ai-agent-instructions agent)) "")
-     :mcp-url (%ks-mcp-url ks)
-     :split-ratio (%ks-split-ratio ks))))
+  (if (typep ks 'demiurge/space:function-ks)
+      (make-bundle-ks-definition
+       :name (string-downcase (string (bb:ks-name ks)))
+       :kind "function"
+       :function (demiurge/space:function-ks-function ks)
+       :watch (%prin1-string (demiurge/space:function-ks-watch ks))
+       :result-key (string-downcase (string (demiurge/space:function-ks-result-key ks))))
+      (let ((agent (and (agent-ks-p ks) (agent-ks-agent ks))))
+        (make-bundle-ks-definition
+         :name (string-downcase (string (bb:ks-name ks)))
+         :kind (if (agent-ks-p ks) "agent-ks" "ks")
+         :watch (%prin1-string (if (agent-ks-p ks)
+                                   (agent-ks-watch ks)
+                                   '(:prompt)))
+         :prompt-key (string-downcase
+                      (string (if (agent-ks-p ks)
+                                  (agent-ks-prompt-key ks)
+                                  :prompt)))
+         :result-key (string-downcase
+                      (string (if (agent-ks-p ks)
+                                  (agent-ks-result-key ks)
+                                  :result)))
+         :instructions (or (and agent (agent:ai-agent-instructions agent)) "")
+         :mcp-url (%ks-mcp-url ks)
+         :split-ratio (%ks-split-ratio ks)))))
 
 (defun %profile-defaults-sexp (profile)
   (cond

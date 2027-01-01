@@ -286,35 +286,85 @@ tools. :UNRESTRICTED when DEF has no such key."
               ks))
         ks)))
 
+(defun %invalid-ks (def control &rest arguments)
+  (error 'invalid-expert
+         :message (format nil "knowledge source ~s: ~?"
+                          (bundle-ks-definition-name def) control arguments)))
+
+(defun %ks-name-and-watch (def)
+  (values (intern (string-upcase (bundle-ks-definition-name def)) :demiurge)
+          (let ((watch (%read-sexp (bundle-ks-definition-watch def) '(:prompt))))
+            (if (listp watch) watch (list watch)))))
+
+(defun %function-ks-from-definition (def)
+  "The FUNCTION-KS of DEF: its function key names a registered function."
+  (let ((function (bundle-ks-definition-function def)))
+    (cond ((zerop (length function))
+           (%invalid-ks def "kind \"function\" needs the key function"))
+          ((null (demiurge/space:find-expert-function function))
+           (%invalid-ks def "no function is registered as ~s" function)))
+    (loop for (key . given) in `(("instructions"
+                                  . ,(plusp (length (bundle-ks-definition-instructions def))))
+                                 ("skill"
+                                  . ,(plusp (length (bundle-ks-definition-skill-ref def))))
+                                 ("tool-grants"
+                                  . ,(%read-sexp (bundle-ks-definition-tool-grants def)))
+                                 ("mcp-url"
+                                  . ,(plusp (length (bundle-ks-definition-mcp-url def))))
+                                 ("split-ratio"
+                                  . ,(plusp (or (bundle-ks-definition-split-ratio def) 0))))
+          when given
+            do (%invalid-ks def "the key ~a is for an agent, not for kind \"function\"" key))
+    (multiple-value-bind (name watch) (%ks-name-and-watch def)
+      (demiurge/space:make-function-ks
+       :name name :function function :watch watch
+       :result-key (%keywordize (bundle-ks-definition-result-key def))))))
+
+(defun %agent-ks-from-definition (def llm &key catalogue skill-names)
+  (multiple-value-bind (name watch) (%ks-name-and-watch def)
+    (let ((mcp-url (or (bundle-ks-definition-mcp-url def) ""))
+          (ops (%tool-grant-ops def))
+          (agent (agent:make-ai-agent
+                  :name (bundle-ks-definition-name def)
+                  :backend llm
+                  :instructions (or (bundle-ks-definition-instructions def)
+                                    "Echo the user."))))
+      (when ops
+        (%assert-declared-ops catalogue ops
+                              :skill-names skill-names
+                              :mcp-url mcp-url))
+      (let ((ks (make-agent-ks
+                 :name name
+                 :agent agent
+                 :watch watch
+                 :prompt-key (%keywordize
+                              (bundle-ks-definition-prompt-key def))
+                 :result-key (%keywordize
+                              (bundle-ks-definition-result-key def))
+                 :catalogue catalogue
+                 :tool-grants (%restricting-grants def)
+                 :mcp-peer (and (plusp (length mcp-url)) mcp-url))))
+        (%maybe-versioned-ks ks (bundle-ks-definition-split-ratio def))))))
+
 (defun %ks-from-definition (def llm &key catalogue skill-names)
-  (let* ((name (intern (string-upcase (bundle-ks-definition-name def))
-                       :demiurge))
-         (watch (let ((w (%read-sexp (bundle-ks-definition-watch def)
-                                     '(:prompt))))
-                  (if (listp w) w (list w))))
-         (mcp-url (or (bundle-ks-definition-mcp-url def) ""))
-         (ops (%tool-grant-ops def))
-         (agent (agent:make-ai-agent
-                 :name (bundle-ks-definition-name def)
-                 :backend llm
-                 :instructions (or (bundle-ks-definition-instructions def)
-                                   "Echo the user."))))
-    (when ops
-      (%assert-declared-ops catalogue ops
-                            :skill-names skill-names
-                            :mcp-url mcp-url))
-    (let ((ks (make-agent-ks
-               :name name
-               :agent agent
-               :watch watch
-               :prompt-key (%keywordize
-                            (bundle-ks-definition-prompt-key def))
-               :result-key (%keywordize
-                            (bundle-ks-definition-result-key def))
-               :catalogue catalogue
-               :tool-grants (%restricting-grants def)
-               :mcp-peer (and (plusp (length mcp-url)) mcp-url))))
-      (%maybe-versioned-ks ks (bundle-ks-definition-split-ratio def)))))
+  "The knowledge source DEF describes, of the kind it names: agent-ks (or agent)
+or function. INVALID-EXPERT for another kind, and for a key the kind does not
+read."
+  (let ((kind (string-downcase (or (bundle-ks-definition-kind def) "agent-ks"))))
+    (cond
+      ((or (member kind '("agent-ks" "agent") :test #'string=)
+           ;; what %KS-DEFINITION packs for the versioned wrapper of an agent-ks
+           (and (string= kind "ks")
+                (plusp (or (bundle-ks-definition-split-ratio def) 0))))
+       (when (plusp (length (bundle-ks-definition-function def)))
+         (%invalid-ks def "the key function is for kind \"function\""))
+       (%agent-ks-from-definition def llm :catalogue catalogue
+                                          :skill-names skill-names))
+      ((string= kind "function")
+       (%function-ks-from-definition def))
+      (t
+       (%invalid-ks def "unknown kind ~s; known are \"agent-ks\" and \"function\""
+                    (bundle-ks-definition-kind def))))))
 
 (defun %catalogue-name-from-vocab (vocab)
   (let ((sexp (%read-sexp vocab '(:world))))

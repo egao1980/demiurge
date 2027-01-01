@@ -53,6 +53,7 @@
    #:bundle-eval-dataset-ref-payload
 
    #:bundle-ks-definition
+   #:bundle-ks-definition-function
    #:bundle-ks-definition-p
    #:make-bundle-ks-definition
    #:bundle-ks-definition-name
