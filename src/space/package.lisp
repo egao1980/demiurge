@@ -228,7 +228,16 @@
    #:impasse-error-reason
    #:impasse-not-open
    #:impasse-attempt-repeated
-   #:expert-entry-on-impasse)
+   #:expert-entry-on-impasse
+   #:register-optimize-backend
+   #:find-optimize-backend
+   #:checker-constraints
+   #:checker-problem
+   #:checker-accept
+   #:expert-entry-reason
+   #:expert-entry-accept
+   #:expert-entry-backend
+   #:expert-entry-budget)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

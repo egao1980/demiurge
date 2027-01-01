@@ -143,7 +143,7 @@ control section when it declares one."
           (kind (expert-entry-kind expert)))
       (flet ((check-key (key given section)
                (when given
-                 (when (member kind '(:function :rules))
+                 (when (%derived-keys expert)
                    (%manifest-error path "expert ~s: the key ~s is not for experts of kind ~s"
                                     name key (%lower kind)))
                  (unless (find section sections :key #'section-key)

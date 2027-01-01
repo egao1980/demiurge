@@ -1,0 +1,2 @@
+;; Good enough: what the problem asks for, and within the budget on the board.
+(rule (:at-most :objective 0 ?limit) :- (:budget ?limit))

@@ -496,7 +496,8 @@ of the first refusal."
       (let ((checkers (%result-checkers space member change)))
         (when checkers
           (multiple-value-bind (checks refusal cause)
-              (%run-checkers checkers (third change) seen)
+              (%run-checkers space (find-section space (second change)) checkers
+                             (third change) seen)
             (when refusal
               (return (values verdicts (list (second change) refusal cause))))
             (push (cons (second change) checks) verdicts)))))))

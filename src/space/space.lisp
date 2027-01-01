@@ -25,10 +25,17 @@ its checkers, in the order they run."))
 
 (defclass space-checker ()
   ((name :initarg :name :reader checker-name)
-   (function :initarg :function :reader checker-function)
+   ;; one of the three
+   (function :initarg :function :initform nil :reader checker-function)
+   (constraints :initarg :constraints :initform nil :reader checker-constraints)
+   (problem :initarg :problem :initform nil :reader checker-problem)
+   (accept :initarg :accept :initform nil :reader checker-accept)
+   (solver :initform nil :accessor %checker-solver)
    (watch :initarg :watch :initform '() :reader checker-watch))
   (:documentation "A [[checker]] entry: the name its function is registered under
-(REGISTER-SECTION-CHECKER) and the keys of the sections it reads."))
+(REGISTER-SECTION-CHECKER), or the file of its constraint program or of its
+optimization problem, this one with its acceptance rules; and the keys of the
+sections it reads."))
 
 (defclass space-expert ()
   ((name :initarg :name :reader expert-entry-name)
@@ -42,6 +49,12 @@ its checkers, in the order they run."))
    (sections :initarg :sections :initform '() :reader expert-entry-sections)
    (rules :initarg :rules :initform nil :reader expert-entry-rules)
    (program :initform nil :accessor %expert-program)
+   ;; kinds constraints and optimize: where it says why there is no answer, its
+   ;; acceptance rules, the registered backend, and the steps of one search
+   (reason :initarg :reason :initform nil :reader expert-entry-reason)
+   (accept :initarg :accept :initform nil :reader expert-entry-accept)
+   (backend :initarg :backend :initform nil :reader expert-entry-backend)
+   (budget :initarg :budget :initform nil :reader expert-entry-budget)
    ;; it runs only when the control board hands over to it
    (on-handoff :initarg :on-handoff :initform nil :reader expert-entry-on-handoff)
    ;; it runs only at an impasse, in the workspace of that
@@ -152,12 +165,15 @@ its checkers, in the order they run."))
   "The keys of the sections EXPERT keeps; none when its kind derives nothing."
   (case (expert-entry-kind expert)
     (:function (list (expert-entry-section expert)))
-    (:rules (expert-entry-sections expert))))
+    (:rules (expert-entry-sections expert))
+    ((:constraints :optimize)
+     (append (expert-entry-sections expert) (list (expert-entry-reason expert))))))
 
 (defun section-derived-by (space key)
-  "The name of the expert of kind function or rules that keeps the section KEY (a
-keyword or a string) of SPACE, or NIL: a section with such an expert is a
-derived section, made from others, and no other member may write it."
+  "The name of the expert that keeps the section KEY (a keyword or a string) of
+SPACE, one of kind function, rules, constraints or optimize, or NIL: a section
+with such an expert is a derived section, made from others, and no other member
+may write it."
   (let* ((name (%lower key))
          (expert (find-if (lambda (expert)
                             (member name (%derived-keys expert)

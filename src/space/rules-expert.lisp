@@ -25,34 +25,45 @@ file has them."
         (*print-pretty* nil))
     (princ-to-string condition)))
 
-(defun %parse-rule (form)
-  "(RULE [NAME] HEAD :- LITERAL...) as a rule of logic-protocol. Without NAME it
-has that of the relation it derives."
+(defun %parse-rule (form &optional (kinds '(:normal)))
+  "(RULE [NAME] HEAD :- LITERAL...) as a rule of logic-protocol, one of KINDS.
+Without NAME it has that of the relation it derives or chooses; a constraint has
+none, and needs a name."
   (let* ((name (and (consp form) (consp (rest form))
                     (typep (second form) '(and (or string symbol) (not null) (not keyword)))
                     (second form)))
          (form (if name (list* (first form) (cddr form)) form))
-         (rule (logic-protocol:parse-rule form)))
-    (if (eq :normal (logic-protocol:rule-kind rule))
-        (logic-protocol:parse-rule
-         form :name (%lower (or name (logic-protocol:atom-relation
-                                      (logic-protocol:rule-head rule)))))
-        (error 'logic-protocol:logic-syntax-error
-               :form form :reason "not a rule that derives a fact"))))
+         (rule (logic-protocol:parse-rule form))
+         (kind (logic-protocol:rule-kind rule)))
+    (flet ((refuse (reason)
+             (error 'logic-protocol:logic-syntax-error :form form :reason reason)))
+      (unless (member kind kinds)
+        (refuse (if (equal kinds '(:normal))
+                    "not a rule that derives a fact"
+                    (format nil "a ~(~a~) rule is not for this kind of program" kind))))
+      (unless (or name (logic-protocol:rule-head-atoms rule))
+        (refuse "a constraint needs a name: (rule NAME :- LITERAL...)"))
+      (logic-protocol:parse-rule
+       form :name (%lower (or name (logic-protocol:atom-relation
+                                    (first (logic-protocol:rule-head-atoms rule)))))))))
 
-(defun %read-rules (file manifest)
-  "The rules in FILE."
+(defun %read-forms (file manifest)
+  "The forms in the rules file FILE. No code in it runs."
   (unless (uiop:file-exists-p file)
     (%manifest-error manifest "the rules file ~a does not exist" file))
-  (let ((forms (handler-case
-                   (uiop:with-safe-io-syntax (:package '#:demiurge/space/rules)
-                     (uiop:read-file-forms file))
-                 (error (condition)
-                   (error 'space-manifest-error
-                          :path manifest
-                          :message (format nil "the rules file ~a does not load" file)
-                          :cause condition)))))
-    (handler-case (mapcar #'%parse-rule forms)
+  (handler-case
+      (uiop:with-safe-io-syntax (:package '#:demiurge/space/rules)
+        (uiop:read-file-forms file))
+    (error (condition)
+      (error 'space-manifest-error
+             :path manifest
+             :message (format nil "the rules file ~a does not load" file)
+             :cause condition))))
+
+(defun %read-rules (file manifest &optional (kinds '(:normal)))
+  "The rules in FILE, of KINDS."
+  (let ((forms (%read-forms file manifest)))
+    (handler-case (mapcar (lambda (form) (%parse-rule form kinds)) forms)
       (logic-protocol:logic-error (condition)
         (%manifest-error manifest "the rules file ~a does not load: ~a"
                          file (%logic-text condition))))))
@@ -63,79 +74,112 @@ has that of the relation it derives."
         for (relation . arguments) = (logic-protocol:rule-head rule)
         collect (cons relation (length arguments))))
 
+(defun %rule-forms (rule)
+  "All literals of RULE: its heads, the conditions in a choice, and its body."
+  (append (logic-protocol:rule-head-atoms rule)
+          (loop for element in (logic-protocol:rule-choice-elements rule)
+                append (rest element))
+          (logic-protocol:rule-body rule)))
+
 (defun %rule-problem (rule arities given)
   "Why RULE cannot be used, a text, or NIL. ARITIES has the relations there are, and
 GIVEN those a rule may not derive."
   (let* ((name (logic-protocol:rule-name rule))
-         (head (logic-protocol:rule-head rule))
-         (relation (logic-protocol:atom-relation head))
-         (forms (cons head (logic-protocol:rule-body rule)))
+         (relation (find-if (lambda (relation) (member relation given))
+                            (logic-protocol:rule-head-atoms rule)
+                            :key #'logic-protocol:atom-relation))
+         (forms (%rule-forms rule))
          (symbol (%plain-symbol (%literals forms)))
          (mismatch (%relation-mismatch (%atoms forms) arities)))
     (cond (symbol
            (format nil "the rule ~s has the symbol ~(~a~); a constant is a string, a number or a keyword"
                    name symbol))
-          ((member relation given)
+          (relation
            (format nil "the rule ~s derives ~s, a relation it is given"
-                   name (%lower relation)))
+                   name (%lower (logic-protocol:atom-relation relation))))
           (mismatch
            (format nil "in the rule ~s ~a" name mismatch)))))
+
+(defun %file-refusal (manifest file control &rest arguments)
+  (%manifest-error manifest "the rules file ~a: ~?" file control arguments))
+
+(defun %check-rule-set (rules file manifest arities given kept)
+  "Refuse the RULES of FILE when one cannot be used (%RULE-PROBLEM), or when none
+derives the relation of a section in KEPT."
+  (dolist (rule rules)
+    (let ((problem (%rule-problem rule arities given)))
+      (when problem
+        (%file-refusal manifest file "~a" problem))))
+  (let ((heads (loop for rule in rules
+                     append (mapcar #'logic-protocol:atom-relation
+                                    (logic-protocol:rule-head-atoms rule)))))
+    (dolist (section kept)
+      (unless (member (section-relation section) heads)
+        (%file-refusal manifest file "no rule derives ~s, the relation of the section ~s"
+                       (%lower (section-relation section))
+                       (%lower (section-key section)))))))
+
+(defun %definite-program (rules file manifest)
+  "The program of the normal RULES of FILE, with no facts yet."
+  (handler-case (logic-protocol:make-program :rules rules)
+    (logic-protocol:logic-error (condition)
+      (%file-refusal manifest file "~a" (%logic-text condition)))))
 
 (defun %rules-program (rules file manifest watched derived)
   "The program of RULES, which were read from FILE, with no facts yet. WATCHED and
 DERIVED are the sections it reads and keeps."
-  (flet ((refuse (control &rest arguments)
-           (%manifest-error manifest "the rules file ~a: ~?" file control arguments)))
-    (let* ((heads (%head-arities rules))
-           (arities (append (%arities watched) (%arities derived) heads))
-           (given (mapcar #'section-relation watched)))
-      (dolist (rule rules)
-        (let ((problem (%rule-problem rule arities given)))
-          (when problem
-            (refuse "~a" problem))))
-      (dolist (section derived)
-        (unless (assoc (section-relation section) heads)
-          (refuse "no rule derives ~s, the relation of the section ~s"
-                  (%lower (section-relation section)) (%lower (section-key section)))))
-      (handler-case (logic-protocol:make-program :rules rules)
-        (logic-protocol:logic-error (condition)
-          (refuse "~a" (%logic-text condition)))))))
+  (%check-rule-set rules file manifest
+                   (append (%arities watched) (%arities derived) (%head-arities rules))
+                   (mapcar #'section-relation watched)
+                   derived)
+  (%definite-program rules file manifest))
+
+(defun %need-key (path expert value key)
+  (unless value
+    (%manifest-error path "expert ~s of kind ~s needs the key ~s"
+                     (expert-entry-name expert) (%lower (expert-entry-kind expert)) key)))
+
+(defun %fact-sections (path what name keys sections)
+  "The entries of KEYS in SECTIONS, each with a relation. WHAT, \"expert\" or \"checker\",
+called NAME needs them."
+  (loop for key in keys
+        for section = (find key sections :key #'section-key)
+        do (cond ((null section)
+                  (%manifest-error path "~a ~s: the section ~s has no [[section]] entry"
+                                   what name (%lower key)))
+                 ((null (section-relation section))
+                  (%manifest-error path "~a ~s: the section ~s needs a ~s to be read or written as facts"
+                                   what name (%lower key) "relation")))
+        collect section))
+
+(defun %require-overwrite (path expert derived)
+  (dolist (section derived)
+    (unless (string= "overwrite" (section-merge section))
+      (%manifest-error path "section ~s is derived by the expert ~s and cannot have the merge rule ~s"
+                       (%lower (section-key section)) (expert-entry-name expert)
+                       (section-merge section)))))
 
 (defun %check-rules-experts (experts sections directory path)
   "Check the experts of kind rules and give each its program."
   (dolist (expert experts)
     (let ((name (expert-entry-name expert)))
-      (if (not (eq :rules (expert-entry-kind expert)))
-          (when (expert-entry-sections expert)
-            (%manifest-error path "expert ~s: the key ~s is for experts of kind ~s"
-                             name "sections" "rules"))
-          (flet ((need (value key)
-                   (unless value
-                     (%manifest-error path "expert ~s of kind ~s needs the key ~s"
-                                      name "rules" key)))
-                 (related (key)
-                   (let ((section (find key sections :key #'section-key)))
-                     (cond ((null section)
-                            (%manifest-error path "expert ~s: the section ~s has no [[section]] entry"
-                                             name (%lower key)))
-                           ((null (section-relation section))
-                            (%manifest-error path "expert ~s: the section ~s needs a ~s to be read or written as facts"
-                                             name (%lower key) "relation")))
-                     section)))
-            (need (expert-entry-rules expert) "rules")
-            (need (expert-entry-watch expert) "watch")
-            (need (expert-entry-sections expert) "sections")
-            (let ((watched (mapcar #'related (expert-entry-watch expert)))
-                  (derived (mapcar #'related (expert-entry-sections expert)))
-                  (file (merge-pathnames (expert-entry-rules expert) directory)))
-              (dolist (section derived)
-                (unless (string= "overwrite" (section-merge section))
-                  (%manifest-error path "section ~s is derived by the expert ~s and cannot have the merge rule ~s"
-                                   (%lower (section-key section)) name
-                                   (section-merge section))))
-              (setf (%expert-program expert)
-                    (%rules-program (%read-rules file path) file path
-                                    watched derived))))))))
+      (case (expert-entry-kind expert)
+        (:rules
+         (%need-key path expert (expert-entry-rules expert) "rules")
+         (%need-key path expert (expert-entry-watch expert) "watch")
+         (%need-key path expert (expert-entry-sections expert) "sections")
+         (let ((watched (%fact-sections path "expert" name (expert-entry-watch expert)
+                                        sections))
+               (derived (%fact-sections path "expert" name (expert-entry-sections expert)
+                                        sections))
+               (file (merge-pathnames (expert-entry-rules expert) directory)))
+           (%require-overwrite path expert derived)
+           (setf (%expert-program expert)
+                 (%rules-program (%read-rules file path) file path watched derived))))
+        ((:constraints :optimize))      ; %CHECK-SOLVER-EXPERTS
+        (t (when (expert-entry-sections expert)
+             (%manifest-error path "expert ~s: the key ~s is for experts of kind ~s"
+                              name "sections" "rules")))))))
 
 ;;; The knowledge source
 
@@ -168,26 +212,29 @@ changed."
               (%rules-ks-program ks) program))
     program))
 
-(defun %relations-read (used rules)
-  "The relations a proof with the rules USED rests on: those in their bodies, and
-for one inside a NOT or an aggregate, which has no proof, whatever RULES could
-derive it from."
-  (let ((read '())
-        (bodies (loop for rule in used append (logic-protocol:rule-body rule))))
-    (labels ((all-below (relation)
+(defun %relations-below (relations rules)
+  "RELATIONS and all that RULES could derive them from."
+  (let ((read '()))
+    (labels ((below (relation)
                (unless (member relation read)
                  (push relation read)
                  (dolist (rule rules)
                    (when (eq relation (logic-protocol:atom-relation
                                        (logic-protocol:rule-head rule)))
                      (dolist (atom (%atoms (logic-protocol:rule-body rule)))
-                       (all-below (logic-protocol:atom-relation atom))))))))
-      ;; these first: a relation that was read is not looked below
-      (dolist (atom (%atoms (remove-if #'logic-protocol:logic-atom-p bodies)))
-        (all-below (logic-protocol:atom-relation atom)))
-      (dolist (atom (remove-if-not #'logic-protocol:logic-atom-p bodies))
-        (pushnew (logic-protocol:atom-relation atom) read)))
+                       (below (logic-protocol:atom-relation atom))))))))
+      (mapc #'below relations))
     read))
+
+(defun %relations-read (used rules)
+  "The relations a proof with the rules USED rests on: those in their bodies, and
+for one inside a NOT or an aggregate, which has no proof, whatever RULES could
+derive it from."
+  (let* ((bodies (loop for rule in used append (logic-protocol:rule-body rule)))
+         (unproved (%atoms (remove-if #'logic-protocol:logic-atom-p bodies))))
+    (union (%relations-below (mapcar #'logic-protocol:atom-relation unproved) rules)
+           (mapcar #'logic-protocol:atom-relation
+                   (remove-if-not #'logic-protocol:logic-atom-p bodies)))))
 
 (defun %fact-text (fact)
   (cons (%lower (logic-protocol:atom-relation fact)) (logic-protocol:atom-args fact)))
@@ -258,31 +305,25 @@ removed: none holds a conclusion its facts do not give."
 (defun %watcher-id (name key)
   (format nil "~a ~a" name (%lower key)))
 
-(defmethod start-expert (space expert (kind (eql :rules)))
-  (flet ((sections (keys)
-           (mapcar (lambda (key) (find-section space key)) keys)))
-    (let* ((board (space-board space))
-           (name (expert-entry-name expert))
-           (watch (expert-entry-watch expert))
-           (ks (make-instance '%rules-ks :space space
-                                         :name name
-                                         :rules (%expert-program expert)
-                                         :watched (sections watch)
-                                         :derived (sections (expert-entry-sections expert)))))
-      ;; a watcher waits for all its sections, and a rule may do with some: one
-      ;; watcher for each section
-      (blackboard-protocol:register-ks board ks :requires (list (first watch)))
-      (dolist (key (rest watch))
-        (blackboard-protocol:watch board :id (%watcher-id name key)
-                                         :requires (list key)
-                                         :priority (blackboard-protocol:ks-priority ks)
-                                         :handler (lambda (board ksar)
-                                                    (declare (ignore ksar))
-                                                    (blackboard-protocol:ks-execute ks board))))
-      (%note-removals ks board watch)
-      expert)))
+(defun %start-deriver (space expert ks)
+  "Run KS whenever a section EXPERT watches is written or removed."
+  (let* ((board (space-board space))
+         (name (expert-entry-name expert))
+         (watch (expert-entry-watch expert)))
+    ;; a watcher waits for all its sections, and a rule may do with some: one
+    ;; watcher for each section
+    (blackboard-protocol:register-ks board ks :requires (list (first watch)))
+    (dolist (key (rest watch))
+      (blackboard-protocol:watch board :id (%watcher-id name key)
+                                       :requires (list key)
+                                       :priority (blackboard-protocol:ks-priority ks)
+                                       :handler (lambda (board ksar)
+                                                  (declare (ignore ksar))
+                                                  (blackboard-protocol:ks-execute ks board))))
+    (%note-removals ks board watch)
+    expert))
 
-(defmethod stop-expert (space expert (kind (eql :rules)))
+(defun %stop-deriver (space expert)
   (let* ((board (space-board space))
          (name (expert-entry-name expert))
          (ks (blackboard-protocol:get-ks board name)))
@@ -292,3 +333,18 @@ removed: none holds a conclusion its facts do not give."
         (blackboard-protocol:unwatch board (%watcher-id name key)))
       (blackboard-protocol:remove-section-write-interceptor board ks))
     expert))
+
+(defun %find-sections (space keys)
+  (mapcar (lambda (key) (find-section space key)) keys))
+
+(defmethod start-expert (space expert (kind (eql :rules)))
+  (%start-deriver space expert
+                  (make-instance '%rules-ks
+                                 :space space
+                                 :name (expert-entry-name expert)
+                                 :rules (%expert-program expert)
+                                 :watched (%find-sections space (expert-entry-watch expert))
+                                 :derived (%find-sections space (expert-entry-sections expert)))))
+
+(defmethod stop-expert (space expert (kind (eql :rules)))
+  (%stop-deriver space expert))

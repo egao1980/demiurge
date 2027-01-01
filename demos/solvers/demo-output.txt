@@ -1,0 +1,93 @@
+   Space release: Who does what when, and on which machines do the tests run?
+
+1. Four tasks, three slots, two people
+   schedule =
+      (:task "build" :slot 1)
+      (:task "notes" :slot 3)
+      (:task "ship" :slot 3)
+      (:task "test" :slot 2)
+   schedule: derived by planner with rules/schedule.dl from tasks, slots, order
+      status :solution
+      constraints ("one-at-a-time" "in-order")
+   ("at" "build" 1) by the rule one-slot
+      from ("task" "build" "ann") ("slot" 1)
+
+2. An agent proposes another one
+   => section-check-failed by the checker fits
+      violated: one-at-a-time
+         ("at" "ship" 2) ("at" "test" 2) ("task" "ship" "bob") ("task" "test" "bob")
+   restart revise: ship in slot 3
+   proposal =
+      (:task "build" :slot 1)
+      (:task "test" :slot 2)
+      (:task "ship" :slot 3)
+      (:task "notes" :slot 2)
+
+3. Slot 3 is gone
+   schedule = nothing
+   schedule/conflict, these cannot hold together:
+      conflict: one-slot
+         ("task" "build" "ann")
+      conflict: one-slot
+         ("task" "ship" "bob")
+      conflict: one-slot
+         ("task" "test" "bob")
+      conflict: one-at-a-time
+         ("at" "ship" 2) ("at" "test" 2) ("task" "ship" "bob") ("task" "test" "bob")
+      conflict: in-order
+         ("before" "build" "test") ("at" "build" 1) ("at" "test" 1)
+      conflict: in-order
+         ("before" "build" "test") ("at" "build" 2) ("at" "test" 1)
+      conflict: in-order
+         ("before" "test" "ship") ("at" "test" 2) ("at" "ship" 1)
+   stale now: proposal
+   slot 4 instead
+   schedule =
+      (:task "build" :slot 1)
+      (:task "notes" :slot 4)
+      (:task "ship" :slot 4)
+      (:task "test" :slot 2)
+   schedule/conflict = nothing
+
+4. The cheapest machines that run 100 tests
+   rent =
+      (:machine "linux" :hours 10)
+      (:machine "mac" :hours 10/3)
+   rent: derived by buyer with rules/machines.dl from machines, tests, budget
+      status :optimal
+      objective 50/3
+      accuracy 1/1000000
+      backend "highs"
+      accepted-by ("(:answered)" "(not (:contradicted))" "(not (:unsure))" "(not (:coarse))")
+
+5. The budget is 15 now
+   rent = nothing
+      not-accepted: objective
+         it should be <= 15 and is 50/3
+   and 20 again
+   rent =
+      (:machine "linux" :hours 10)
+      (:machine "mac" :hours 10/3)
+
+6. 400 tests
+   rent = nothing
+   expert.buyer/reason, these cannot hold together:
+      conflict: all tests
+         ("tests" 400)
+      conflict: free linux
+         ("machine" "linux" 1 7 10)
+      conflict: free mac
+         ("machine" "mac" 2 9 8)
+      conflict: free windows
+         ("machine" "windows" 3 8 20)
+
+7. Closed and opened again
+   schedule =
+      (:task "build" :slot 1)
+      (:task "notes" :slot 4)
+      (:task "ship" :slot 4)
+      (:task "test" :slot 2)
+   the same justification: yes
+   the reason for the machines names all tests, free linux, free mac, free windows
+
+Done.

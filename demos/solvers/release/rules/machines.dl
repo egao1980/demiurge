@@ -1,0 +1,17 @@
+;; A variable: the hours of each machine.
+(rule hours (:variable "hours" ?m) :- (:machine ?m ?price ?speed ?free))
+
+;; Rows, with their terms: no fewer than 0 hours, no more than are free, all tests.
+(rule not-negative (:row "not-negative" ?m :>= 0)   :- (:machine ?m ?price ?speed ?free))
+(rule (:term "not-negative" ?m "hours" ?m 1)        :- (:machine ?m ?price ?speed ?free))
+(rule free (:row "free" ?m :<= ?free)               :- (:machine ?m ?price ?speed ?free))
+(rule (:term "free" ?m "hours" ?m 1)                :- (:machine ?m ?price ?speed ?free))
+(rule all-tests (:row "all" "tests" :>= ?n)         :- (:tests ?n))
+(rule (:term "all" "tests" "hours" ?m ?speed)       :- (:machine ?m ?price ?speed ?free))
+
+;; The objective.
+(rule price (:minimize "hours" ?m ?price)           :- (:machine ?m ?price ?speed ?free))
+
+;; The answer, as entries of the board.
+(rule rent (:rent ?m ?hours) :- (:value "hours" ?m ?hours) (> ?hours 0))
+(rule cost (:cost ?total)    :- (:total ?total))

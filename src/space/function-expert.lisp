@@ -155,7 +155,7 @@ its rules are others now."
         (when (and (%derived-keys expert)
                    (or (some #'bound-p (%derived-keys expert))
                        ;; a function needs all it watches, a rule may do with none
-                       (eq :rules (expert-entry-kind expert))
+                       (not (eq :function (expert-entry-kind expert)))
                        (every #'bound-p (expert-entry-watch expert))))
           (%enqueue-derivation (blackboard-protocol:get-ks board (expert-entry-name expert))
                                board))))))
