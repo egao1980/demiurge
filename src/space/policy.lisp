@@ -154,6 +154,10 @@ accepted; no rule of S1 looks at it."
       :resources (list resource)
       :context (%request-facts space member action resource)))))
 
+(defun section-readable-p (space member key)
+  "May MEMBER read the section KEY of SPACE without asking anybody?"
+  (eq :permit (policy-protocol:decision-effect (space-request space member :read key))))
+
 (defun require-space-permission (space member action resource &key arguments)
   "SPACE-REQUEST, enforced. A permit returns the decision. A forbid signals
 SPACE-FORBIDDEN. An ask signals SPACE-APPROVAL-REQUIRED with the restart

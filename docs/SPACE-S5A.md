@@ -57,7 +57,8 @@ section = "progress"         # the section it derives
 - Without `section` the result goes to `expert.<name>/result`, which is derived
   in the same way.
 - Shown as derived: `section-derived-by`, and `:derived` in `:space/manifest`,
-  a list of `(:section key :by expert :from inputs)`.
+  a list of `(:section key :by expert :from inputs)` with the sections the reader
+  may read.
 
 ## Who writes it
 

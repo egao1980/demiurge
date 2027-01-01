@@ -301,13 +301,51 @@ records the author with the write (%WRITE-METADATA)."
                  (blackboard-protocol:section-change-key change)
                  (blackboard-protocol:section-change-value change))))))))))
 
+(defun manifest-for-member (space member manifest
+                            &key (readable-p
+                                  (lambda (name) (section-readable-p space member name))))
+  "MANIFEST, a value of :SPACE/MANIFEST, as MEMBER may see it: without the
+sections MEMBER may not read, what is said about them, and the experts that only
+derive such sections. Whoever may read every section gets all of it. READABLE-P
+decides for a section name; the default asks the gate."
+  (destructuring-bind (&key name description members experts sections levels relations derived
+                       &allow-other-keys)
+      manifest
+    (labels ((visible-p (name)
+               ;; the journal redacts: (:secret-ref <name>) is no name, and has one
+               (and (stringp name) (funcall readable-p name)))
+             (about-visible-p (entry) (visible-p (getf entry :section))))
+      (let* ((shown (remove-if-not #'about-visible-p derived))
+             (makers (flet ((maker (entry) (getf entry :by)))
+                       (set-difference (mapcar #'maker derived) (mapcar #'maker shown)
+                                       :test #'equal))))
+        (list :name name
+              :description description
+              :members members
+              :experts (remove-if-not (lambda (expert)
+                                        (and (stringp expert)
+                                             (not (member expert makers :test #'equal))))
+                                      experts)
+              :sections (remove-if-not #'visible-p sections)
+              :levels (remove-if-not #'about-visible-p levels)
+              :relations (remove-if-not #'about-visible-p relations)
+              :derived (loop for entry in shown
+                             collect (list :section (getf entry :section)
+                                           :by (getf entry :by)
+                                           :from (remove-if-not #'visible-p
+                                                                (getf entry :from)))))))))
+
 (defun space-read (space member key &key default)
   "The value of the section KEY of SPACE, read as MEMBER; DEFAULT when the
-section is not bound. Goes through the gate."
-  (let ((board (%require-open space))
-        (name (%lower key)))
+section is not bound. Goes through the gate. The manifest comes as
+MANIFEST-FOR-MEMBER gives it."
+  (let* ((board (%require-open space))
+         (name (%lower key))
+         (key (%section-keyword name)))
     (require-space-permission space member :read name)
-    (blackboard-protocol:read-section board (%section-keyword name) :default default)))
+    (if (and (eq key :space/manifest) (blackboard-protocol:section-bound-p board key))
+        (manifest-for-member space member (blackboard-protocol:read-section board key))
+        (blackboard-protocol:read-section board key :default default))))
 
 (defun space-write (space member key value &key support)
   "Write VALUE to the section KEY of SPACE as MEMBER: the gate, the merge rule

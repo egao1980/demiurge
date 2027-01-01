@@ -186,7 +186,9 @@
    #:tool-request-conflict
    #:tool-request-conflict-tool
    #:tool-request-conflict-request-id
-   #:run-tool)
+   #:run-tool
+   #:manifest-for-member
+   #:section-readable-p)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

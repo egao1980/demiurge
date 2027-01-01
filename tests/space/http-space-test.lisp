@@ -9,10 +9,13 @@
   "Call FUNCTION with an HTTP client on an event loop of this thread."
   (let* ((backend (event-backend-libuv:make-libuv-backend))
          (http-backend-async:*event-backend-maker* (lambda () backend))
-         (event-protocol:*event-backend* backend))
-    (event-protocol:with-event-loop-var ((event-protocol:make-event-loop backend))
-      (let ((http-protocol:*http-backend* (http-backend-async:make-async-backend)))
-        (funcall function)))))
+         (event-protocol:*event-backend* backend)
+         (loop (event-protocol:make-event-loop backend)))
+    (unwind-protect
+         (event-protocol:with-event-loop-var (loop)
+           (let ((http-protocol:*http-backend* (http-backend-async:make-async-backend)))
+             (funcall function)))
+      (event-protocol:close-event-loop backend loop))))
 
 (defun connect (service token)
   (mcp:mcp-connect
@@ -97,6 +100,21 @@
                       'bb:section-write-refused))
          (ok (signals (bb:write-section board :plan "unanswered") 'bb:section-write-refused)))))
     (ok (not (bb:section-bound-p (space:space-board s) :plan)))))
+
+(deftest a-remote-board-has-the-manifest-of-its-member
+  (with-service (s service :tokens *tokens*)
+    (call-with-http-client
+     (lambda ()
+       (flet ((sections (token)
+                (getf (bb:read-section
+                       (blackboard-wire/mcp:make-remote-blackboard
+                        (connect service token)
+                        :tool-name "space" :arguments (list "space" (space:space-name s)))
+                       :space/manifest)
+                      :sections)))
+         (ok (equal '("collab/tasks" "plan" "prompt" "result") (sections "token-win")))
+         (ok (equal (getf (bb:read-section (space:space-board s) :space/manifest) :sections)
+                    (sections "token-owner"))))))))
 
 (deftest without-tokens-only-on-loopback
   (with-space-root (root)

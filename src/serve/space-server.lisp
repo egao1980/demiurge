@@ -49,7 +49,7 @@ an approval to be read is not listed."
      (loop for space in (%admitted-spaces server member)
            nconc (loop for key in (bb:list-sections (space:space-board space))
                        for name = (wire.mcp:section-key-name key)
-                       when (and name (%readable-p space member name))
+                       when (and name (space:section-readable-p space member name))
                          collect name into names
                        finally (return
                                  (loop for name in (sort names #'string<)
@@ -79,7 +79,7 @@ SERVER was stopped."
                  for name = (wire.mcp:section-key-name key)
                  when (and name (space:space-open-p space)
                            (admitted-p space (server-member server))
-                           (%readable-p space (server-member server) name))
+                           (space:section-readable-p space (server-member server) name))
                    do (handler-case
                           (mcp:notify-resources-updated server (section-uri space name))
                         (error (condition)

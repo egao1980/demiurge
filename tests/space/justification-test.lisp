@@ -224,7 +224,7 @@ are declared with a level. Second value: its directory."
       (ok (equal "hypothesis" (space:section-level (space:find-section s :idea))))
       (ok (null (space:section-level (space:find-section s :plan))))
       (ok (equal '((:section "idea" :level "hypothesis"))
-                 (getf (space:space-read s "guest" :space/manifest) :levels))))))
+                 (getf (space:space-read s "owner" :space/manifest) :levels))))))
 
 (deftest author-and-write-are-one-event
   (with-space-root (root)

@@ -355,7 +355,7 @@ Second value: its directory."
 (deftest relations-and-rules-are-shown
   (with-space-root (root)
     (with-open-space (s (clash-space root))
-      (let ((manifest (space:space-read s "guest" :space/manifest))
+      (let ((manifest (space:space-read s "owner" :space/manifest))
             (section (space:find-section s :reservations))
             (expert (first (space:space-experts s))))
         (ok (eq :reservation (space:section-relation section)))
