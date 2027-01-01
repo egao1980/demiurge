@@ -214,7 +214,8 @@
    #:revise
    #:abandon
    #:manifest-for-member
-   #:section-readable-p)
+   #:section-readable-p
+   #:section-value-text)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

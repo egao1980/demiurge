@@ -46,6 +46,8 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/space"
+               (:version "acp-protocol" "0.1.2")
+               (:version "acp-backend-stdio" "0.1.1")
                (:version "policy-protocol" "0.9.0")
                (:version "blackboard-protocol" "0.6.0")
                (:version "blackboard-journal" "0.7.0")
@@ -113,6 +115,8 @@
                (:file "decision-ks")
                (:file "controller")
                (:file "space-expert")
+               (:file "harness")
+               (:file "acp-harness")
                (:file "echo-expert" :pathname "../examples/echo-expert")
                (:file "decision-expert" :pathname "../examples/decision-expert")
                (:file "cl-dev-expert" :pathname "../examples/cl-dev-expert"))
