@@ -40,6 +40,29 @@ A TYPE that names no type signals SCHEMA-PROTOCOL:SCHEMA-UNKNOWN-TYPE."
   (bordeaux-threads-2:with-lock-held (*names-lock*)
     (values (gethash name *merge-rules*))))
 
+;;; Functions of the experts of kind function (docs/SPACE-S5A.md).
+
+(defvar *expert-functions* (make-hash-table :test 'equal)
+  "Function name -> function of the values of the watched sections.")
+
+(defun register-expert-function (name function)
+  "Register FUNCTION under NAME (a string) for experts of kind function. It is
+called with the values of the watched sections, in the order of the watch key,
+and returns the value of the section the expert keeps. It must be a function of
+these arguments alone and must not change them. Registering a name again
+replaces the function, for running experts too, from their next run on.
+Returns NAME."
+  (check-type name string)
+  (check-type function (or function symbol))
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (setf (gethash name *expert-functions*) function))
+  name)
+
+(defun find-expert-function (name)
+  "The function registered under NAME with REGISTER-EXPERT-FUNCTION, or NIL."
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (values (gethash name *expert-functions*))))
+
 (defun %merge-overwrite (old new)
   (declare (ignore old))
   new)

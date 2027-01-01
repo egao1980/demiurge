@@ -120,7 +120,12 @@ BOARD from now on."
         :members (mapcar #'member-name (space-members space))
         :experts (mapcar #'expert-entry-name (space-experts space))
         :sections (mapcar (lambda (section) (%lower (section-key section)))
-                          (space-sections space))))
+                          (space-sections space))
+        :derived (mapcar (lambda (expert)
+                           (list :section (%lower (expert-entry-section expert))
+                                 :by (expert-entry-name expert)
+                                 :from (mapcar #'%lower (expert-entry-watch expert))))
+                         (%function-experts (space-experts space)))))
 
 ;;; Open and close
 
@@ -176,6 +181,7 @@ BOARD from now on."
              (%as-instance (space)
                (blackboard-protocol:write-section board :space/manifest
                                                   (%manifest-section space))))
+           (%recompute-derived space)
            (setf opened t))
       (unless opened
         (%teardown space)))))

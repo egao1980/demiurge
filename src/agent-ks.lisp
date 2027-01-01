@@ -50,7 +50,9 @@
     (declare (ignore ks))
     nil)
   (:method ((ks agent-ks))
-    (copy-list (agent-ks-watch ks))))
+    (copy-list (agent-ks-watch ks)))
+  (:method ((ks demiurge/space:function-ks))
+    (copy-list (demiurge/space:function-ks-watch ks))))
 
 (defvar *trial-restricted-catalogue* nil
   "Restricted catalogue bound for an improvement trial. Preferred over the

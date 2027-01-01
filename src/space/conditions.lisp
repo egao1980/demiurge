@@ -58,6 +58,13 @@
                      (expert-entry-name (unknown-expert-kind-expert c))
                      (%space-label (space-error-space c))))))
 
+(define-condition unknown-expert-function (space-error)
+  ((name :initarg :name :reader unknown-expert-function-name))
+  (:documentation "A FUNCTION-KS ran whose function nobody registered.")
+  (:report (lambda (c s)
+             (format s "No function is registered as ~s (REGISTER-EXPERT-FUNCTION)."
+                     (unknown-expert-function-name c)))))
+
 (define-condition space-forbidden (space-error)
   ((member :initarg :member :reader space-forbidden-member)
    (action :initarg :action :reader space-forbidden-action)

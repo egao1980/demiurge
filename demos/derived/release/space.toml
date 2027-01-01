@@ -1,0 +1,53 @@
+# The demo space: a person keeps a checklist, two functions keep the rest. No
+# model is configured anywhere.
+
+[space]
+name = "release"
+description = "Is the release ready? Computed, not remembered."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+# "checklist" is registered by run.lisp: a list of strings.
+[[section]]
+key = "checklist"
+schema = "checklist"
+
+[[section]]
+key = "version"
+schema = "string"
+
+# Derived: the experts below keep these two.
+[[section]]
+key = "progress"
+schema = "string"
+
+[[section]]
+key = "headline"
+schema = "string"
+
+[[expert]]
+name = "progress-of-checklist"
+kind = "function"
+roles = ["formula"]
+function = "progress"
+watch = ["checklist"]
+section = "progress"
+
+[[expert]]
+name = "headline-writer"
+kind = "function"
+roles = ["formula"]
+function = "headline"
+watch = ["version", "progress"]
+section = "headline"
+
+[policy]
+rules = "rules/space.policy"

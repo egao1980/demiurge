@@ -28,6 +28,7 @@
                (:file "policy")
                (:file "manifest")
                (:file "experts")
+               (:file "function-expert")
                (:file "board"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
@@ -326,7 +327,8 @@
                (:file "board-test")
                (:file "expert-test")
                (:file "write-gate-test")
-               (:file "review-fixes-test"))
+               (:file "review-fixes-test")
+               (:file "function-expert-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

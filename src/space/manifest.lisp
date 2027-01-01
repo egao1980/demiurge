@@ -22,6 +22,8 @@
       ("kind" string t :min-length 1)
       ("roles" (list string) nil)
       ("watch" (list string) nil)
+      ("function" string nil)
+      ("section" string nil)
       ("rules" string nil)
       ("bundle" string nil)
       ("harness" string nil)))
@@ -132,11 +134,17 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
 
 (defun %make-experts (entries)
   (loop for entry in entries
+        for name = (getf entry :name)
+        for kind = (%keyword (getf entry :kind))
+        for section = (or (getf entry :section)
+                          (and (eq kind :function) (format nil "expert.~a/result" name)))
         collect (make-instance 'space-expert
-                               :name (getf entry :name)
-                               :kind (%keyword (getf entry :kind))
+                               :name name
+                               :kind kind
                                :roles (getf entry :roles)
                                :watch (mapcar #'%keyword (getf entry :watch))
+                               :function (getf entry :function)
+                               :section (and section (%keyword section))
                                :rules (getf entry :rules)
                                :bundle (getf entry :bundle)
                                :harness (getf entry :harness))))
@@ -171,6 +179,62 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                   (not (find harness harnesses :key #'harness-entry-name :test #'string=)))
           do (%manifest-error path "~s names the harness ~s, which has no [[harness]] entry"
                               name harness)))
+
+(defun %derivation-cycle (experts)
+  "The keys of sections the function experts EXPERTS derive from each other in a
+circle, the first one repeated at the end, or NIL."
+  (let ((done '()))
+    (labels ((walk (key path)
+               (let ((seen (member key path)))
+                 (when seen
+                   (return-from %derivation-cycle
+                     (append (reverse (ldiff path (rest seen))) (list key)))))
+               (unless (member key done)
+                 (let ((expert (find key experts :key #'expert-entry-section)))
+                   (when expert
+                     (dolist (input (expert-entry-watch expert))
+                       (walk input (cons key path)))))
+                 (push key done))))
+      (dolist (expert experts)
+        (walk (expert-entry-section expert) '())))))
+
+(defun %check-function-experts (experts sections path)
+  "The function and section keys are for kind function, which needs a registered
+function, something to watch, and a section no other expert derives."
+  (dolist (expert experts)
+    (let ((name (expert-entry-name expert))
+          (function (expert-entry-function expert))
+          (key (expert-entry-section expert)))
+      (cond
+        ((not (eq :function (expert-entry-kind expert)))
+         (when (or function key)
+           (%manifest-error path "expert ~s: the key ~s is for experts of kind ~s"
+                            name (if function "function" "section") "function")))
+        ((null function)
+         (%manifest-error path "expert ~s of kind ~s needs the key ~s"
+                          name "function" "function"))
+        ((null (find-expert-function function))
+         (%manifest-error path "expert ~s: no function is registered as ~s" name function))
+        ((null (expert-entry-watch expert))
+         (%manifest-error path "expert ~s of kind ~s needs sections to ~s"
+                          name "function" "watch"))
+        (t
+         (let ((section (find key sections :key #'section-key)))
+           (cond
+             ((and section (string/= "overwrite" (section-merge section)))
+              (%manifest-error path "section ~s is derived by the expert ~s and cannot have the merge rule ~s"
+                               (%lower key) name (section-merge section)))
+             ((and (null section)
+                   (not (eq key (%keyword (format nil "expert.~a/result" name)))))
+              (%manifest-error path "expert ~s derives the section ~s, which has no [[section]] entry"
+                               name (%lower key)))))))))
+  (let ((experts (%function-experts experts)))
+    (%check-unique (mapcar (lambda (expert) (%lower (expert-entry-section expert))) experts)
+                   "the derived section" path)
+    (let ((cycle (%derivation-cycle experts)))
+      (when cycle
+        (%manifest-error path "derived sections form a cycle: ~{~s~^ from ~}"
+                         (mapcar #'%lower cycle))))))
 
 (defun %decode-manifest (file)
   (handler-case
@@ -214,6 +278,7 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%check-unique (mapcar (lambda (section) (%lower (section-key section))) sections)
                      "the section key" file)
       (%check-unique (mapcar #'harness-entry-name harnesses) "the harness name" file)
+      (%check-function-experts experts sections file)
       (%check-harness-references
        (append (mapcar (lambda (m) (cons (member-name m) (member-harness m))) members)
                (mapcar (lambda (e) (cons (expert-entry-name e) (expert-entry-harness e)))
