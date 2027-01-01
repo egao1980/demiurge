@@ -356,6 +356,8 @@
                "capability-protocol"
                "llm-protocol"
                "ai-agent-protocol"
+               "acp-protocol"
+               "telemetry-protocol"
                "bordeaux-threads"
                "trivial-garbage"
                "event-backend-libuv"
@@ -376,6 +378,7 @@
                (:file "gate-test")
                (:file "board-test")
                (:file "expert-test")
+               (:file "harness-test")
                (:file "write-gate-test")
                (:file "review-fixes-test")
                (:file "function-expert-test")
