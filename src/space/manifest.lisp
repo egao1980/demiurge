@@ -35,6 +35,7 @@
       ("sections" (list string) nil)
       ("rules" string nil)
       ("on-handoff" boolean nil)
+      ("on-impasse" boolean nil)
       ("bundle" string nil)
       ("harness" string nil)))
     ("harness" :many
@@ -190,6 +191,7 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                :sections (mapcar #'%keyword (getf entry :sections))
                                :rules (getf entry :rules)
                                :on-handoff (getf entry :on-handoff)
+                               :on-impasse (getf entry :on-impasse)
                                :bundle (getf entry :bundle)
                                :harness (getf entry :harness))))
 

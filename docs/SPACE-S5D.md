@@ -114,7 +114,8 @@ there too.
 
 ## Not here
 
-- A tie as an impasse, for a model or a person: S5e.
+- A tie as an impasse, for a model or a person: [S5e](SPACE-S5E.md). So is the
+  section `space/control/goal`.
 - Facts of other sections in the rating rules: a control expert turns them into a
   focus or a handoff.
 - Bounding the agenda: each choice looks at all that waits.

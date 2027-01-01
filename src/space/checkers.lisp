@@ -259,7 +259,8 @@ NIL after ABANDON."
             (let ((workspace (blackboard-protocol:get-workspace
                               board (%proposal-name (%member-name member) name))))
               (when workspace
-                (blackboard-protocol:discard-workspace workspace)))
+                (blackboard-protocol:discard-workspace workspace)
+                (%look-for-impasses space)))
             (return nil)))))))
 
 (defun write-checked-section (board key value)

@@ -157,6 +157,22 @@ KEY. CAUSE is the error when the checker itself failed.")
                      (section-check-required-member c)
                      (section-check-required-key c)))))
 
+(define-condition impasse-error (space-error)
+  ((id :initarg :id :reader impasse-error-id)
+   (reason :initarg :reason :reader impasse-error-reason))
+  (:report (lambda (c s)
+             (format s "Impasse ~a~@[ of ~a~]: ~a"
+                     (impasse-error-id c)
+                     (%space-label (space-error-space c))
+                     (impasse-error-reason c))))
+  (:documentation "What was asked of an impasse cannot be done."))
+
+(define-condition impasse-not-open (impasse-error) ()
+  (:documentation "It was answered, it is over, or there is none."))
+
+(define-condition impasse-attempt-repeated (impasse-error) ()
+  (:documentation "An attempt with the same changes failed before. The REASON says why."))
+
 (define-condition invalid-support (space-error)
   ((key :initarg :key :reader invalid-support-key)
    (entry :initarg :entry :reader invalid-support-entry))

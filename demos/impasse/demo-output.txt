@@ -1,0 +1,46 @@
+   Space release: What to do when nobody knows what to do.
+
+1. Two experts wait, and nothing prefers one: an impasse
+   plan "0.1": tests, then docs
+   space/impasse/1  tie, open
+      No rule of the control board prefers one of "docs on plan", "tests on plan".
+      workspace impasse/1/1
+   Why space/impasse/1 is there:
+      from nothing on the board
+      (:FACT ("tie" "docs on plan") :RULES ("tie" "free") :FACTS (("pending" "docs on plan") ("pending" "tests on plan")))
+      (:FACT ("tie" "tests on plan") :RULES ("tie" "free") :FACTS (("pending" "docs on plan") ("pending" "tests on plan")))
+
+2. The same tie again: still one impasse
+   plan "0.2": tests, then docs
+   1 impasse
+
+3. An agent works on it in the workspace
+   focus in the workspace: ("docs")
+   focus on the board:     NIL
+
+4. The result merges back
+   merged: space/control/focus
+   focus on the board:     ("docs"), by claude-win, for space/impasse/1
+   plan "0.3": docs, then tests
+   space/impasse/1  tie, resolved, answered by claude-win
+      No rule of the control board prefers one of "docs on plan", "tests on plan".
+
+5. A goal that no expert keeps
+   open: ("space/impasse/2")
+   Why space/impasse/2 is there:
+      from space/control/goal
+      (:FACT ("impasse" :GOAL "cause" :NOBODY) :RULES ("goal" "unmet") :FACTS (("goal" "cause")))
+
+6. The checker refuses the answer, and the same one is not tried again
+   section-check-failed: The checker "evidence" did not accept what "claude-win" proposed for section :CAUSE: the log is "deploy: certificate expired"
+   impasse-attempt-repeated: Impasse 2 of space "release": this was tried and failed: The checker "evidence" refused "cause": "the log is \"deploy: certificate expired\"".
+
+7. Closed and opened again: the second one is still open
+   space/impasse/1  tie, resolved, answered by claude-win
+      No rule of the control board prefers one of "docs on plan", "tests on plan".
+   space/impasse/2  goal, open
+      Nothing gives "cause". No expert keeps it.
+      workspace impasse/2/2
+      failed: ((:WRITE "cause" "the network")) by claude-win. The checker "evidence" refused "cause": "the log is \"deploy: certificate expired\"".
+
+Done.

@@ -217,7 +217,17 @@
    #:section-readable-p
    #:why-ran
    #:section-schema-error-reason
-   #:expert-entry-on-handoff)
+   #:expert-entry-on-handoff
+   #:space-impasses
+   #:impasse-board
+   #:resolve-impasse
+   #:fail-impasse
+   #:impasse-error
+   #:impasse-error-id
+   #:impasse-error-reason
+   #:impasse-not-open
+   #:impasse-attempt-repeated
+   #:expert-entry-on-impasse)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

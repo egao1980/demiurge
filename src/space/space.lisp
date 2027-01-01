@@ -44,6 +44,8 @@ its checkers, in the order they run."))
    (program :initform nil :accessor %expert-program)
    ;; it runs only when the control board hands over to it
    (on-handoff :initarg :on-handoff :initform nil :reader expert-entry-on-handoff)
+   ;; it runs only at an impasse, in the workspace of that
+   (on-impasse :initarg :on-impasse :initform nil :reader expert-entry-on-impasse)
    (bundle :initarg :bundle :initform nil :reader expert-entry-bundle)
    (harness :initarg :harness :initform nil :reader expert-entry-harness))
   (:documentation "An [[expert]] entry. KIND picks the START-EXPERT method."))
@@ -88,6 +90,8 @@ its checkers, in the order they run."))
    ;; name of its expert, and the KSAR it chose last
    (watcher-owners :initform '() :accessor %space-watcher-owners)
    (chosen :initform nil :accessor %space-chosen)
+   ;; has the instance look for impasses (impasses.lisp), or NIL
+   (impasse-waker :initform nil :accessor %space-impasse-waker)
    ;; asks waiting for a person's answer (approvals.lisp), newest first
    (open-approvals :initform '() :accessor %space-open-approvals)
    (approvals-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space approvals")

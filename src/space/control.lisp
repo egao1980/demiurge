@@ -13,8 +13,15 @@
   "The sections under space/ that a manifest may declare, and how their entries are
 facts. space/control/rating holds rules.")
 
+(defparameter *instance-sections*
+  (append *control-sections*
+          '(("space/control/goal" :relation "goal")
+            ("space/impasse")))
+  "All the sections under space/ that a manifest may declare. The last two are for
+impasses (impasses.lisp) and take no part in a choice.")
+
 (defparameter *control-argument-types*
-  '((:strategy real string) (:focus string) (:handoff string))
+  '((:strategy real string) (:focus string) (:handoff string) (:goal string))
   "The types of the arguments of the control relations.")
 
 (defparameter *handoff-key* :space/control/handoff)
@@ -95,7 +102,7 @@ NIL."
         ((eq *rating-key* (section-key section))
          (%rating-rules value)
          nil)
-        ((assoc (%lower (section-key section)) *control-sections* :test #'string=)
+        ((assoc (%lower (section-key section)) *instance-sections* :test #'string=)
          (loop with types = (rest (assoc (section-relation section)
                                          *control-argument-types*))
                for (nil . arguments) in (%project-section section value)
@@ -118,7 +125,7 @@ NIL."
   "ENTRY, a [[section]] of the manifest PATH, with the relation and the fields of a
 control section when it declares one."
   (let* ((name (string-downcase (getf entry :key)))
-         (control (assoc name *control-sections* :test #'string=)))
+         (control (assoc name *instance-sections* :test #'string=)))
     (cond ((not (equal "space" (%key-namespace name)))
            entry)
           ((null control)
@@ -134,16 +141,21 @@ control section when it declares one."
   (dolist (expert experts)
     (let ((name (expert-entry-name expert))
           (kind (expert-entry-kind expert)))
-      (when (member *choice-key* (expert-entry-watch expert))
-        (%manifest-error path "expert ~s watches ~s, which is written whenever an expert is chosen"
-                         name (%lower *choice-key*)))
-      (when (expert-entry-on-handoff expert)
-        (when (member kind '(:function :rules))
-          (%manifest-error path "expert ~s: the key ~s is not for experts of kind ~s"
-                           name "on-handoff" (%lower kind)))
-        (unless (find *handoff-key* sections :key #'section-key)
-          (%manifest-error path "expert ~s has ~s and the section ~s has no [[section]] entry"
-                           name "on-handoff" (%lower *handoff-key*)))))))
+      (flet ((check-key (key given section)
+               (when given
+                 (when (member kind '(:function :rules))
+                   (%manifest-error path "expert ~s: the key ~s is not for experts of kind ~s"
+                                    name key (%lower kind)))
+                 (unless (find section sections :key #'section-key)
+                   (%manifest-error path "expert ~s has ~s and the section ~s has no [[section]] entry"
+                                    name key (%lower section))))))
+        (when (member *choice-key* (expert-entry-watch expert))
+          (%manifest-error path "expert ~s watches ~s, which is written whenever an expert is chosen"
+                           name (%lower *choice-key*)))
+        (check-key "on-handoff" (expert-entry-on-handoff expert) *handoff-key*)
+        (check-key "on-impasse" (expert-entry-on-impasse expert) :space/impasse)
+        (when (and (expert-entry-on-handoff expert) (expert-entry-on-impasse expert))
+          (%manifest-error path "expert ~s has both ~s and ~s" name "on-handoff" "on-impasse"))))))
 
 ;;; What waits, as facts
 
@@ -273,7 +285,8 @@ entries of the control board that are there, as (NAME EVENT)."
                :time (get-universal-time)))))))
 
 (defun %choose-candidate (space candidates)
-  "The one of CANDIDATES that runs next, by the rules; it is recorded."
+  "The one of CANDIDATES that runs next, by the rules; it is recorded. When they
+prefer none it is an impasse too."
   (multiple-value-bind (program references)
       (%control-program space (loop for (id . ksar) in candidates
                                     append (%candidate-facts space id ksar)))
@@ -293,6 +306,8 @@ entries of the control board that are there, as (NAME EVENT)."
         (%record-choice space (car chosen) (cdr chosen) program wins references
                         :over (values-of #'third) :by (values-of #'fourth)
                         :tied (mapcar #'car (rest equals))))
+      (when (rest equals)
+        (%note-tie space program references))
       (cdr chosen))))
 
 (defun %handed-to-p (space name)
@@ -303,17 +318,23 @@ entries of the control board that are there, as (NAME EVENT)."
 
 (defun %choose-activation (space ksars)
   "Which of KSARS runs next on the board of SPACE."
-  (or (find-if (lambda (ksar)
-                 ;; it ends at once (%REQUIRE-HANDOFF) and is nothing to choose
-                 (let ((expert (%watcher-expert space ksar)))
-                   (and expert
-                        (expert-entry-on-handoff expert)
-                        (not (%handed-to-p space (expert-entry-name expert))))))
-               ksars)
-      (let ((candidates (%candidates space ksars)))
-        (if (rest candidates)
-            (%choose-candidate space candidates)
-            (cdr (first candidates))))))
+  (flet ((find-for (test)
+           (find-if (lambda (ksar)
+                      (let ((expert (%watcher-expert space ksar)))
+                        (and expert (funcall test expert))))
+                    ksars)))
+    (or
+     ;; it ends at once (%REQUIRE-HANDOFF) and is nothing to choose
+     (find-for (lambda (expert)
+                 (and (expert-entry-on-handoff expert)
+                      (not (%handed-to-p space (expert-entry-name expert))))))
+     ;; its answer may be what the others wait for
+     (find-for #'expert-entry-on-impasse)
+     ;; looking for impasses comes last
+     (let ((candidates (%candidates space (remove-if #'%review-p ksars))))
+       (cond ((rest candidates) (%choose-candidate space candidates))
+             (candidates (cdr (first candidates)))
+             (t (first ksars)))))))
 
 (defun %install-control (space)
   "Have the control board of SPACE, when it has one, choose what runs next."
@@ -362,7 +383,9 @@ entries of the control board that are there, as (NAME EVENT)."
       (push (cons (blackboard-protocol:watcher-id watcher) (expert-entry-name expert))
             (%space-watcher-owners space))
       (when (expert-entry-on-handoff expert)
-        (%require-handoff space expert watcher)))))
+        (%require-handoff space expert watcher))
+      (when (expert-entry-on-impasse expert)
+        (%require-impasse space expert watcher)))))
 
 ;;; Why
 

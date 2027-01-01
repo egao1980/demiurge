@@ -1,0 +1,10 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  ;; a solver works on impasses, and may answer with these two
+  (permit :id solvers-work :action work :resource "space/impasse/*" :when (role solver))
+  (permit :id solvers-steer :action write :resource "space/control/focus" :when (role solver))
+  (permit :id solvers-explain :action write :resource "cause" :when (role solver))
+  (permit :id workers-write :action write :resource "out/*" :when (role worker))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

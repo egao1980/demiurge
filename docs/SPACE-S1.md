@@ -69,6 +69,7 @@ checked and kept on the space object; nothing is parsed and dropped.
 | | `sections` | `expert-entry-sections` | keys of `[[section]]`s | kind `rules`: the sections it derives ([S5c](SPACE-S5C.md)) |
 | | `bundle` | `expert-entry-bundle` | string `"name@version"` | kind `agent`: the name finds the expert-domain |
 | | `on-handoff` | `expert-entry-on-handoff` | boolean | it runs only on a handoff ([S5d](SPACE-S5D.md)) |
+| | `on-impasse` | `expert-entry-on-impasse` | boolean | it runs only at an impasse ([S5e](SPACE-S5E.md)) |
 | | `harness` | `expert-entry-harness` | name of a `[[harness]]` | checked, kept (S4) |
 | `[[harness]]` | `name` (required) | `harness-entry-name` | string | kept (S4) |
 | | `kind` (required) | `harness-entry-kind` | keyword | kept (S4) |
@@ -333,6 +334,7 @@ a named space a member with no role and no grant gets no tools.
 | `section-schema-error` | `space-error` | `-key -value -schema`, `-reason` for a control section ([S5d](SPACE-S5D.md)) | |
 | `section-check-failed`, `section-check-stale` | `space-error` | [S5f](SPACE-S5F.md) | `revise`, `abandon` |
 | `section-check-required` | `space-error` | [S5f](SPACE-S5F.md) | |
+| `impasse-error`, `impasse-not-open`, `impasse-attempt-repeated` | `space-error` | [S5e](SPACE-S5E.md) | |
 
 `space-forbidden-member` is the name, action and resource are the lowercase
 strings the policy saw, `-explanation` is the `policy-protocol:policy-explain`
@@ -429,7 +431,7 @@ gate at each tool call of an expert, ask on a tool call.
 - A sexp manifest: TOML is enough for S1.
 - Restoring the agenda on open: only sections and workspaces are replayed.
 - Persisting accepted policies: they live as long as the space object.
-- Starting harnesses: S4. Impasses: S5e. Running apps: S6.
+- Starting harnesses: S4. Impasses: [S5e](SPACE-S5E.md). Running apps: S6.
 - Checking the bundle version: kept, not compared.
 - A background scheduler: `run-space` drains the agenda.
 - Operator rules as a raw Datalog `.dl` file: see Departures.

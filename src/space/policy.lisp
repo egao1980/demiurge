@@ -12,6 +12,7 @@
      (permit :id "member-with-role" :when (has-role))
      (forbid :id "instance-namespace" :action "write"
              :when (and (namespace "space") (not (control))))
+     (forbid :id "impasses-are-the-instances" :action "write" :resource (:exact "space/impasse"))
      ;; it names every section, the ones a member may not read too
      (forbid :id "authors-are-the-instances" :action "read" :resource (:exact "space/authors"))
      (forbid :id "approvals-are-the-instances" :action "write" :when (namespace "approval"))
