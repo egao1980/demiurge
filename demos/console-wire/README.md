@@ -24,6 +24,10 @@ cd demos/console-wire
 cl-repo ros run --load record.lisp --quit
 ```
 
+The script has its terminals in the same Lisp as the service. In a Lisp of its own a terminal
+has to load `demiurge/console` too, until egao1980/ui-wire#50 is done: see
+[docs/SPACE-S6.md](../../docs/SPACE-S6.md#over-the-wire).
+
 What to look for:
 
 1. The `[[app]]` entry of the manifest names the program. The owner's terminal attaches with
