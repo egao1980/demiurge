@@ -350,7 +350,7 @@ The KS runs on a KSAR worker; the principal is bound here."
              (uri (quri:uri loc))
              (q (quri:uri-query-params uri))
              (state (cdr (assoc "state" q :test #'string=)))
-             (pending (gethash state (demiurge::corporate-profile-pending profile)))
+             (pending (gethash state (demiurge/corporate::corporate-profile-pending profile)))
              (nonce (getf pending :nonce)))
         (ok (= 302 (first login)))
         (ok (search "https://idp.example/authorize" loc))
@@ -711,10 +711,10 @@ The KS runs on a KSAR worker; the principal is bound here."
             "unknown kid rejected"))
       (ok (search "Secure" (session-cookie-header "tok" :secure t)))
       (ok (not (search "Secure" (session-cookie-header "tok" :secure nil))))
-      (ok (search "Secure" (demiurge::%set-cookie-header "tok" profile))
+      (ok (search "Secure" (demiurge/corporate::%set-cookie-header "tok" profile))
           "corporate default cookie is Secure")
       (setf (corporate-profile-insecure-local-p profile) t)
-      (ok (not (search "Secure" (demiurge::%set-cookie-header "tok" profile)))
+      (ok (not (search "Secure" (demiurge/corporate::%set-cookie-header "tok" profile)))
           "insecure-local omits Secure"))))
 
 (deftest corporate-request-session-isolates-principal-and-tenant

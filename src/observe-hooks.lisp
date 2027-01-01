@@ -4,23 +4,20 @@
 ;;; via log-protocol:with-context. Never emit spans through the logger.
 ;;; Names match demiurge/observe taxonomy constants.
 
-(defun %observe-span-name (which fallback)
-  (let* ((pkg (find-package '#:demiurge/observe))
-         (sym (and pkg (find-symbol which pkg))))
-    (if (and sym (boundp sym))
-        (symbol-value sym)
-        fallback)))
+(defparameter +span-ksar-execute+ "demiurge.ksar.execute"
+  "Span around one knowledge-source activation record (KSAR) execute.")
 
-(defun %observe-record (name &rest args)
-  (let* ((pkg (find-package '#:demiurge/observe))
-         (fn (and pkg (find-symbol name pkg))))
-    (when (and fn (fboundp fn))
-      (apply fn args))))
+(defparameter +span-agent-run+ "demiurge.agent.run"
+  "Span around one ai-agent-protocol RUN-AI-AGENT invocation.")
+
+(defun observe-event (event &rest arguments)
+  "Tell the loaded observers (demiurge/observe) that EVENT happened."
+  (apply #'call-extensions :observer event arguments))
 
 (defun record-agenda-depth (bb)
   "Gauge demiurge.task.queue-depth from BLACKBOARD's agenda size."
   (when bb
-    (%observe-record "RECORD-QUEUE-DEPTH" (bb:agenda-size bb))))
+    (observe-event :queue-depth (bb:agenda-size bb))))
 
 (defun %usage-tokens (usage)
   (or (and usage (llm:llm-usage-total-tokens usage))
@@ -31,13 +28,13 @@
 
 (defun %observe-llm-usage (usage &key (expert "unknown") (scope "default")
                                   (cost 0) latency)
-  (%observe-record "RECORD-LLM-USAGE" (%usage-tokens usage)
-                   :cost (or cost 0)
-                   :latency latency
-                   :expert expert
-                   :scope (if (stringp scope)
-                              scope
-                              (princ-to-string scope))))
+  (observe-event :llm-usage (%usage-tokens usage)
+                 :cost (or cost 0)
+                 :latency latency
+                 :expert expert
+                 :scope (if (stringp scope)
+                            scope
+                            (princ-to-string scope))))
 
 (defclass observe-accounting-policy (llm:routing-policy)
   ((inner :initarg :inner :accessor observe-accounting-policy-inner
@@ -104,8 +101,7 @@
    recorded in UNWIND-PROTECT so failed KSARs still emit latency."
   (let ((start (get-internal-real-time))
         (outcome :error))
-    (tel:with-span ((%observe-span-name "+SPAN-KSAR-EXECUTE+"
-                                        "demiurge.ksar.execute")
+    (tel:with-span (+span-ksar-execute+
                     :attributes (list "demiurge.ks"
                                       (string (bb:ks-name ks))))
       (log:with-context (:trace-id (tel:current-trace-id)
@@ -116,13 +112,11 @@
         (unwind-protect
              (prog1 (funcall thunk)
                (setf outcome :ok))
-          (%observe-record "RECORD-KSAR-DURATION" ks start
-                           :outcome outcome))))))
+          (observe-event :ksar-duration ks start :outcome outcome))))))
 
 (defun call-with-agent-observe (agent thunk)
   "Span demiurge.agent.run around THUNK. Log with correlated ids."
-  (tel:with-span ((%observe-span-name "+SPAN-AGENT-RUN+"
-                                      "demiurge.agent.run")
+  (tel:with-span (+span-agent-run+
                   :attributes (list "demiurge.agent"
                                     (if (and agent (agent:ai-agent-p agent))
                                         (agent:ai-agent-name agent)

@@ -7,10 +7,6 @@
 (defvar *observability-profile* nil
   "Keyword :personal or :corporate after APPLY-*-OBSERVABILITY.")
 
-(defun %try-load-system (name)
-  (or (asdf:component-loaded-p name)
-      (ignore-errors (asdf:load-system name :verbose nil) t)))
-
 (defun %apply-redaction (provider)
   (let ((policy (tel:make-default-redaction-policy)))
     (setf tel:*redaction-policy* policy)
@@ -29,41 +25,28 @@
     (setf *observability-profile* :personal)
     backend))
 
-(defun %try-log4cl-backend (&key stream)
-  (when (%try-load-system "log-backend-log4cl")
-    (let ((fn (find-symbol "MAKE-LOG4CL-BACKEND" :log-backend-log4cl)))
-      (when (and fn (fboundp fn))
-        (if stream
-            (funcall fn :stream stream)
-            (funcall fn))))))
-
-(defun %try-otlp-backend (&key endpoint service-name)
-  (when (%try-load-system "telemetry-backend-otlp")
-    (let ((fn (find-symbol "MAKE-OTLP-TELEMETRY-BACKEND"
-                          :telemetry-backend-otlp)))
-      (when (and fn (fboundp fn))
-        (funcall fn :endpoint (or endpoint "http://127.0.0.1:4318")
-                    :service-name (or service-name "demiurge"))))))
-
 (defun apply-corporate-observability (&key endpoint stream
                                         (service-name "demiurge")
                                         force-recording)
-  "log4cl + OTLP when loadable. FORCE-RECORDING keeps the recording tracer
-   (CI / tests). Redaction is applied before export when the API exists."
-  (let* ((log-backend (unless force-recording
-                        (%try-log4cl-backend :stream stream)))
+  "The log and OTLP backends demiurge/corporate registers; MISSING-SYSTEM when
+   it is not loaded. FORCE-RECORDING keeps the recording tracer and a stream
+   log (CI / tests). Redaction is applied before export."
+  (let* ((log-backend
+           (if force-recording
+               (log:make-stream-log-backend :stream (or stream *standard-output*))
+               (apply (require-extension :log-backend :corporate)
+                      (when stream (list :stream stream)))))
          (otlp (unless force-recording
-                 (%try-otlp-backend :endpoint endpoint
-                                    :service-name service-name)))
+                 (funcall (require-extension :telemetry-backend :corporate)
+                          :endpoint (or endpoint "http://127.0.0.1:4318")
+                          :service-name (or service-name "demiurge"))))
          (backend (or otlp (tel:use-recording-telemetry))))
     (setf tel:*telemetry-backend* backend
-          tel:*tracer-provider* (and otlp backend))
+          tel:*tracer-provider* otlp)
     (%apply-redaction backend)
     (register-taxonomy-instruments backend)
-    (setf log:*log-backend*
-          (or log-backend
-              (log:make-stream-log-backend :stream (or stream *standard-output*))))
-    (setf *observability-profile* :corporate)
+    (setf log:*log-backend* log-backend
+          *observability-profile* :corporate)
     backend))
 
 (defun %span-sexp (span)

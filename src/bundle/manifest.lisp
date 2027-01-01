@@ -430,12 +430,9 @@
       (t (princ-to-string peer)))))
 
 (defun %ks-split-ratio (ks)
-  (let* ((pkg (find-package :demiurge/improve))
-         (pred (and pkg (find-symbol "VERSIONED-KS-P" pkg)))
-         (reader (and pkg (find-symbol "VERSIONED-KS-SPLIT-RATIO" pkg))))
-    (if (and pred reader (fboundp pred) (funcall pred ks))
-        (or (funcall reader ks) 0)
-        0)))
+  (if (improve:versioned-ks-p ks)
+      (or (improve:versioned-ks-split-ratio ks) 0)
+      0))
 
 (defun %ks-definition (ks)
   (if (typep ks 'demiurge/space:function-ks)

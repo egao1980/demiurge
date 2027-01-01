@@ -110,6 +110,45 @@ kind = \"corporate\"
                    :endpoint "http://127.0.0.1:4318"))))
         "no silent fallback to a recording tracer")))
 
+(defun %research-doc ()
+  (make-instance 'doc:extracted-document
+                 :blocks (list (doc:make-text-block :text "The gate decides."))))
+
+(deftest research-documents-render-with-and-without-the-renderers
+  (ok (search "The gate decides." (render-research-document (%research-doc)))
+      "markdown of demiurge/render")
+  (let ((*extensions* '()))
+    (ok (search "The gate decides." (render-research-document (%research-doc)))
+        "markdown without it")
+    (ok (search "demiurge/render"
+                (handler-case (render-research-document (%research-doc) :format :pdf)
+                  (research-error (condition) (princ-to-string condition))))
+        "PDF names the system")
+    (register-extension :document-renderer :pdf
+                        (lambda (document &key stream profile)
+                          (declare (ignore document stream profile))
+                          "%PDF"))
+    (ok (equal "%PDF" (render-research-document (%research-doc) :format :pdf)))))
+
+(deftest an-extension-is-registered-once
+  (let ((*extensions* '())
+        (calls '()))
+    (register-extension :observer :one (lambda (&rest event) (push (cons 1 event) calls)))
+    (register-extension :observer :two (lambda (&rest event) (push (cons 2 event) calls)))
+    (register-extension :observer :one (lambda (&rest event) (push (cons 3 event) calls)))
+    (observe-event :queue-depth 4)
+    (ok (equal '((3 :queue-depth 4) (2 :queue-depth 4)) (reverse calls))
+        "the later one of a name replaces the earlier, in its place")))
+
+(deftest retry-finds-a-system-loaded-meanwhile
+  (let ((*extensions* '()))
+    (ok (eq 'identity
+            (handler-bind ((missing-system
+                             (lambda (condition)
+                               (register-extension :profile :corporate 'identity)
+                               (invoke-retry condition))))
+              (require-extension :profile :corporate))))))
+
 (defun %serve-calls (argv toml)
   "→ (values exit calls): what CLI serve starts for TOML, without a socket."
   (let ((calls '()))
@@ -171,13 +210,32 @@ transports = [\"carrier-pigeon\"]
     (ok (eql 1 exit))
     (ok (null calls))))
 
+(deftest serve-expert-listens-without-a-server-backend-bound
+  (let ((http-server-protocol:*http-server-backend* nil)
+        (http.async:*event-backend-maker* #'event-backend-libuv:make-libuv-backend)
+        (http.p:*http-backend* (http.async:make-async-backend)))
+    (let* ((session (serve-expert (make-echo-expert :backend (mock-llm) :name "listens")
+                                  :transports '(:http) :port 0))
+           (server (demiurge/serve:serve-session-server session)))
+      (unwind-protect
+           (let* ((eb (event-backend-libuv:make-libuv-backend))
+                  (el (event-protocol:make-event-loop eb)))
+             (unwind-protect
+                  (event-protocol:with-event-backend (eb)
+                    (event-protocol:with-event-loop-var (el)
+                      (ok (eql 200 (http.p:response-status
+                                    (http:get (format nil "http://127.0.0.1:~d/healthz"
+                                                      (http-server-protocol:server-port server))))))))
+               (event-protocol:close-event-loop eb el)))
+        (when server
+          (http-server-protocol:stop server))))))
+
 (defun %source-files ()
   (directory (merge-pathnames "src/**/*.lisp"
                               (asdf:system-source-directory "demiurge"))))
 
 (defparameter *soft-lookup-exceptions*
-  '(;; rag-protocol has no reader for the chunks of a store
-    ("pipeline" . "find-symbol"))
+  '(("pipeline" . "find-symbol"))       ; no reader for the chunks of a store: rag-protocol#12
   "(file name . text) that may stay until the owner exports what is needed.")
 
 (deftest-parametrize no-soft-lookups-in-the-source

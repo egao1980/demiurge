@@ -45,8 +45,7 @@
     (ok (eval:eval-dataset-p (first (expert-eval-suites domain))))))
 
 (deftest missing-event-backend-use-value
-  (let* ((maker (symbol-function
-                 (find-symbol "MAKE-LIBUV-BACKEND" :event-backend-libuv)))
+  (let* ((maker #'event-backend-libuv:make-libuv-backend)
          (got nil))
     (let ((demiurge::*event-backend-maker* nil))
       (handler-bind ((missing-event-backend

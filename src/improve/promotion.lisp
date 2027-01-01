@@ -15,12 +15,9 @@
        :body text))))
 
 (defun emit-promotion-metric (&key cycle-id eval-run-id verdict)
-  (let ((name (if (eq verdict :demote)
-                  "RECORD-DEMOTION"
-                  "RECORD-PROMOTION")))
-    (demiurge::%observe-record name
-                               :cycle-id cycle-id
-                               :eval-run-id eval-run-id))
+  (observe-event (if (eq verdict :demote) :demotion :promotion)
+                 :cycle-id cycle-id
+                 :eval-run-id eval-run-id)
   t)
 
 (defun record-improve-decision (blackboard provenance)

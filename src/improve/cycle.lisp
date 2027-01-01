@@ -14,7 +14,7 @@
     (bt2:with-lock-held (*ks-eval-history-lock*)
       (push mean (gethash key history))
       (when mean
-        (demiurge::%observe-record "RECORD-EVAL-SCORE" ks-id mean))
+        (observe-event :eval-score ks-id mean))
       (gethash key history))))
 
 (defun %rolling-mean (scores window)
@@ -376,12 +376,10 @@
                                    paired)))
                         (ks-tag (string (bb:ks-name current))))
                    (when b
-                     (demiurge::%observe-record "RECORD-EVAL-SCORE" ks-tag
-                                                (eval:eval-run-mean b))
+                     (observe-event :eval-score ks-tag (eval:eval-run-mean b))
                      (push b baseline-runs))
                    (when c
-                     (demiurge::%observe-record "RECORD-EVAL-SCORE" ks-tag
-                                                (eval:eval-run-mean c))
+                     (observe-event :eval-score ks-tag (eval:eval-run-mean c))
                      (push c candidate-runs))
                    (%assert-root-unchanged root before :cycle-id cycle-id))))
           (ignore-errors (bb:unwatch cow (bb:ks-name current)))

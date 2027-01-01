@@ -591,9 +591,7 @@
         (setf web:*websearch-backend*
               (if (member kind '("searxng" "searx" "live") :test #'equal)
                   (progn
-                    (unless (demiurge::%ensure-http-backend)
-                      (error 'expert-config-error
-                             :message "[websearch] kind=searxng needs http-backend-async (or dexador fallback)"))
+                    (ensure-http-backend)
                     (web:make-searxng-backend
                      :base-url (if (and url (plusp (length url)))
                                    url

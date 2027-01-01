@@ -2,8 +2,14 @@
 
 ;;; Parse argv, load expert.toml, call existing GFs. No product logic here.
 
+(defparameter *version* (asdf:component-version (asdf:find-system "demiurge"))
+  "Read when this is loaded: a dumped program has no .asd to ask.")
+
 (defvar *serve-start* t
   "Bound to NIL in tests so SERVE-EXPERT does not open sockets.")
+
+(defvar *stay* nil
+  "True in MAIN: SERVE over HTTP alone goes on until the program is stopped.")
 
 (defun %unbuffer-stdio ()
   "SBCL full-buffers fd streams when stdout is a pipe (run-demo.sh | tee).
@@ -326,12 +332,16 @@
              (root (and cfg (demiurge-config-workspace-root cfg))))
         (when (and root (plusp (length (string root))))
           (format t "workspace:// → ~a~%" root)))
-      (serve:serve-expert domain
-                          :transports transports
-                          :host host
-                          :port port
-                          :insecure-local (and insecure-local t)
-                          :start *serve-start*))))
+      (let ((session (serve:serve-expert domain
+                                         :transports transports
+                                         :host host
+                                         :port port
+                                         :insecure-local (and insecure-local t)
+                                         :start *serve-start*)))
+        ;; stdio blocks above; HTTP runs in the background
+        (when (and *stay* (equal '(:http) (serve:serve-session-transports session)))
+          (loop (sleep 3600)))
+        session))))
 
 (defun cmd-ask (opts free)
   (let* ((path (%require-option opts :config "--config is required"))
@@ -533,7 +543,7 @@
   (cli:make-command
    :name "demiurge"
    :description "Drive a demiurge expert from the shell."
-   :version (asdf:component-version (asdf:find-system "demiurge"))
+   :version *version*
    :subcommands
    (list
     (cli:make-command
@@ -664,4 +674,5 @@
         argv)))
 
 (defun main (&optional argv)
-  (uiop:quit (run-cli (or argv (uiop:command-line-arguments)))))
+  (uiop:quit (let ((*stay* t))
+               (run-cli (or argv (uiop:command-line-arguments))))))

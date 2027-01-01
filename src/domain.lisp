@@ -30,7 +30,10 @@
 (defun %coerce-profile (profile)
   (cond
     ((deployment-profile-p profile) profile)
-    ((member profile '(:personal :corporate) :test #'eq) profile)
+    ((eq profile :personal) profile)
+    ((eq profile :corporate)
+     (require-extension :profile :corporate)
+     profile)
     (t
      (restart-case
          (error 'invalid-expert

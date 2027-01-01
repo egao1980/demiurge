@@ -152,14 +152,10 @@
   (unless (compute-granted-p domain)
     (error 'compute-denied
            :message "profile has not granted :compute"))
-  (let* ((pkg (find-package '#:compute-protocol))
-         (run (and pkg (find-symbol "RUN-SANDBOXED" pkg)))
-         (star (and pkg (find-symbol "*COMPUTE-BACKEND*" pkg)))
-         (backend (and star (boundp star) (symbol-value star))))
-    (unless (and run (fboundp run) backend)
-      (error 'compute-denied
-             :message "compute-protocol is not loaded or has no backend"))
-    (funcall run backend spec)))
+  (unless compute-protocol:*compute-backend*
+    (error 'compute-denied
+           :message "compute-protocol has no backend"))
+  (compute-protocol:run-sandboxed compute-protocol:*compute-backend* spec))
 
 (defun improve-budget-scope (cycle-id)
   "A2 budget-policy scope for an improvement cycle.

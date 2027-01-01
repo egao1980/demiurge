@@ -78,11 +78,6 @@ Use lookup-symbol / search-corpus when those tools exist. Cite src-ids. Do not g
 (defun research-workspace-p (x)
   (typep x 'research-workspace))
 
-(defun %try-load-hybrid ()
-  (or (find-package '#:rag-backend-hybrid)
-      (ignore-errors (asdf:load-system "rag-backend-hybrid" :verbose nil)
-                     (find-package '#:rag-backend-hybrid))))
-
 (defclass code-analyzer (rag:rag-analyzer)
   ()
   (:documentation "Hyphen-keeping analyzer. No English stopwords (they drop NO)."))
@@ -91,24 +86,11 @@ Use lookup-symbol / search-corpus when those tools exist. Cite src-ids. Do not g
   (declare (ignore analyzer))
   (%tokenize (or text "")))
 
-(defun %hybrid-class ()
-  (let ((pkg (find-package '#:rag-backend-hybrid)))
-    (and pkg (let ((s (find-symbol "HYBRID-STORE" pkg)))
-               (and s (find-class s nil))))))
-
-(defun %maybe-wrap-hybrid (store)
-  (cond
-    ((null store) store)
-    ((not (%try-load-hybrid)) store)
-    ((let ((cls (%hybrid-class)))
-       (and cls (typep store cls)))
-     store)
-    (t
-     (let ((make (find-symbol "MAKE-HYBRID-STORE" "RAG-BACKEND-HYBRID")))
-       (if (and make (fboundp make))
-           (funcall make :vector-store store
-                    :analyzer (make-instance 'code-analyzer))
-           store)))))
+(defun %as-hybrid-store (store)
+  (if (typep store 'hybrid:hybrid-store)
+      store
+      (hybrid:make-hybrid-store :vector-store store
+                                :analyzer (make-instance 'code-analyzer))))
 
 (defun research-instruction (source step)
   "SOURCE is a research-workspace or an instructions plist."
@@ -234,15 +216,6 @@ Use lookup-symbol / search-corpus when those tools exist. Cite src-ids. Do not g
                             (when r (invoke-restart r))))))
           (rag:upsert store chunks))))))
 
-(defun %mcp-available-p ()
-  (and (find-package '#:mcp-protocol)
-       (find-class (find-symbol "MCP-SERVER" :mcp-protocol) nil)))
-
-(defun %ensure-mcp-loaded ()
-  (or (%mcp-available-p)
-      (ignore-errors (asdf:load-system "mcp-protocol" :verbose nil)
-                     (%mcp-available-p))))
-
 (defun %mcp-resource-text (contents)
   "Unwrap READ-RESOURCE json-object → text."
   (cond
@@ -317,18 +290,17 @@ Use lookup-symbol / search-corpus when those tools exist. Cite src-ids. Do not g
 (defun ensure-research-mcp-server (ws &key (force nil))
   "In-process MCP server exposing instructions + catalog + sources + workspace://."
   (when (or force (null (research-workspace-mcp ws)))
-    (when (%ensure-mcp-loaded)
-      (let ((server (make-instance 'research-mcp-server
-                                   :name (or (research-workspace-name ws) "research")
-                                   :version "0.3.6"
-                                   :workspace ws
-                                   :instructions (mcp-server-instructions-for ws))))
-        (%register-instruction-resources ws server)
-        (%register-catalog-resource ws server)
-        (%register-workspace-resources ws server)
-        (dolist (rec (research-workspace-sources ws))
-          (%register-source-resource ws server rec))
-        (setf (research-workspace-mcp ws) server))))
+    (let ((server (make-instance 'research-mcp-server
+                                 :name (or (research-workspace-name ws) "research")
+                                 :version "0.3.6"
+                                 :workspace ws
+                                 :instructions (mcp-server-instructions-for ws))))
+      (%register-instruction-resources ws server)
+      (%register-catalog-resource ws server)
+      (%register-workspace-resources ws server)
+      (dolist (rec (research-workspace-sources ws))
+        (%register-source-resource ws server rec))
+      (setf (research-workspace-mcp ws) server)))
   (research-workspace-mcp ws))
 
 (defun mcp-server-instructions-for (ws)

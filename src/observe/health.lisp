@@ -15,13 +15,10 @@
   "Mark JOURNAL unreachable for readiness probes. Disconnects an SQL journal."
   (when journal
     (setf (gethash journal *closed-journal-stores*) t)
-    (let* ((pkg (find-package '#:task-backend-sql))
-           (pred (and pkg (find-symbol "SQL-TASK-JOURNAL-P" pkg)))
-           (acc (and pkg (find-symbol "SQL-JOURNAL-CONNECTION" pkg))))
-      (when (and pred acc (fboundp pred) (fboundp acc) (funcall pred journal))
-        (let ((conn (funcall acc journal)))
-          (when conn
-            (ignore-errors (sql-protocol:disconnect conn)))))))
+    (when (tbsql:sql-task-journal-p journal)
+      (let ((conn (tbsql:sql-journal-connection journal)))
+        (when conn
+          (ignore-errors (sql-protocol:disconnect conn))))))
   journal)
 
 (defun ping-journal (journal)

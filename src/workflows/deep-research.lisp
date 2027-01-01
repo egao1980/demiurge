@@ -345,15 +345,10 @@
                    nil)))
 
 (defun %browser-fetch-page (browser url)
-  "Soft-dep: navigate + dom-snapshot when browser-protocol is loaded."
   (when (and browser url)
-    (let* ((pkg (find-package '#:browser-protocol))
-           (nav (and pkg (find-symbol "NAVIGATE" pkg)))
-           (snap (and pkg (find-symbol "DOM-SNAPSHOT" pkg))))
-      (when (and nav snap (fboundp nav) (fboundp snap))
-        (funcall nav browser url)
-        (let ((shot (funcall snap browser)))
-          (if (stringp shot) shot (princ-to-string shot)))))))
+    (browser:navigate browser url)
+    (let ((shot (browser:dom-snapshot browser)))
+      (if (stringp shot) shot (princ-to-string shot)))))
 
 (defun %fetch-source (url &key websearch browser)
   (or (ignore-errors (and websearch url (web:fetch-page websearch url)))
@@ -654,37 +649,33 @@
       (doc:ensure-ids doc)
       doc)))
 
-(defun %render-c3e (doc format &key stream profile)
-  (let ((fn (%find-sym '#:doc-extract-render "RENDER-DOCUMENT")))
-    (when (and fn (fboundp fn))
-      (funcall fn doc format :stream stream :profile (or profile :llm)))))
-
-(defun %render-pdf (doc &key stream)
-  (or (%funcall-if '#:doc-extract-render-pdf "RENDER-DOCUMENT"
-                   doc :pdf :stream stream)
-      (let ((fn (%find-sym '#:doc-extract-render "RENDER-DOCUMENT")))
-        (when (and fn (fboundp fn))
-          (ignore-errors (funcall fn doc :pdf :stream stream))))))
-
 (defun render-research-document (doc &key (format :markdown) stream (profile :llm))
-  "C3e render. Markdown is required (dump-markup fallback). PDF is soft-dep."
+  "DOC as markdown or PDF. The renderers are those of demiurge/render. Without
+   it markdown comes from DUMP-MARKUP, and PDF is a RESEARCH-ERROR."
   (check-type doc doc:extracted-document)
-  (ecase format
-    ((:markdown :md)
-     (or (%render-c3e doc :markdown :stream stream :profile profile)
-         (doc:dump-markup doc :profile profile :stream stream)))
-    ((:pdf)
-     (or (%render-pdf doc :stream stream)
-         (restart-case
-             (error 'research-error
-                    :message "pdf render is unavailable (doc-extract-render-pdf / browser not loaded)")
-           (use-value (value)
-             :report "Use a supplied PDF payload"
-             value)
-           (continue ()
-             :report "Fall back to markdown"
-             (render-research-document doc :format :markdown
-                                       :stream stream :profile profile)))))))
+  (let ((render (find-extension :document-renderer
+                                (ecase format
+                                  ((:markdown :md) :markdown)
+                                  ((:pdf) :pdf)))))
+    (cond
+      ((and render
+            (if (eq format :pdf)
+                (ignore-errors
+                  (funcall render doc :stream stream :profile profile))
+                (funcall render doc :stream stream :profile profile))))
+      ((not (eq format :pdf))
+       (doc:dump-markup doc :profile profile :stream stream))
+      (t
+       (restart-case
+           (error 'research-error
+                  :message "pdf render is unavailable (load the system demiurge/render and bind a browser)")
+         (use-value (value)
+           :report "Use a supplied PDF payload"
+           value)
+         (continue ()
+           :report "Fall back to markdown"
+           (render-research-document doc :format :markdown
+                                         :stream stream :profile profile)))))))
 
 (defun %gate-expected (child)
   "Short expected needle: ANSWER:<question> when present, else the answer."

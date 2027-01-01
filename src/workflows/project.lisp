@@ -146,12 +146,10 @@
           (list :milestone name :approved :skipped))))))
 
 (defun schedule-project (task spec)
-  "Arm SCHEDULE-RECURRING when that GF is exported and SPEC has a schedule."
-  (let ((schedule (and spec (project-spec-schedule spec)))
-        (fn (and (find-package '#:task-protocol)
-                 (find-symbol "SCHEDULE-RECURRING" '#:task-protocol))))
-    (when (and schedule fn (fboundp fn))
-      (funcall fn task schedule))))
+  "Arm SCHEDULE-RECURRING when SPEC has a schedule."
+  (let ((schedule (and spec (project-spec-schedule spec))))
+    (when schedule
+      (task:schedule-recurring task schedule))))
 
 (defun start-project (domain spec &key journal task-id blackboard)
   "Named task-protocol task tree bound to one board.

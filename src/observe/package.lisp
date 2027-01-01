@@ -6,6 +6,7 @@
                     (#:rag #:rag-protocol)
                     (#:llm #:llm-protocol)
                     (#:task #:task-protocol)
+                    (#:tbsql #:task-backend-sql)
                     (#:tel #:telemetry-protocol))
   (:export
    #:observe-error

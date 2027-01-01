@@ -23,15 +23,12 @@
         (string= s "0:0:0:0:0:0:0:1"))))
 
 (defun check-serve-security (host profile &key insecure-local)
-  "Non-loopback HTTP needs corporate authn+authz or explicit insecure-local.
-   Corporate profiles must already hold a strong session secret."
-  (when (corporate-profile-p profile)
-    (assert-strong-session-secret (corporate-profile-session-secret profile)))
-  (unless (or (loopback-address-p host)
-              insecure-local
-              (and (corporate-profile-p profile)
-                   (corporate-profile-insecure-local-p profile))
-              (corporate-profile-p profile))
+  "Non-loopback HTTP needs a profile that authenticates or explicit
+   insecure-local. A profile that authenticates must hold a strong session
+   secret, on loopback too."
+  (unless (or (profile-authenticates-p profile)
+              (loopback-address-p host)
+              insecure-local)
     (error 'serve-error
            :message
            "non-loopback HTTP requires corporate auth or --insecure-local"))
@@ -94,10 +91,6 @@
                     (write-char c o))))
         (t (bounded (princ-to-string raw)))))))
 
-(defun %observe-symbol (name)
-  (let ((pkg (find-package :demiurge/observe)))
-    (and pkg (find-symbol name pkg))))
-
 (defun %profile-probes (domain profile)
   (let ((prof (cond
                 ((deployment-profile-p profile) profile)
@@ -112,16 +105,7 @@
             (let ((cat (profile-llm-catalog prof))
                   (model (profile-default-model prof)))
               (when cat
-                (ignore-errors
-                  (funcall (or (find-symbol "RESOLVE-BACKEND" :llm-protocol)
-                               (constantly nil))
-                           cat model))))))))
-
-(defun %healthz-response ()
-  (let ((fn (%observe-symbol "HEALTHZ-RESPONSE")))
-    (if (and fn (fboundp fn))
-        (funcall fn)
-        '(200 (:content-type "text/plain; charset=utf-8") ("ok")))))
+                (ignore-errors (llm:resolve-backend cat model))))))))
 
 (defun %readyz-response (domain profile)
   (when *readyz-fn*
@@ -129,11 +113,10 @@
       (if (funcall *readyz-fn* domain)
           '(200 (:content-type "text/plain; charset=utf-8") ("ready"))
           '(503 (:content-type "text/plain; charset=utf-8") ("not ready")))))
-  (let ((fn (%observe-symbol "READYZ-RESPONSE"))
-        (probes (%profile-probes domain profile)))
+  (let ((probes (%profile-probes domain profile)))
     (cond
-      ((and fn (fboundp fn) probes)
-       (apply fn probes))
+      (probes
+       (apply #'obs:readyz-response probes))
       ((domain-ready-p domain)
        '(200 (:content-type "text/plain; charset=utf-8") ("ready")))
       (t
@@ -196,6 +179,8 @@
   ((domain :initarg :domain :accessor serve-session-domain)
    (app :initarg :app :accessor serve-session-app)
    (mcp :initarg :mcp :accessor serve-session-mcp :initform nil)
+   (server :initarg :server :reader serve-session-server :initform nil
+           :documentation "The running HTTP server, for HTTP-SERVER-PROTOCOL:STOP, or NIL.")
    (transports :initarg :transports :accessor serve-session-transports
                :initform nil)))
 
@@ -227,7 +212,7 @@
                     (method (getf env :request-method)))
                 (cond
                   ((string= path "/healthz")
-                   (%healthz-response))
+                   (obs:healthz-response))
                   ((string= path "/readyz")
                    (%readyz-response domain profile))
                   ((and (member method '(:post :put :patch) :test #'eq)
@@ -249,9 +234,7 @@
                   (t
                    '(404 (:content-type "text/plain; charset=utf-8")
                      ("not found")))))))))
-    (if (corporate-profile-p profile)
-        (wrap-corporate-auth app profile)
-        app)))
+    (wrap-profile-authentication app profile)))
 
 (defvar *start-http-hook* nil
   "Optional (lambda (app host port)). Tests bind this instead of opening a socket.")
@@ -262,11 +245,10 @@
 (defun %start-http (app host port)
   (if *start-http-hook*
       (funcall *start-http-hook* app host port)
-      (let ((serve (find-symbol "SERVE" :http-server-protocol)))
-        (unless serve
-          (error 'serve-error
-                 :message "http-server-protocol:serve is not available"))
-        (funcall serve app :host host :port port))))
+      (http-server-protocol:serve
+       app :host host :port port
+       :backend (or http-server-protocol:*http-server-backend*
+                    (http-server-backend-async:make-async-backend)))))
 
 (defun %start-stdio (mcp-server)
   (if *start-stdio-hook*
@@ -308,10 +290,11 @@
       (check-serve-security host profile :insecure-local insecure-local))
     (let* ((app (make-expert-app domain profile))
            (mcp (make-expert-mcp-server domain))
-           (started '()))
+           (started '())
+           (server nil))
       (when start
         (when (member :http wanted :test #'eq)
-          (%start-http app host port)
+          (setf server (%start-http app host port))
           (push :http started))
         (when (member :stdio wanted :test #'eq)
           (%start-stdio mcp)
@@ -320,4 +303,5 @@
                      :domain domain
                      :app app
                      :mcp mcp
+                     :server server
                      :transports (if start (nreverse started) wanted)))))
