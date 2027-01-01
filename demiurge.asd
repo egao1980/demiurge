@@ -4,7 +4,7 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; No dependency on the core "demiurge" system: the core depends on this one.
-  :depends-on ((:version "blackboard-protocol" "0.6.0")
+  :depends-on ((:version "blackboard-protocol" "0.8.0")
                (:version "blackboard-journal" "0.7.1")
                (:version "task-protocol" "0.9.1")
                (:version "task-backend-sql" "0.4.0")
@@ -382,6 +382,7 @@
                (:file "reopen-test")
                (:file "justification-test")
                (:file "rules-expert-test")
+               (:file "control-test")
                (:file "tool-call-test")
                (:file "checker-test")
                (:file "approvals-test")
