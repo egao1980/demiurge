@@ -55,6 +55,10 @@ checked and kept on the space object; nothing is parsed and dropped.
 | | `level` | `section-level` | string or nil | shown in `:space/manifest` and the justification ([S5b](SPACE-S5B.md)) |
 | | `relation` | `section-relation` | keyword or nil | its entries are facts of it ([S5c](SPACE-S5C.md)) |
 | | `fields` | `section-fields` | list of keywords | the arguments of a fact ([S5c](SPACE-S5C.md)) |
+| | `checkers` | `section-checkers` | names of `[[checker]]` entries | what a model writes is checked ([S5f](SPACE-S5F.md)) |
+| `[[checker]]` | `name` (required) | `checker-name` | string | [S5f](SPACE-S5F.md) |
+| | `function` (required) | `checker-function` | registered name | called with the value and the watched sections |
+| | `watch` | `checker-watch` | list of keywords | its further arguments |
 | `[[expert]]` | `name` (required) | `expert-entry-name` | string | member name of the expert |
 | | `kind` (required) | `expert-entry-kind` | keyword | picks the `start-expert` method |
 | | `roles` | `expert-entry-roles` | list of strings | roles of the expert as a member |
@@ -75,7 +79,7 @@ checked and kept on the space object; nothing is parsed and dropped.
 | `[policy]` | `rules` | `space-policy-rules` | path relative to the space directory | operator layer |
 
 Space readers: `space-name space-description space-directory space-members
-space-sections space-experts space-harnesses space-tools space-apps
+space-sections space-checkers space-experts space-harnesses space-tools space-apps
 space-policy-rules space-policy space-accepted-policies space-open-p
 space-anonymous-p space-board space-running-experts`. Lists keep manifest order.
 
@@ -159,11 +163,11 @@ Section keys are keywords with a namespace before the first `/`:
 | `expert.<name>/` | that expert, undeclared keys allowed |
 
 `:space/manifest` is a plist with `:name :description :members :experts
-:sections :levels :relations :derived` (names as strings, sections as lowercase key names,
+:sections :levels :relations :checkers :derived` (names as strings, sections as lowercase key names,
 manifest order). Every member reads it, and gets it **without the sections it may
 not read** (since 0.12.1, #84):
 
-- Those names are left out of `:sections`, `:levels`, `:relations`, `:derived` and the `:from`
+- Those names are left out of `:sections`, `:levels`, `:relations`, `:checkers`, `:derived` and the `:from`
   of a derived section. A section the policy asks about is left out too.
 - An expert all of whose derived sections are left out is not in `:experts` either.
 - Who may read every section gets all of it. The names of the members, of the
@@ -324,6 +328,8 @@ a named space a member with no role and no grant gets no tools.
 | `space-forbidden` | `space-error` | `-member -action -resource -decision -explanation` | |
 | `space-approval-required` | `space-forbidden` | the same | `approve`: go on; returns the ask decision |
 | `section-schema-error` | `space-error` | `-key -value -schema` | |
+| `section-check-failed`, `section-check-stale` | `space-error` | [S5f](SPACE-S5F.md) | `revise`, `abandon` |
+| `section-check-required` | `space-error` | [S5f](SPACE-S5F.md) | |
 
 `space-forbidden-member` is the name, action and resource are the lowercase
 strings the policy saw, `-explanation` is the `policy-protocol:policy-explain`

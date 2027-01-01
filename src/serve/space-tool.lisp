@@ -206,6 +206,30 @@ or all of them."
   (and (hash-table-p content)
        (equal "space/manifest" (gethash "key" content))
        (nth-value 1 (gethash "value" content))))
+(defun %checked-key (condition)
+  (etypecase condition
+    (space:section-check-failed (space:section-check-failed-key condition))
+    (space:section-check-stale (space:section-check-stale-key condition))
+    (space:section-check-required (space:section-check-required-key condition))))
+
+(defun %check-error-result (condition key)
+  "The answer to a write that the checkers of the section KEY (a name, or NIL
+when the member may not know it) did not let through (docs/SPACE-S5F.md)."
+  (%error-result
+   (etypecase condition
+     (space:section-check-failed
+      (format nil "the checker ~s did not accept the value~@[ for ~s~]~@[: ~a~]"
+              (space:section-check-failed-checker condition)
+              key
+              ;; what went wrong inside a checker is not for the client
+              (if (space:section-check-failed-cause condition)
+                  "the checker failed"
+                  (space:section-check-failed-counterexample condition))))
+     (space:section-check-stale
+      (format nil "what the checkers~@[ of ~s~] read kept changing; try again" key))
+     (space:section-check-required
+      (format nil "a value~@[ for ~s~] is checked before it is stored: use write, without workspace"
+              key)))))
 
 (defun %section-op (server space member arguments)
   (multiple-value-bind (host fork-p) (%host server space member arguments)
@@ -246,6 +270,11 @@ or all of them."
                    (space:space-forbidden (refusal)
                      (note refusal)
                      (%refuse-changes changes refusal))
+                   ((or space:section-check-failed space:section-check-stale
+                        space:section-check-required)
+                       (condition)
+                     (return-from %section-op
+                       (%check-error-result condition (%key-text (%checked-key condition)))))
                    (space:section-schema-error (condition)
                      (return-from %section-op
                        (%error-result
@@ -508,6 +537,10 @@ MEMBER does not know of."
                     space member (%key-text (bb:workspace-merge-conflict-key condition)))))
           (%error-result (format nil "the board has another value~@[ for ~s~]; nothing was merged"
                                  key))))
+      (space:section-check-required (condition)
+        (%check-error-result condition
+                             (%name-if-readable space member
+                                                (%key-text (%checked-key condition)))))
       (space:section-schema-error (condition)
         (let ((key (%name-if-readable
                     space member (%key-text (space:section-schema-error-key condition)))))

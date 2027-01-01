@@ -123,6 +123,37 @@ answer by the deadline) or :WITHDRAWN (the request went away, the space closed).
                      (section-schema-error-schema c)
                      (section-schema-error-value c)))))
 
+(define-condition section-check-failed (space-error)
+  ((key :initarg :key :reader section-check-failed-key)
+   (value :initarg :value :reader section-check-failed-value)
+   (member :initarg :member :reader section-check-failed-member)
+   (checker :initarg :checker :reader section-check-failed-checker)
+   (counterexample :initarg :counterexample :initform nil
+                   :reader section-check-failed-counterexample)
+   (cause :initarg :cause :initform nil :reader section-check-failed-cause))
+  (:documentation "A checker did not accept what MEMBER proposed for the section
+KEY. CAUSE is the error when the checker itself failed.")
+  (:report (lambda (c s)
+             (format s "The checker ~s did not accept what ~s proposed for section ~s~@[: ~a~]"
+                     (section-check-failed-checker c)
+                     (section-check-failed-member c)
+                     (section-check-failed-key c)
+                     (section-check-failed-counterexample c)))))
+
+(define-condition section-check-stale (space-error)
+  ((key :initarg :key :reader section-check-stale-key))
+  (:report (lambda (c s)
+             (format s "What the checkers of section ~s read changed each time while they ran."
+                     (section-check-stale-key c)))))
+
+(define-condition section-check-required (space-error)
+  ((key :initarg :key :reader section-check-required-key)
+   (member :initarg :member :reader section-check-required-member))
+  (:report (lambda (c s)
+             (format s "What ~s writes to section ~s needs a check first: use SPACE-WRITE or WRITE-CHECKED-SECTION."
+                     (section-check-required-member c)
+                     (section-check-required-key c)))))
+
 (define-condition invalid-support (space-error)
   ((key :initarg :key :reader invalid-support-key)
    (entry :initarg :entry :reader invalid-support-entry))

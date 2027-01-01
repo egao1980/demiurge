@@ -268,9 +268,9 @@
                                      :durability (agent-ks-durability ks))))))))
       (%chronicle-run ks blackboard run session)
       (%record-session-exchange ks prompt run session)
-      (bb:write-section blackboard
-                        (agent-ks-result-key ks)
-                        (or (agent:agent-run-text run) run))
+      (demiurge/space:write-checked-section blackboard
+                                            (agent-ks-result-key ks)
+                                            (or (agent:agent-run-text run) run))
       run)))
 
 (defmethod bb:ks-execute ((ks agent-ks) blackboard)

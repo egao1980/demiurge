@@ -1,0 +1,75 @@
+   Space release: How do we ship within the hour?
+
+1. A proposal that every checker accepts is an entry
+   claude-win proposes ("compile 20" "tests 30" "deploy 5")
+   schedule = ("compile 20" "tests 30" "deploy 5")
+      asserted by claude-win
+      accepted by order
+      accepted by budget
+         it read budget
+   no proposals
+
+2. One that is refused stays beside the board, with the reason
+   claude-win proposes ("compile 20" "tests 75" "deploy 5")
+   => section-check-failed: The checker "budget" did not accept what "claude-win" proposed for section :SCHEDULE: 100 minutes, and the budget is 60
+   schedule = ("compile 20" "tests 30" "deploy 5")
+      asserted by claude-win
+      accepted by order
+      accepted by budget
+         it read budget
+   refused proposal of claude-win for schedule = ("compile 20" "tests 75" "deploy 5")
+      accepted by order
+      refused by budget: 100 minutes, and the budget is 60
+         it read budget
+
+3. The author revises until it fits
+   claude-win proposes ("compile 20" "tests 75" "deploy 5")
+   budget says: 100 minutes, and the budget is 60
+   restart revise: ("compile 20" "deploy 5")
+   order says: deploy has no tests before it
+   restart revise: ("compile 20" "tests 25" "deploy 5")
+   schedule = ("compile 20" "tests 25" "deploy 5")
+      asserted by claude-win
+      accepted by order
+      accepted by budget
+         it read budget
+   no proposals
+
+4. Or takes the proposal back
+   claude-win proposes ("deploy 5")
+   order says: deploy has no tests before it
+   restart abandon
+   schedule = ("compile 20" "tests 25" "deploy 5")
+      asserted by claude-win
+      accepted by order
+      accepted by budget
+         it read budget
+   no proposals
+
+5. A write straight on the board does not go round the checkers
+   => section-check-required: What "claude-win" writes to section :SCHEDULE needs a check first: use SPACE-WRITE or WRITE-CHECKED-SECTION.
+
+6. The budget changes: the entry stays, and says what its verdict was based on
+   schedule = ("compile 20" "tests 25" "deploy 5")
+      asserted by claude-win
+      accepted by order
+      accepted by budget
+         it read budget   <- changed since
+   no proposals
+   rests on budget: schedule
+
+7. Closed and opened again: verdicts and proposals are in the journal
+   claude-win proposes ("compile 20" "tests 20" "deploy 5")
+   => section-check-failed: The checker "budget" did not accept what "claude-win" proposed for section :SCHEDULE: 45 minutes, and the budget is 30
+   opened again
+   schedule = ("compile 20" "tests 25" "deploy 5")
+      asserted by claude-win
+      accepted by order
+      accepted by budget
+         it read budget   <- changed since
+   refused proposal of claude-win for schedule = ("compile 20" "tests 20" "deploy 5")
+      accepted by order
+      refused by budget: 45 minutes, and the budget is 30
+         it read budget
+
+Done.

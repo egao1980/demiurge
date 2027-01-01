@@ -187,6 +187,32 @@
    #:tool-request-conflict-tool
    #:tool-request-conflict-request-id
    #:run-tool
+   ;; checkers: a model's write to a checked section is a proposal
+   ;; (docs/SPACE-S5F.md)
+   #:space-checker
+   #:space-checkers
+   #:checker-name
+   #:checker-function
+   #:checker-watch
+   #:section-checkers
+   #:register-section-checker
+   #:find-section-checker
+   #:space-proposals
+   #:write-checked-section
+   #:section-check-failed
+   #:section-check-failed-key
+   #:section-check-failed-value
+   #:section-check-failed-member
+   #:section-check-failed-checker
+   #:section-check-failed-counterexample
+   #:section-check-failed-cause
+   #:section-check-stale
+   #:section-check-stale-key
+   #:section-check-required
+   #:section-check-required-key
+   #:section-check-required-member
+   #:revise
+   #:abandon
    #:manifest-for-member
    #:section-readable-p)
   (:documentation

@@ -1,0 +1,7 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  ;; the gate comes first: who may not write may not propose
+  (permit :id agents-schedule :action write :resource "schedule" :when (role agent))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

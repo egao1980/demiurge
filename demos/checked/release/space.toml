@@ -1,0 +1,38 @@
+# The demo space: an agent proposes a schedule, two checkers decide.
+
+[space]
+name = "release"
+description = "How do we ship within the hour?"
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+# "minutes" and "schedule" are schemas registered by run.lisp.
+[[section]]
+key = "budget"
+schema = "minutes"
+
+# What an agent writes here is a proposal until both checkers accept it.
+[[section]]
+key = "schedule"
+schema = "schedule"
+checkers = ["order", "budget"]
+
+[[checker]]
+name = "order"
+function = "tests-before-deploy"
+
+[[checker]]
+name = "budget"
+function = "in-budget"
+watch = ["budget"]
+
+[policy]
+rules = "rules/space.policy"

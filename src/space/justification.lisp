@@ -120,6 +120,22 @@ when nothing is known. Second value: the number of its event."
   "The name of the member who wrote or removed the section KEY last, or NIL."
   (values (getf (%entry-metadata space (%lower key)) :author)))
 
+(defun %shown-references (space references)
+  "REFERENCES, a list of (ENTRY EVENT), as ENTRY-JUSTIFICATION shows them."
+  (loop for (entry then) in references
+        collect (list :entry entry :event then
+                      :current (and then
+                                    (eql then (%current-event space entry))))))
+
+(defun %shown-checks (space checks)
+  "The verdicts CHECKS as ENTRY-JUSTIFICATION shows them."
+  (loop for check in checks
+        collect (loop for (indicator datum) on check by #'cddr
+                      collect indicator
+                      collect (if (eq :from indicator)
+                                  (%shown-references space datum)
+                                  datum))))
+
 (defun entry-justification (space key)
   "Why the section KEY (a keyword or a string) of SPACE holds what it holds, a
 plist, or NIL when there is no such section now:
@@ -133,9 +149,12 @@ plist, or NIL when there is no such section now:
   :LEVEL       the level of the declared section, or NIL
   :FROM        what it was derived or computed from
   :SUPPORT     what its author named as support
+  :CHECKS      the checkers that accepted it, in the order they ran
 
 :FROM and :SUPPORT are lists of (:ENTRY name :EVENT number :CURRENT boolean):
 the version that was read, and whether the section still has that version.
+:CHECKS is a list of (:CHECKER name :VERDICT :ACCEPTED :FROM list), with what the
+checker read.
 
 Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
   (let* ((board (%require-open space))
@@ -143,37 +162,42 @@ Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
          (section (find-section space name)))
     (when (blackboard-protocol:section-bound-p board (%section-keyword name))
       (multiple-value-bind (metadata event) (%entry-metadata space name)
-        (flet ((reasons (references)
-                 (loop for (entry then) in references
-                       collect (list :entry entry :event then
-                                     :current (and then
-                                                   (eql then (%current-event space entry)))))))
-          (let ((origin (getf metadata :origin)))
-            (list :entry name
-                  :event event
-                  :author (getf metadata :author)
-                  :origin origin
-                  ;; checkers on sections are slice S5f
-                  :assumption (eq :asserted origin)
-                  :level (and section (section-level section))
-                  :from (reasons (getf metadata :from))
-                  :support (reasons (getf metadata :support)) :because (getf metadata :because))))))))
+        (let ((origin (getf metadata :origin))
+              (checks (getf metadata :checks)))
+          (list :entry name
+                :event event
+                :author (getf metadata :author)
+                :origin origin
+                :assumption (and (eq :asserted origin) (null checks))
+                :level (and section (section-level section))
+                :from (%shown-references space (getf metadata :from))
+                :support (%shown-references space (getf metadata :support))
+                :because (getf metadata :because)
+                :checks (%shown-checks space checks)))))))
 
 (defun entry-origin (space key)
   "Where the entry KEY of SPACE comes from: :DERIVED, :COMPUTED, :ASSERTED or
 :ENTERED; NIL for the instance's own and when there is no such section now."
   (values (getf (entry-justification space key) :origin)))
 
+(defun %rests-on (metadata)
+  "The references of an entry with METADATA: what it was made from, its support,
+and what the checkers that accepted it read."
+  (append (getf metadata :from)
+          (getf metadata :support)
+          (loop for check in (getf metadata :checks)
+                append (getf check :from))))
+
 (defun entry-dependents (space key)
   "The names of the sections of SPACE whose entry was derived or computed from
-the section KEY or has it as support, sorted. Only the direct ones, whichever
-version of KEY they rest on (ENTRY-JUSTIFICATION says which)."
+the section KEY, has it as support or was accepted by a checker that read it,
+sorted. Only the direct ones, whichever version of KEY they rest on
+(ENTRY-JUSTIFICATION says which)."
   (let ((name (%lower key)))
     (sort (loop for section in (blackboard-protocol:list-sections (%require-open space))
                 for dependent = (%lower section)
                 for metadata = (%entry-metadata space dependent)
-                when (or (assoc name (getf metadata :from) :test #'string=)
-                         (assoc name (getf metadata :support) :test #'string=))
+                when (assoc name (%rests-on metadata) :test #'string=)
                   collect dependent)
           #'string<)))
 
@@ -189,9 +213,10 @@ EVENT wrote in ON. (:HOLDS entry event): the section has that version now.")
 
 (defun stale-entries (space &key author)
   "The names of the sections of SPACE whose entry rests, by what it was derived
-from or by its support, on an entry that was written again or is gone, or on a
-stale one, sorted. Those AUTHOR (a member or a name) wrote, when given: what it
-has to look at again. A derived entry is stale until its expert has run.
+from, by its support or by what its checkers read, on an entry that was written
+again or is gone, or on a stale one, sorted. Those AUTHOR (a member or a name)
+wrote, when given: what it has to look at again. A derived entry is stale until
+its expert has run.
 
 Like SECTION-AUTHOR it asks no gate. An anonymous space has no events and no
 stale entries."
@@ -203,7 +228,7 @@ stale entries."
           (push (cons name (getf metadata :author)) authors)
           (when event
             (push (list :holds name event) facts)
-            (loop for (on then) in (append (getf metadata :from) (getf metadata :support))
+            (loop for (on then) in (%rests-on metadata)
                   when then
                     do (push (list :rests name on then) facts))))))
     (loop with program = (logic-protocol:make-program :rules *stale-rules* :facts facts)

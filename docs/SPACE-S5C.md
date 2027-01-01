@@ -111,8 +111,8 @@ another one now.
 ## What rested on it
 
 `(stale-entries space &key author)` → the names of the entries that rest, by
-`:from` or `:support`, on an entry that was written again or is gone, or on a
-stale one. With `author` only those a member wrote: its work list.
+`:from`, by `:support` or by what a checker of theirs read ([S5f](SPACE-S5F.md)),
+on an entry that was written again or is gone, or on a stale one. With `author` only those a member wrote: its work list.
 
 - This is computed, not written: nothing on the board changes, and it is right
   after a reopen. What an agent or a person wrote is theirs to withdraw.

@@ -63,6 +63,31 @@ Returns NAME."
   (bordeaux-threads-2:with-lock-held (*names-lock*)
     (values (gethash name *expert-functions*))))
 
+;;; Functions of the checkers (docs/SPACE-S5F.md)
+
+(defvar *section-checkers* (make-hash-table :test #'equal)
+  "Checker function name -> function of a proposed value and its inputs.")
+
+(defun register-section-checker (name function)
+  "Register FUNCTION under NAME (a string) for the [[checker]] entries of a
+manifest. It is called with the value proposed for a section, then the values of
+the sections the entry watches, in that order. It returns true to accept the
+value; or NIL and, as the second value, a counterexample: what is wrong, as data
+or text the author can act on. It is a function of its arguments and must not
+change them. It runs on the author's thread with no lock held, so it may take
+its time. Registering a name again replaces the function from the next check on.
+Returns NAME."
+  (check-type name string)
+  (check-type function (or function symbol))
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (setf (gethash name *section-checkers*) function))
+  name)
+
+(defun find-section-checker (name)
+  "The function registered under NAME with REGISTER-SECTION-CHECKER, or NIL."
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (values (gethash name *section-checkers*))))
+
 (defun %merge-overwrite (old new)
   (declare (ignore old))
   new)
