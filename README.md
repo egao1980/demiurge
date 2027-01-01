@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.15.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.17.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -154,6 +154,20 @@ worked in a workspace of its own (`space:impasse-board`), and
 expert with `on-impasse` runs only then. Slice S5e:
 [docs/SPACE-S5E.md](docs/SPACE-S5E.md), demo:
 [demos/impasse](demos/impasse/README.md).
+
+The **console** is a space on the screen: the entries with their four origins,
+the control board, the requests that wait for an answer, the members. It is a
+`ui-protocol` program, so it runs in a terminal and on the other backends. `How?`
+and `Why?` explain an entry from the board. An entry on the screen is an object:
+a click fills the argument a command waits for, and an agent names the same one.
+What an agent does in it passes the gate as its own member. Slice S6:
+[docs/SPACE-S6.md](docs/SPACE-S6.md), demo with a film:
+[demos/console](demos/console/README.md).
+
+```lisp
+(asdf:load-system "demiurge/console/terminal")
+(demiurge/console/terminal:run-terminal-console s "owner")
+```
 
 ## License
 
