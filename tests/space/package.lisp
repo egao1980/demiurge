@@ -1,0 +1,9 @@
+;;; Contract tests of slice S1 (docs/SPACE-S1.md). Public symbols only.
+
+(defpackage #:demiurge/space/tests
+  (:use #:cl #:rove)
+  (:local-nicknames (#:space #:demiurge/space)
+                    (#:policy #:policy-protocol)
+                    (#:bb #:blackboard-protocol)
+                    (#:llm #:llm-protocol)
+                    (#:agent #:ai-agent-protocol)))

@@ -1,0 +1,356 @@
+# Space runtime, slice S1 (contract)
+
+Queue item: egao1980/demiurge#44. Design: [SPACES.md](SPACES.md), sections 2 to 4.
+This file is the contract of slice S1. The tests in `tests/space/` are the
+specification; where this text and a test disagree, the test wins and this text
+is a defect to report.
+
+A **space** is a named place where people, agents and experts work on one board.
+S1 builds the runtime: the manifest, the board of the space, the gate every
+request goes through, and the experts of a space.
+
+```lisp
+(let ((s (space:open-space (space:load-space #p"spaces/cl-stack/"))))
+  (space:space-write s "owner" :plan "Ship S1.")          ; gate, schema, merge, author
+  (space:space-read s "claude-win" :plan)                  ; => "Ship S1."
+  (space:section-author s :plan)                           ; => "owner"
+  (policy:decision-effect
+   (space:space-request s "guest" :read :plan))            ; => :forbid
+  (space:space-read s "guest" :plan)                       ; signals space:space-forbidden
+  (space:run-space s)                                      ; experts work until nothing is left
+  (space:close-space s))
+```
+
+## 1. Systems
+
+- `demiurge/space`: new ASDF system in `demiurge.asd`, sources in `src/space/`,
+  package `demiurge/space`. It does **not** depend on the core `demiurge`.
+- The core `demiurge` depends on `demiurge/space`.
+- `demiurge/space/tests`: the tests of this slice (`tests/space/`). It carries
+  the verdict: `cl-repo test --system demiurge/space`.
+- `src/space/package.lisp` is committed with the contract as a stub: the
+  `defpackage` and its exports only. The export list is the API of S1. Adding an
+  export is allowed; removing or renaming one is not. The package shadows
+  `space` (the class is not `cl:space`).
+
+## 2. Manifest
+
+`space.toml` in the space directory. Read with `toml-protocol`, checked with
+`schema-protocol`. Every key has a reader. A key of a later slice is read,
+checked and kept on the space object; nothing is parsed and dropped.
+
+| Table | Key | Reader | Value | What S1 does with it |
+|---|---|---|---|---|
+| `[space]` | `name` (required) | `space-name` | string | registry name, journal task |
+| | `description` | `space-description` | string or nil | kept, shown in `:space/manifest` |
+| `[[member]]` | `name` (required) | `member-name` | string | identity at the gate |
+| | `kind` (required) | `member-kind` | `:person :agent :harness :service` | fact `(kind K)` |
+| | `roles` | `member-roles` | list of strings | facts `(role R)` |
+| | `harness` | `member-harness` | name of a `[[harness]]` | checked, kept (S4) |
+| `[[section]]` | `key` (required) | `section-key` | keyword, e.g. `:collab/tasks` | declared section |
+| | `schema` | `section-schema` | registered name, default `"any"` | checked on every write |
+| | `merge` | `section-merge` | registered name, default `"overwrite"` | applied on every write |
+| `[[expert]]` | `name` (required) | `expert-entry-name` | string | member name of the expert |
+| | `kind` (required) | `expert-entry-kind` | keyword | picks the `start-expert` method |
+| | `roles` | `expert-entry-roles` | list of strings | roles of the expert as a member |
+| | `watch` | `expert-entry-watch` | list of keywords | kept (S5) |
+| | `rules` | `expert-entry-rules` | string | kept (S5) |
+| | `bundle` | `expert-entry-bundle` | string `"name@version"` | kind `agent`: the name finds the expert-domain |
+| | `harness` | `expert-entry-harness` | name of a `[[harness]]` | checked, kept (S4) |
+| `[[harness]]` | `name` (required) | `harness-entry-name` | string | kept (S4) |
+| | `kind` (required) | `harness-entry-kind` | keyword | kept (S4) |
+| | `command` | `harness-entry-command` | list of strings | kept (S4); nothing is started |
+| `[[tool]]` | `catalogue` (required) | `tool-entry-catalogue` | string | first segment of a tool name |
+| | `grants` | `tool-entry-grants` | list of operation names, `:all` when the key is absent | the `(granted)` fact |
+| `[[app]]` | `name` (required) | `app-entry-name` | string | kept (S6) |
+| | `program` (required) | `app-entry-program` | string | kept (S6); nothing is run |
+| `[policy]` | `rules` | `space-policy-rules` | path relative to the space directory | operator layer |
+
+Space readers: `space-name space-description space-directory space-members
+space-sections space-experts space-harnesses space-tools space-apps
+space-policy-rules space-policy space-accepted-policies space-open-p
+space-anonymous-p space-board space-running-experts`. Lists keep manifest order.
+
+- `(find-member space name)` → member or nil. An `[[expert]]` is also a member,
+  of kind `:expert`, with the roles of its `roles` key. `space-members` lists
+  only the `[[member]]` entries.
+- `(find-section space key)` → section or nil. `key` is a keyword or a string.
+
+Checks (each failure is a `space-manifest-error` with the path of the manifest):
+required keys present and of the right type; member kind is one of the four;
+`roles` is a list of strings; member and expert names are unique together; a
+`harness` reference names a `[[harness]]` entry; a schema name and a merge rule
+name are registered; a section key is not in the `space/` namespace; the
+operator rules file exists and has a default (section 5); `[space] name` is
+present; the directory has a `space.toml`.
+
+An unknown key or table signals `unknown-space-manifest-key` (name, section,
+valid keys) with a `continue` restart that drops the key. For a top-level table
+the section is nil.
+
+Schemas and merge rules are named and registered:
+
+- `(register-section-schema name type)`: `type` is a `schema-protocol` type.
+  Built in: `"any"`, `"string"`, `"markdown"` (a string).
+- `(register-merge-rule name function)`: `function` takes the old value (nil
+  when there is none) and the new one and returns the value to store. Built in:
+  `"overwrite"`, `"union"` (old elements, then the new ones not there, `equal`).
+
+## 3. Spaces
+
+- `(load-space path)` → space. `path` is the space directory or the manifest
+  file. Reads and checks the manifest, registers the space under its name.
+  Writes nothing. A space of that name loaded earlier is replaced (closed first
+  if open).
+- `(find-space name)` → space or nil. `(list-spaces)` → the registered spaces.
+- `(open-space space-or-name)` → the space, open. Replays the journal into a new
+  board, writes `:space/manifest`, starts the experts in manifest order. Opening
+  an open space does nothing. An unknown name signals `unknown-space`. If an
+  expert fails to start, the space is left closed and the condition goes on.
+- `(close-space space)` → the space, closed. Stops each running expert once,
+  releases the journal file. Closing a closed space does nothing.
+- `(run-space space &key timeout)` → the space. Runs the agenda of the board
+  until nothing is left. S1 has no background scheduler.
+- `(space-board space)` → the board, nil when closed. `(board-space board)` →
+  the space that owns the board, or nil.
+- `(make-anonymous-space &key board)` → an open space with no directory, no
+  journal of its own and no registry entry, on `board` or a new board. One
+  member `"owner"` with role `"owner"`. Every section counts as declared and
+  every tool as granted, so the owner may do everything. `space-anonymous-p` is
+  true.
+
+### The board
+
+One board per space, owned by the instance, journaled with `blackboard-journal`
+on a SQL task journal (`task-backend-sql`, SQLite) in a file in the space
+directory. Sections and their authors survive close and open, and a fresh
+`load-space` of the same directory.
+
+Opening replays **sections**, not activations: an expert does not run again for
+a section that was already there.
+
+Section keys are keywords with a namespace before the first `/`:
+
+| Namespace | Who writes |
+|---|---|
+| `space/` | the instance only (`:space/manifest`) |
+| a declared key (`:plan`, `:collab/tasks`) | who the policy permits |
+| `member.<name>/` | that member, undeclared keys allowed |
+| `expert.<name>/` | that expert, undeclared keys allowed |
+
+`:space/manifest` is a plist with at least `:name :description :members
+:sections` (names as strings, sections as lowercase key names, manifest order).
+Every member reads it.
+
+- `(space-read space member key &key default)` → the value. Goes through the gate.
+- `(space-write space member key value)` → the stored value. Goes through the
+  gate, applies the merge rule of the section, checks the schema on the merged
+  value, writes, records the author. A value that fails the schema signals
+  `section-schema-error` (key, value, schema name) and nothing is written.
+- `(section-author space key)` → name of the member who wrote last, or nil.
+
+`member` is a member object or a name. `key` is a keyword or a string. A closed
+space signals `space-not-open`.
+
+The gate covers writes made through `space-write`. A write made straight on the
+board (`blackboard-protocol:write-section`) is not gated in S1: that needs the
+section-write interceptor of blackboard-protocol (egao1980/blackboard-protocol#35),
+which the coordinator wires afterwards. S1 does not depend on it.
+
+## 4. The gate
+
+```lisp
+(space-request space member action resource &key arguments) ; => policy-protocol decision
+```
+
+The one function that decides. It returns the decision and signals nothing.
+
+- `member`: member object or name. A name the manifest does not know is a
+  member with no role.
+- `action`: keyword or string. S1 knows `read`, `write` (resource: a section
+  key) and `call` (resource: a tool name `"<catalogue>/<operation>"`). Other
+  actions are passed to the policy as they are.
+- The policy sees action and resource as lowercase strings.
+- `arguments` is accepted. No S1 rule looks at it.
+
+`(require-space-permission space member action resource &key arguments)` is the
+enforcing form: permit returns the decision; forbid signals `space-forbidden`;
+ask signals `space-approval-required` with an `approve` restart. `space-read`,
+`space-write` and the tools of an expert use it.
+
+`(accept-policy space policy)` → the space. Adds `policy` as the innermost layer.
+`space-accepted-policies` lists them, oldest first.
+
+## 5. Policy: facts and layers
+
+Rules go through `policy-protocol` (rule `rules-and-logic`). There is no
+hand-written rule table and no precedence code in the space runtime: the space
+builds facts and asks the layered policy.
+
+Facts in the request context:
+
+| Fact | When |
+|---|---|
+| `(member N)` | always |
+| `(kind K)` | always: `person agent harness service expert`, `unknown` for a name not in the manifest |
+| `(role R)` | one per role |
+| `(has-role)` | the member has at least one role |
+| `(section)` | read, write |
+| `(namespace NS)` | read, write, when the key has a namespace |
+| `(declared)` | the section is declared (always, in an anonymous space) |
+| `(own-namespace)` | the key is in `member.<name>/` or `expert.<name>/` of the requester |
+| `(tool)` | call |
+| `(granted)` | a `[[tool]]` entry names the catalogue and grants the operation (always, in an anonymous space) |
+
+Layers, outer first. An inner layer only tightens.
+
+1. **`instance`**: the envelope. Rules, by id:
+   - `manifest-readable`: permit read of `space/manifest`.
+   - `owner`: permit when `(role owner)`.
+   - `member-with-role`: permit when `(has-role)`.
+   - `instance-namespace`: forbid a write when `(namespace space)`.
+   - `undeclared-section`: forbid a write to an undeclared section outside the
+     requester's own namespace.
+   - `tool-not-granted`: forbid a call when not `(granted)`.
+   - default `no-role`: forbid.
+   The forbids hold for the owner too.
+2. **`operator`**: who gets what. The policy file of `[policy] rules`, loaded
+   with `policy-protocol:load-policy` (sexp, JSON or TOML). It must have a
+   default, so it fails closed; a file without one is a `space-manifest-error`.
+   The layer is named `operator` whatever the file calls its policy.
+   With no `[policy]` table the built-in operator policy applies: `owner`
+   (permit when `(role owner)`), `manifest-readable`, default `no-operator-rule`
+   (forbid). So a space with no rules is the owner's, and a member with a role
+   and no rule gets nothing but the manifest.
+3. **accepted policies**, in the order accepted, each under its own name.
+
+`(space-policy space)` is the layered policy; its first two layers are named
+`"instance"` and `"operator"`.
+
+Fail closed: a member with no role reads `:space/manifest` and nothing else. In
+a named space a member with no role and no grant gets no tools.
+
+## 6. Conditions and restarts
+
+| Condition | Parent | Readers | Restarts |
+|---|---|---|---|
+| `space-error` | `error` | `space-error-space` | |
+| `space-manifest-error` | `space-error` | `space-manifest-error-path` | |
+| `unknown-space-manifest-key` | `space-manifest-error` | `-name -section -valid-keys` | `continue`: drop the key |
+| `unknown-space` | `space-error` | `unknown-space-name` | |
+| `space-not-open` | `space-error` | | |
+| `unknown-expert-kind` | `space-error` | `-kind -expert` | `skip-expert`: open without it |
+| `space-forbidden` | `space-error` | `-member -action -resource -decision -explanation` | |
+| `space-approval-required` | `space-forbidden` | the same | `approve`: go on; returns the ask decision |
+| `section-schema-error` | `space-error` | `-key -value -schema` | |
+
+`space-forbidden-member` is the name, action and resource are the lowercase
+strings the policy saw, `-explanation` is the `policy-protocol:policy-explain`
+text of the decision. The report contains it, so it names the deciding rule.
+
+Approvals as board sections are S2. In S1 an ask at an enforcing entry point
+signals `space-approval-required`; a handler in the same process invokes
+`approve` to let it through. Nobody answering means denied: it is an error like
+any refusal.
+
+## 7. Experts
+
+```lisp
+(defgeneric start-expert (space expert kind))
+(defgeneric stop-expert (space expert kind))
+```
+
+`expert` is the `space-expert` entry, `kind` its kind keyword, for `eql`
+methods. `open-space` calls `start-expert` for each entry in manifest order;
+`close-space` calls `stop-expert` once for each started one.
+`space-running-experts` lists their names. A kind with no method signals
+`unknown-expert-kind`, with the `skip-expert` restart.
+
+The core supplies kind `:agent`: it finds the registered expert-domain named by
+`bundle` (the part before `@`; the entry name when there is no bundle) and
+registers its knowledge sources on the board of the space. A domain that is not
+registered signals `demiurge:unknown-expert` and the space stays closed. The
+version after `@` is kept and not checked.
+
+Tools of an expert in a named space: the expert is a member, and it is offered
+only the tools for which `(space-request space expert :call tool)` is permit.
+So a role, an operator rule and a `[[tool]]` grant are all needed. No role, or
+no `[[tool]]` entry, means no tools.
+
+`run-expert` on a bare domain runs in an anonymous one-member space: the board
+of the run answers `board-space` with an anonymous space, and a board passed
+with `:board` is kept. Nothing changes for existing callers, tests or demos.
+
+`tool-grants` of an expert.toml knowledge source restrict (today they are
+checked and then ignored): with the key, the knowledge source is offered only
+the tools its grants name; a grant matches a tool name, a capability name or an
+operation name, as the existing check of declared names does. Without the key it
+keeps the catalogue of its expert, as before. A grant that names nothing
+declared is still `demiurge:invalid-expert`.
+
+No role grants configured no longer means the full catalogue **in a named
+space**. The corporate profile (`src/profile-corporate.lisp`,
+`catalogue-for-request`) is not moved, renamed or restructured (issue #51).
+
+## 8. Locked decisions
+
+1. `demiurge/space` is its own system; the core depends on it, not the reverse.
+   The space knows experts only through `start-expert` / `stop-expert`.
+2. `space-request` is the one gate and returns the decision. Layered
+   `policy-protocol` policy: instance, operator, accepted; inner layers only
+   tighten; fail closed. Enforcing entry points signal `space-forbidden` with
+   the `policy-explain` text. An ask is a refusal with an `approve` restart.
+3. Rules go through `policy-protocol` / `logic-protocol`. Agents are members
+   from the start.
+4. Public interface only, in tests too. What another system lacks is listed as
+   a need on that system, not worked around.
+5. Raw board writes are gated later, through blackboard-protocol#35.
+6. Tool grants restrict: `[[tool]] grants` and expert.toml `tool-grants`.
+7. The corporate profile stays as it is. S2, S4 and S5 are not started; their
+   manifest keys are read, checked and kept.
+8. Errors are conditions with restarts. Manifest: TOML, checked with
+   `schema-protocol`.
+
+## 9. Not in S1
+
+- Stale writes (`section-stale`, versions): needs a version on each section; S2 with the MCP tool.
+- `three-way` merge: needs `diff-protocol` and a base version.
+- Authenticating a member name on the wire, the `local` member: S2, with the server.
+- A lock against two processes opening one journal: S2.
+- Approvals as board sections: S2.
+- Gate on raw board writes: needs blackboard-protocol#35.
+- Provenance past the author (request id, tool, arguments, hash): needs author
+  metadata on the journal event of blackboard-journal.
+- Rules over `arguments`, permission resources of tools: no S1 rule needs them.
+- "On whose behalf a harness acts" fact: S4.
+- Finding a space in `<data-dir>/spaces/<name>/` by name: `open-space` takes a
+  loaded space or its name; the data directory comes with the server, S2.
+- A sexp manifest: TOML is enough for S1.
+- Restoring the agenda on open: only sections are replayed.
+- Persisting accepted policies: they live as long as the space object.
+- Starting harnesses: S4. Expert kinds `rules`, `function`, a controller: S5. Running apps: S6.
+- Checking the bundle version: kept, not compared.
+- A background scheduler: `run-space` drains the agenda.
+- Operator rules as a raw Datalog `.dl` file: see Departures.
+- Ask on a tool call by an expert: the expert gets only permitted tools; S2.
+
+## 10. Departures from SPACES.md
+
+- The operator rules file is a `policy-protocol` policy (sexp, JSON, TOML), not
+  a `.dl` file: the layering, the explanation and the fail-closed default are
+  the policy's, and a Datalog file would need precedence code of our own.
+- The operator layer must have a default: inner layers only tighten, so the
+  instance layer is an envelope and the operator layer is where "who gets what"
+  is decided. Without a default a missing rule would fall through to the
+  envelope's permit.
+- An `[[expert]]` has a `roles` key and is a member of kind `:expert`: the gate
+  needs an identity and roles for it, and agents are members from the start.
+- `[[tool]] catalogue` is matched against the first segment of the tool name
+  (`lisp-dev/lookup-symbol`), and `grants` are operation names: that is what a
+  tool name carries today.
+- A member has an own namespace too (`member.<name>/`), not only an expert.
+- One `approve` restart instead of approval sections; not approving is denying.
+- The author of a write is recorded beside the board write event, not in it:
+  the blackboard-journal event has no place for it yet.
+- An anonymous space treats every section as declared and every tool as
+  granted, so a bare domain behaves as before.
