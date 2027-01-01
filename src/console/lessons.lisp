@@ -7,13 +7,15 @@
   "A trial of a skill asks a model; it takes no longer.")
 
 (defun try-a-lesson (space member id)
-  "Returns how the trial went, a string."
+  "Returns how the trial went, a sentence."
   (let* ((lesson (improve:trial-lesson space member id :wall-clock *trial-seconds*))
          (failed (mapcar (lambda (failed) (getf failed :case))
                          (getf (getf lesson :trial) :failed))))
-    (cond ((eq :passed (getf lesson :state)) (format nil "lesson ~d passed its trial" id))
-          (failed (format nil "lesson ~d failed its trial at ~{~a~^, ~}" id failed))
-          (t (format nil "lesson ~d failed its trial: it improves none of its cases" id)))))
+    (cond ((eq :passed (getf lesson :state))
+           (format nil "Suggestion ~d passed its trial." id))
+          (failed (format nil "Suggestion ~d failed its trial at ~{~a~^, ~}." id failed))
+          (t (format nil "Suggestion ~d failed its trial: it makes none of the corrections come out better."
+                     id)))))
 
 (defun lesson-waits-p (lesson)
   (member (getf lesson :state) '(:proposed :passed)))
@@ -23,16 +25,30 @@
     (:proposed :neutral) (:passed :info) (:failed :warn) (:accepted :ok)
     ((:rejected :retired) :neutral)))
 
+(defun lesson-state-words (lesson)
+  "The state of LESSON as a person says it."
+  (format nil "~a~@[ by ~a~]~@[: ~a~]"
+          (ecase (getf lesson :state)
+            (:proposed "not tried yet") (:passed "passed its trial")
+            (:failed "failed its trial") (:accepted "in force")
+            (:rejected "turned down") (:retired "withdrawn"))
+          (getf lesson :decided-by) (getf lesson :note)))
+
 (defun lessons-tab (snapshot)
-  (ui:table (snapshot-lessons snapshot)
-            (list (canvas:column "#" (lambda (lesson) (getf lesson :id)))
-                  (canvas:column "State" (lambda (lesson) (string-downcase (getf lesson :state))))
-                  (canvas:column "For" (lambda (lesson) (getf lesson :expert)))
-                  (canvas:column "By" (lambda (lesson) (getf lesson :by)))
-                  (canvas:column "Lesson" (lambda (lesson) (short-line (getf lesson :text)))))
-            :key "lessons" :row-key (lambda (lesson) (getf lesson :id))
-            :empty "No lessons for you to read."
-            :on-activate '(show-lesson :id)))
+  (ui:stack
+   (list (ui:text "Suggestions change how a helper works. Each is tried on the corrections people made before a person puts it in force."
+                  :key "about")
+         (ui:table (snapshot-lessons snapshot)
+                   (list (canvas:column "#" (lambda (lesson) (getf lesson :id)))
+                         (canvas:column "Where it stands" #'lesson-state-words)
+                         (canvas:column "For" (lambda (lesson) (getf lesson :expert)))
+                         (canvas:column "By" (lambda (lesson) (getf lesson :by)))
+                         (canvas:column "It says"
+                                        (lambda (lesson) (cut-at-word (getf lesson :text) 44))))
+                   :key "lessons" :row-key (lambda (lesson) (getf lesson :id))
+                   :empty "Nobody suggested anything yet."
+                   :on-activate '(show-lesson :id)))
+   :key "lessons-tab"))
 
 (defun lesson-buttons (lesson)
   "What can be done with LESSON in its state."
@@ -47,39 +63,39 @@
 
 (defun trial-nodes (trial)
   (if (null trial)
-      (list (ui:text "Not tried yet." :key "trial"))
+      (list (ui:text "Nobody tried it yet." :key "trial"))
       (list*
-       (ui:text (format nil "Tried by ~a. What a case scores without the lesson and with it:"
+       (ui:text (format nil "~a tried it on the corrections. How each comes out without it and with it (1 is right):"
                         (getf trial :by))
                 :key "trial")
        (ui:table (getf trial :scores)
-                 (list (canvas:column "Case" #'first) (canvas:column "Without" #'second)
+                 (list (canvas:column "Correction" #'first) (canvas:column "Without" #'second)
                        (canvas:column "With" #'third))
                  :key "scores" :row-key #'first)
        (loop for failed in (getf trial :failed)
              for name = (getf failed :case)
-             collect (ui:text (format nil "~a: ~{~(~a~)~^, ~}. Expected ~a, got ~a."
+             collect (ui:text (format nil "~a: ~{~(~a~)~^, ~}. It should be ~a, it was ~a."
                                       name (getf failed :why)
-                                      (one-line (getf failed :expect))
-                                      (one-line (getf failed :got)))
+                                      (value-line (getf failed :expect) :width 60)
+                                      (value-line (getf failed :got) :width 60))
                               :key (format nil "failed ~a" name))))))
 
 (defun lesson-nodes (snapshot id)
   (let ((lesson (find id (snapshot-lessons snapshot) :key (lambda (lesson) (getf lesson :id)))))
     (if (null lesson)
-        (list (ui:text "There is no such lesson for you to read." :key "none"))
+        (list (ui:text "There is no such suggestion for you to read." :key "none"))
         (destructuring-bind (&key state kind expert text replaces cases reason by trial
-                               decided-by note &allow-other-keys)
+                             &allow-other-keys)
             lesson
           (append
-           (list (ui:badge (format nil "~(~a~)~@[ by ~a~]~@[: ~a~]" state decided-by note)
-                           :key "state" :status (lesson-status state))
-                 (ui:text (format nil "A ~(~a~) for ~a, proposed by ~a~@[ in place of ~a~]."
-                                  kind expert by replaces)
+           (list (ui:badge (lesson-state-words lesson) :key "state" :status (lesson-status state))
+                 (ui:text (format nil "~a suggests this ~(~a~) for ~a~@[, in place of ~a~]:"
+                                  by kind expert replaces)
                           :key "what")
                  ;; not a code block: a long line of one is cut, and who accepts it reads all of it
                  (ui:text text :key "text")
-                 (ui:text (format nil "~@[~a ~]Made from ~{~a~^, ~}." reason cases)
+                 (ui:text (format nil "~@[~a ~]It comes from the correction~p ~{~a~^, ~}."
+                                  reason (length cases) cases)
                           :key "cases"))
            (trial-nodes trial)
            (list (lesson-buttons lesson)))))))

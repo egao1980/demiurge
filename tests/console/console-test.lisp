@@ -7,19 +7,22 @@
     (fill-board s)
     (with-console (run s)
       (testing "in the table"
-        (ok (shows-p run "\"report\" | \"● entered\" | \"owner\""))
-        (ok (shows-p run "\"slowest\" | \"ƒ computed\" | \"slowest-step\" | \"tests\""))
-        (ok (shows-p run "\"clashes\" | \"∴ derived\" | \"clash-finder\""))
-        (ok (shows-p run "\"cause\" | \"? asserted\" | \"claude\""))
-        (ok (shows-p run "\"assumption\"")))
+        (ok (shows-p run "\"report\" | \"The build takes two minutes.\" | \"written by owner\""))
+        (ok (shows-p run "\"slowest\" | \"tests\" | \"worked out by slowest-step\""))
+        (ok (shows-p run "\"clashes\" | \"0.9\" | \"follows from the rules of clash-finder\""))
+        (ok (shows-p run "\"concluded by claude, not checked\"")))
       (testing "and beside the value"
         (click-entry run "cause")
-        (ok (until run "asserted by claude, an assumption"))
-        (ok (shows-p run "Level: hypothesis"))
+        (ok (until run "claude concluded it from slowest and report."))
+        (ok (shows-p run "It is marked as a hypothesis."))
         (click-entry run "report")
-        (ok (until run "entered by owner")))
+        (ok (until run "owner wrote it.")))
+      (testing "in the program's terms, when they are asked for"
+        (press run "Exact terms")
+        (ok (until run "Origin: entered. Level: observation."))
+        (ok (shows-p run "\"written by owner\" | \"entered\" | \"observation\"")))
       (testing "a declared section with no value is there, empty"
-        (ok (shows-p run "\"release\" | \"  (empty)\""))))))
+        (ok (shows-p run "\"release\" | \"nothing yet\""))))))
 
 (deftest a-write-elsewhere-shows-up
   (with-space (s)
@@ -31,12 +34,11 @@
          (bt2:make-thread (lambda ()
                             (space:space-write s "owner" :timings '(("link" 5)))
                             (space:run-space s))))
-        (ok (until run "\"slowest\" | \"ƒ computed\""))
-        (ok (until run "0 waiting" :test #'not)))
+        (ok (until run "\"slowest\" | \"link\" | \"worked out by slowest-step\"")))
       (testing "a removal too"
         (space:with-space-member (s "owner")
           (bb:remove-section (space:space-board s) :cause))
-        (ok (until run "The cache is cold." :test #'not))))))
+        (ok (until run "\"cause\" | \"nothing yet\""))))))
 
 (deftest a-member-sees-what-it-may-read
   (with-space (s)
@@ -47,13 +49,13 @@
       (ok (shows-p run "You are ada"))
       (ng (shows-p run "salaries"))
       (click-entry run "cause")
-      (until run "Level: hypothesis")
-      (press run "How?")
-      (ok (until run "supported by an entry you may not read"))
+      (ok (until run "owner wrote it from something you may not read."))
+      (press run "How do we know?")
+      (ok (until run "It rests on something you may not read."))
       (ng (shows-p run "salaries"))
       (testing "by its name neither"
         (run-line run "claude" "why-entry \"salaries\"")
-        (ok (until run "An entry you may not read."))))
+        (ok (until run "Something you may not read."))))
     (with-console (run s)
       (ok (shows-p run "salaries")))))
 
@@ -83,19 +85,20 @@
     (fill-board s)
     (with-console (run s)
       (click-entry run "cause")
-      (until run "Level: hypothesis")
-      (press run "How?")
-      (ok (until run "How: cause"))
-      (ok (until run "computed from"))
-      (ok (shows-p run ": asserted by claude, an assumption"))
-      (ok (shows-p run ": computed by slowest-step"))
+      (until run "It is marked as a hypothesis.")
+      (press run "How do we know?")
+      (ok (until run "How do we know cause?"))
+      (ok (until run "claude concluded cause from slowest and report. Nobody checked it."))
+      (ok (shows-p run "slowest-step worked out slowest from timings."))
+      (ok (shows-p run "owner wrote timings."))
       (testing "what changed since is said"
         (space:space-write s "owner" :report "Three minutes.")
-        (ok (until run ": entered by owner, changed since"))
-        (ok (shows-p run "\"stale, assumption\"")))
-      (testing "a derived entry has its rule and its facts"
+        (ok (until run "owner wrote report. It changed since."))
+        (ok (shows-p run "\"concluded by claude, not checked, out of date\"")))
+      (testing "what follows from rules has its rule and its facts"
         (run-line run "claude" "how-entry \"clashes\"")
-        (ok (until run "clash 0.9, by the rule one-lane-per-version"))
+        (ok (until run "clashes follows from lanes by the rules of clash-finder."))
+        (ok (shows-p run "clash 0.9, by the rule one-lane-per-version"))
         (ok (shows-p run "because lane 0.9 mac"))))))
 
 (deftest entries-that-support-each-other
@@ -116,18 +119,18 @@
     (space:run-space s)
     (with-console (run s)
       (click-entry run "timings")
-      (until run "entered by owner")
-      (press run "Why?")
-      (ok (until run "the expert slowest-step watches it"))
-      (ok (shows-p run "rests on it: computed by slowest-step"))
-      (ok (shows-p run "rests on it: asserted by claude"))
-      (testing "a goal and its impasse"
+      (until run "owner wrote it.")
+      (press run "What is it for?")
+      (ok (until run "The helper slowest-step reads it."))
+      (ok (shows-p run "slowest rests on it."))
+      (ok (shows-p run "cause rests on it."))
+      (testing "a goal and what the space is stuck on"
         (run-line run "claude" "why-entry \"release\"")
-        (ok (until run "the space wants it"))
-        (ok (until run "is about it: Nothing gives")))
+        (ok (until run "The space was asked for it"))
+        (ok (until run "The space is stuck on it: Nothing gives")))
       (testing "nothing"
         (run-line run "claude" "why-entry \"cause\"")
-        (ok (until run "no expert watches it and nothing rests on it"))))))
+        (ok (until run "no helper reads it and nothing rests on it"))))))
 
 (deftest the-control-tab
   (with-space (s)
@@ -136,11 +139,11 @@
     (space:run-space s)
     (with-console (run s)
       (person run '("main" "body" "tabs") :select "control")
-      (ok (until run "0 waiting. They run when you say so."))
-      (ok (shows-p run "\"slowest-step\" | \"function\" | \"timings\""))
-      (ok (shows-p run "Impasse 1: "))
+      (ok (until run "waiting. They work when you say so."))
+      (ok (shows-p run "\"slowest-step\" | \"a function\" | \"timings\""))
+      (ok (shows-p run "Stuck ("))
       (ok (shows-p run "space/control/goal"))
-      (testing "an expert is an object too"
+      (testing "a helper is an object too"
         (click-row run '("main" "body" "tabs" "control-tab" "experts") "slowest-step")
         (ok (until run "Why did slowest-step run?"))))))
 
@@ -150,32 +153,26 @@
   (with-space (s)
     (fill-board s)
     (with-console (run s)
-      (testing "first the command, then the entry"
-        (press run "How?")
-        (ok (until run "Click an entry: The entry to explain."))
-        (click-entry run "slowest")
-        (ok (until run "How: slowest"))
-        (ng (shows-p run "Click an entry: ")))
-      (testing "an entry that a line names is the same object"
+      (testing "an item that a sentence names is the same object"
         (press run "timings")
         (ok (until run "heading \"timings\"")))
-      (testing "two clicks and a form"
-        (press run "Conclude...")
-        (ok (until run "Click an entry: The entry to write."))
+      (testing "a click and a form"
         (click-entry run "release")
-        (ok (until run "Click an entry: The entries it rests on"))
+        (until run "heading \"release\"")
+        (press run "Conclude...")
+        (ok (until run "Conclude release - click an item: The items it rests on"))
         (click-entry run "cause")
         (ok (until run "command-form"))
         (person run '("main" "command-form" "form") :submit '(:value "Ship it."))
-        (ok (until run "Ship it."))
+        (ok (until run "\"Ship it.\""))
         (ok (equal "owner" (space:section-author s :release)))
         (ok (equal '("cause") (mapcar (lambda (support) (getf support :entry))
                                       (getf (space:entry-justification s :release) :support)))))
       (testing "cancelled"
         (press run "Conclude...")
-        (until run "Click an entry")
+        (until run "click an item")
         (press run "Cancel")
-        (ok (until run "Click an entry: " :test #'not))
+        (ok (until run "click an item: " :test #'not))
         (click-entry run "report")
         (ok (until run "heading \"report\""))))))
 
@@ -183,11 +180,9 @@
   (with-space (s)
     (fill-board s)
     (with-console (run s)
-      (press run "How?")
-      (until run "Click an entry")
       (let ((ui:*ui-agent* "claude"))
-        (ui:ui-act '("main" "body" "tabs" "entries") :activate :value "slowest" :run run))
-      (ok (until run "How: slowest"))
+        (ui:ui-act '("main" "body" "tabs" "home" "entries") :activate :value "slowest" :run run))
+      (ok (until run "heading \"slowest\""))
       (ok (eq :ran (run-line run "claude" "show-entry \"cause\"")))
       (ok (until run "heading \"cause\"")))))
 
@@ -199,12 +194,12 @@
       (testing "what its member may write"
         (ok (eq :ran (run-line run "claude" "write-entry \"cause\" \"The disk is slow.\"")))
         (ok (until run "The disk is slow."))
-        (ok (until run "claude writes cause"))
+        (ok (until run "claude changed cause."))
         (ok (equal "claude" (space:section-author s :cause)))
         (ok (eq :asserted (space:entry-origin s :cause))))
       (testing "not what it may not, though the person at the console may"
         (run-line run "claude" "write-entry \"report\" \"All is well.\"")
-        (ok (until run "claude writes report: refused."))
+        (ok (until run "claude may not change report. owner and user may."))
         (ng (space:entry-justification s :report)))
       (testing "nobody else is anybody"
         (ok (eq :refused (run-line run "stranger" "write-entry \"cause\" \"x\"")))
@@ -218,13 +213,14 @@
         (ok (until run "You are owner"))
         (person run '("main" "body" "tabs") :select "members")
         (ok (until run "\"ada\" | \"looks at this console\""))
-        (person run '("main" "body" "tabs") :select "board")
-        (headless:headless-view-fire ada '("main" "body" "tabs" "entries") :activate
+        (person run '("main" "body" "tabs") :select "home")
+        (headless:headless-view-fire ada '("main" "body" "tabs" "home" "entries") :activate
                                      (row-index run "cause"))
-        (until run "empty")
-        (headless:headless-view-fire ada '("main" "commands" "write-entry") :click)
-        (ok (until run "command-form"))
-        (headless:headless-view-fire ada '("main" "command-form" "form") :submit
+        (until run "heading \"cause\"")
+        (headless:headless-view-fire ada '("main" "body" "detail" "actions" "change" "write-entry")
+                                     :click)
+        (ok (until run "item-form"))
+        (headless:headless-view-fire ada '("main" "item-form" "form") :submit
                                      '(:value "The linker."))
         (ok (until run "The linker."))
         (ok (equal "ada" (space:section-author s :cause)))))))
@@ -232,29 +228,32 @@
 (deftest values-are-data
   (with-space (s)
     (with-console (run s)
-      (flet ((write-timings (text)
-               (click-entry run "timings")
-               (until run "heading \"timings\"")
-               (press run "Write...")
-               (until run "command-form")
-               (person run '("main" "command-form" "form") :submit (list :value text))))
-        (write-timings "((\"a\" 1) (\"b\" 2))")
-        (ok (until run "owner writes timings"))
-        (ok (until run "((\\\"a\\\" 1)" :test #'identity))
-        (ok (equal '(("a" 1) ("b" 2)) (space:space-read s "owner" :timings)))
-        (write-timings "#.(error \"evaluated\")")
-        (ok (until run "is one S-expression"))
-        (write-timings "((\"a\" 1)")
-        (ok (until run "Not one: (("))
-        (ok (equal '(("a" 1) ("b" 2)) (space:space-read s "owner" :timings)))))))
+      (flet ((write-plan (text)
+               (click-entry run "plan")
+               (until run "heading \"plan\"")
+               (press run "Change...")
+               (until run "What it should say, as Lisp data")
+               (person run '("main" "item-form" "form") :submit (list :value text))))
+        (testing "an item with no fields and no text takes Lisp data"
+          (write-plan "(\"a\" :b)")
+          (ok (until run "owner changed plan."))
+          (ok (until run "\"plan\" | \"a, b\""))
+          (ok (equal '("a" :b) (space:space-read s "owner" :plan))))
+        (testing "and nothing in it is evaluated"
+          (write-plan "#.(error \"evaluated\")")
+          (ok (until run "takes Lisp data"))
+          (write-plan "((\"a\" 1)")
+          (ok (until run "This is not one: (("))
+          (ok (equal '("a" :b) (space:space-read s "owner" :plan))))))))
 
 (deftest a-refused-proposal-is-seen
   (with-space (s)
     (with-console (run s)
       (run-line run "claude" "write-entry \"plan\" \"(1 2 3 4)\"")
-      (ok (until run "proposal of claude refused"))
+      (ok (until run "claude proposed a change, refused"))
+      (ok (until run "claude proposed a change to plan. The check short refused it."))
       (click-entry run "plan")
-      (ok (until run "claude proposes (1 2 3 4): the checker short refused it"))
+      (ok (until run "claude proposed: 1, 2, 3, 4. The check short refused it."))
       (ng (space:entry-justification s :plan)))))
 
 ;;; Approvals ------------------------------------------------------------------------------------------
@@ -263,23 +262,22 @@
   (with-space (s)
     (with-console (run s)
       (run-line run "claude" "write-entry \"release\" \"0.16.0\"")
-      (ok (until run "Waiting for an answer: 1."))
-      (person run '("main" "body" "tabs") :select "requests")
-      (ok (until run "claude asks to write release"))
+      (ok (until run "Needs you (1)"))
+      (ok (until run "claude asks your permission to change release: 0.16.0"))
       (testing "an agent does not"
         (ok (member (run-line run "claude" "approve-request 1") '(:unavailable :not-allowed)))
-        (ok (shows-p run "Waiting for an answer: 1.")))
-      (press run "Approve")
-      (ok (until run "Nobody waits for an answer."))
-      (ok (until run "claude writes release"))
+        (ok (shows-p run "Needs you (1)")))
+      (press run "Allow")
+      (ok (until run "Nothing needs you."))
+      (ok (until run "claude changed release."))
       (ok (equal "0.16.0" (space:space-read s "owner" :release)))
       (ok (equal "claude" (space:section-author s :release)))
       (testing "no is no"
         (run-line run "claude" "write-entry \"release\" \"9.9.9\"")
-        (ok (until run "Waiting for an answer: 1."))
+        (ok (until run "Needs you (1)"))
         (run-line run "claude" "show-entry \"release\"")
-        (press run "Deny")
-        (ok (until run "claude writes release: refused."))
+        (press run "Refuse")
+        (ok (until run "claude asked to change release, and was not allowed to."))
         (ok (equal "0.16.0" (space:space-read s "owner" :release)))))))
 
 ;;; Rejecting ---------------------------------------------------------------------------------------------
@@ -287,9 +285,7 @@
 (defun reject (run name reason)
   (click-entry run name)
   (until run (format nil "heading ~s" name))
-  (press run "Reject...")
-  (until run "command-form")
-  (person run '("main" "command-form" "form") :submit (list :reason reason)))
+  (say-wrong run :reason reason :expect "not"))
 
 (deftest a-person-rejects-a-conclusion
   (with-space (s)
@@ -300,7 +296,7 @@
                     '(:unavailable :not-allowed)))
         (ok (space:entry-justification s :cause)))
       (reject run "cause" "They run in parallel.")
-      (ok (until run "rejected cause"))
+      (ok (until run "owner said cause is wrong."))
       (ng (space:entry-justification s :cause))
       (testing "the case is kept, with what it rested on"
         (let ((case (first (space:space-read s "owner" :rejections))))
@@ -314,12 +310,13 @@
           (ok (equal '((:not "The tests run one by one.")) (getf case :expect)))
           (ok (equal '("slowest" "report")
                      (mapcar (lambda (support) (getf support :entry)) (getf case :support))))))
-      (testing "and a person reads it, field by field"
+      (testing "and a person reads it, as sentences"
         (click-entry run "rejections")
-        (ok (until run "They run in parallel.")))
+        (ok (until run "owner said cause is wrong: They run in parallel."))
+        (ok (shows-p run "It said: The tests run one by one. (concluded by claude)")))
       (testing "what an expert keeps stays; the case is kept"
         (reject run "slowest" "The clock is wrong.")
-        (ok (until run "rejected slowest (slowest-step keeps it"))
+        (ok (until run "owner said slowest is wrong. slowest-step keeps working it out"))
         (ok (equal "tests" (space:space-read s "owner" :slowest)))
         (ok (= 2 (length (space:space-read s "owner" :rejections))))))))
 
@@ -327,10 +324,13 @@
   (with-space (s :rejections nil)
     (fill-board s)
     (with-console (run s)
-      (reject run "slowest" "The clock is wrong.")
-      (ok (until run "slowest cannot be rejected: the expert slowest-step makes it again"))
+      (testing "what a helper keeps would come back, so saying it is wrong is not offered"
+        (click-entry run "slowest")
+        (until run "heading \"slowest\"")
+        (ok (until run "button \"What is it for?\""))
+        (ng (shows-p run "button \"This is wrong...\"")))
       (reject run "cause" "No.")
-      (ok (until run "rejected cause"))
+      (ok (until run "owner said cause is wrong."))
       (ng (space:entry-justification s :cause)))))
 
 ;;; The run --------------------------------------------------------------------------------------------------
@@ -341,16 +341,16 @@
     (with-console (run s)
       (testing "an agent does not say so"
         (ok (member (run-line run "claude" "run-experts") '(:unavailable :not-allowed))))
-      (press run "Run experts")
-      (ok (until run "\"ƒ computed\" | \"slowest-step\" | \"link\""))
-      (ok (until run "the experts ran")))))
+      (press run "Let the helpers work")
+      (ok (until run "\"link\" | \"worked out by slowest-step\""))
+      (ok (until run "The helpers worked.")))))
 
 (deftest experts-that-run-by-themselves
   (with-space (s)
     (bb:start-scheduler (space:space-board s))
     (unwind-protect
          (with-console (run s)
-           (ok (shows-p run "button \"Run experts\" [main commands run-experts] (disabled)")))
+           (ok (shows-p run "button \"Let the helpers work\" [main commands run-experts] (disabled)")))
       (bb:stop-scheduler (space:space-board s)))))
 
 (deftest an-agent-is-let-in-by-the-host
@@ -401,12 +401,12 @@
   (with-space (s)
     (fill-board s)
     (with-console (run s :backend (uit:make-ui-tui-backend :cols 150 :rows 36 :clock :virtual))
-      (ok (search "? asserted" (screen run)))
-      (ok (click-text run "[ How? ]"))
-      (ok (until run "Click an entry"))
+      (ok (search "concluded by claude, not checked" (screen run)))
       (ok (click-text run "slowest"))
-      (ok (until run "computed from"))
-      (ok (search "[ timings ]: entered by owner" (screen run)))
+      (ok (until run "heading \"slowest\""))
+      (ok (click-text run "[ How do we know? ]"))
+      (ok (until run "slowest-step worked out slowest from timings."))
+      (ok (search "owner wrote [ timings ]." (screen run)))
       (testing "a value draws only itself"
         (space:space-write s "claude" :cause (format nil "red~c[31m" (code-char 27)))
         (ok (until run "31m"))

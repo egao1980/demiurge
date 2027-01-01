@@ -21,7 +21,8 @@
       ("level" string nil :min-length 1)
       ("relation" string nil :min-length 1)
       ("fields" (list string) nil)
-      ("checkers" (list string) nil)))
+      ("checkers" (list string) nil)
+      ("presentation" string nil :min-length 1)))
     ("checker" :many
      (("name" string t :min-length 1)
       ("function" string nil :min-length 1)
@@ -161,6 +162,8 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                               :level (getf entry :level)
                                               :relation (and relation (%keyword relation))
                                               :fields (mapcar #'%keyword (getf entry :fields))
+                                              :presentation
+                                              (getf entry :presentation)
                                               :checkers (getf entry :checkers))))
 
 (defun %make-checkers (entries path)

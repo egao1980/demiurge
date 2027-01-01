@@ -274,7 +274,9 @@
    #:reflection-failed
    #:reflection-failed-expert
    #:reflection-failed-reason
-   #:expert-entry-every)
+   #:expert-entry-every
+   #:section-presentation
+   #:find-section-schema)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

@@ -150,7 +150,7 @@ rules = \"rules/space.policy\"
 
 (defvar *count* 0)
 
-(defun call-with-space (function &key (rejections t) lessons)
+(defun call-with-space (function &key (rejections t) lessons extra)
   "Call FUNCTION with a fresh open space, closed and deleted afterwards."
   (space:register-expert-function "console-test-slowest" #'slowest)
   (space:register-section-checker "console-test-short"
@@ -162,8 +162,8 @@ rules = \"rules/space.policy\"
                      (merge-pathnames name (uiop:temporary-directory)))))
     (write-text (merge-pathnames "space.toml" directory)
                 (format nil *manifest* name
-                        (format nil "~:[~;~%[[section]]~%key = \"rejections\"~%~]~:[~;~%[[section]]~%key = \"space/lesson\"~%~]"
-                                rejections lessons)))
+                        (format nil "~:[~;~%[[section]]~%key = \"rejections\"~%~]~:[~;~%[[section]]~%key = \"space/lesson\"~%~]~@[~%~?~]"
+                                rejections lessons extra nil)))
     (write-text (merge-pathnames "rules/clashes.dl" directory) *rules*)
     (write-text (merge-pathnames "rules/space.policy" directory) *policy*)
     (unwind-protect
@@ -246,7 +246,7 @@ other threads, so this waits in real time. Returns true, or NIL after *PATIENCE*
   (person run path :activate (row-index run name)))
 
 (defun click-entry (run name)
-  (click-row run '("main" "body" "tabs" "entries") name))
+  (click-row run '("main" "body" "tabs" "home" "entries") name))
 
 (defun run-line (run agent line)
   "AGENT runs the command LINE. Returns the status, or the reason of the refusal."

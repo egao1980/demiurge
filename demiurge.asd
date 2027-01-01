@@ -322,7 +322,12 @@
                ;; the trial of a lesson
                "demiurge/improve"
                (:version "blackboard-protocol" "0.9.0")
+               ;; what happened is read from the journal of the board
+               "blackboard-journal"
                (:version "policy-protocol" "0.9.0")
+               ;; what needs the member and what is offered on an item are rules
+               (:version "logic-protocol" "0.11.0")
+               "logic-backend-datalog"
                (:version "command-protocol" "0.1.2")
                (:version "ui-protocol" "0.29.1")
                "ui-protocol/commands"
@@ -333,11 +338,15 @@
   :serial t
   :pathname "src/console"
   :components ((:file "package")
+               (:file "present")
                (:file "projection")
                (:file "explain")
                (:file "commands")
+               (:file "attention")
+               (:file "feed")
+               (:file "forms")
                (:file "program")
-               (:file "view")
+               (:file "screen")
                (:file "lessons")
                (:file "run")))
 
@@ -657,6 +666,7 @@
                (:file "fixture")
                (:file "console-test")
                (:file "lesson-test")
+               (:file "people-test")
                (:file "wire-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
