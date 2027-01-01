@@ -301,12 +301,14 @@
 
 (defsystem "demiurge/space/tests"
   :description "Contract tests of slice S1 (docs/SPACE-S1.md): manifest, persistent board, the gate, experts in a space, tool grants, the anonymous space"
-  :depends-on ("demiurge/space" "demiurge" "demiurge/bundle"
+  :depends-on ("demiurge/space" "demiurge" "demiurge/bundle" "demiurge/improve"
                "policy-protocol"
                "blackboard-protocol"
                "capability-protocol"
                "llm-protocol"
                "ai-agent-protocol"
+               "bordeaux-threads"
+               "trivial-garbage"
                "event-backend-libuv"
                "sql-backend-sqlite3"
                "crypto-backend-ironclad"
@@ -322,7 +324,8 @@
                (:file "gate-test")
                (:file "board-test")
                (:file "expert-test")
-               (:file "write-gate-test"))
+               (:file "write-gate-test")
+               (:file "review-fixes-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

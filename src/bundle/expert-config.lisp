@@ -208,6 +208,9 @@
   (skill string :optional t :default "" :accessor expert-config-ks-skill)
   (tool-grants (list expert-config-tool-grant) :optional t :default nil
                :accessor expert-config-ks-tool-grants)
+  ;; set by %NORMALIZE-TOOL-GRANTS: the tool-grants key is there, even empty
+  (tool-grants-given boolean :optional t :default nil
+                             :accessor expert-config-ks-tool-grants-given)
   (world boolean :optional t :default nil :accessor expert-config-ks-world)
   (compute boolean :optional t :default nil :accessor expert-config-ks-compute)
   (mcp-url string :optional t :default "" :accessor expert-config-ks-mcp-url)
@@ -419,7 +422,12 @@
                      (coerce (%as-sequence w) 'list)))))))
 
 (defun %normalize-tool-grants (ks)
-  (let ((g (%table-get ks "tool-grants")))
+  ;; tool-grants-given is not a key to write: it records that the tool-grants
+  ;; key is there, which an empty list alone does not show after parsing
+  (remhash "tool-grants-given" ks)
+  (multiple-value-bind (g given) (gethash "tool-grants" ks)
+    (when given
+      (setf (gethash "tool-grants-given" ks) t))
     (when g
       (setf (gethash "tool-grants" ks)
             (map 'vector
@@ -631,13 +639,17 @@
         kind)))
 
 (defun %grants-string (ks)
-  (let ((grants (expert-config-ks-tool-grants ks))
-        (world (expert-config-ks-world ks))
-        (compute (expert-config-ks-compute ks)))
-    (if (and (null grants) (null world) (null compute))
+  (let* ((grants (expert-config-ks-tool-grants ks))
+         (world (expert-config-ks-world ks))
+         (compute (expert-config-ks-compute ks))
+         ;; tool-grants = []: the key is there and names nothing, so the
+         ;; knowledge source is offered no tools (%RESTRICTING-GRANTS)
+         (none (and (null grants) (expert-config-ks-tool-grants-given ks))))
+    (if (and (null grants) (null world) (null compute) (not none))
         "()"
         (%prin1-string
-         (append (mapcar (lambda (g)
+         (append (when none (list (list :restrict t)))
+                 (mapcar (lambda (g)
                            (list :op (expert-config-tool-grant-op g)
                                  :world (expert-config-tool-grant-world g)
                                  :compute (expert-config-tool-grant-compute g)))

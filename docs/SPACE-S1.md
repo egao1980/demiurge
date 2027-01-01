@@ -17,6 +17,8 @@ request goes through, and the experts of a space.
   (policy:decision-effect
    (space:space-request s "guest" :read :plan))            ; => :forbid
   (space:space-read s "guest" :plan)                       ; signals space:space-forbidden
+  (space:with-space-member (s "claude-win")                ; a write straight on the board
+    (bb:write-section (space:space-board s) :collab/tasks '("review")))  ; same gate, as claude-win
   (space:run-space s)                                      ; experts work until nothing is left
   (space:close-space s))
 ```
@@ -103,10 +105,15 @@ Schemas and merge rules are named and registered:
   Writes nothing. A space of that name loaded earlier is replaced (closed first
   if open).
 - `(find-space name)` → space or nil. `(list-spaces)` → the registered spaces.
-- `(open-space space-or-name)` → the space, open. Replays the journal into a new
-  board, writes `:space/manifest`, starts the experts in manifest order. Opening
-  an open space does nothing. An unknown name signals `unknown-space`. If an
-  expert fails to start, the space is left closed and the condition goes on.
+- `(open-space space-or-name)` → the space, open. On a new board, in this
+  order: the experts are started in manifest order, the sections of the journal
+  are replayed, the journal is enabled, `:space/manifest` is written. Experts
+  come first because a knowledge source registered on a board that already
+  holds its sections is activated at once, and opening must not run an expert
+  again. So every open appends one `:space/manifest` write to the journal.
+  Opening an open space does nothing. An unknown name signals `unknown-space`.
+  If an expert fails to start, the space is left closed and the condition goes
+  on.
 - `(close-space space)` → the space, closed. Stops each running expert once,
   releases the journal file. Closing a closed space does nothing.
 - `(run-space space &key timeout)` → the space. Runs the agenda of the board
@@ -138,7 +145,7 @@ Section keys are keywords with a namespace before the first `/`:
 | `member.<name>/` | that member, undeclared keys allowed |
 | `expert.<name>/` | that expert, undeclared keys allowed |
 
-`:space/manifest` is a plist with at least `:name :description :members
+`:space/manifest` is a plist with `:name :description :members :experts
 :sections` (names as strings, sections as lowercase key names, manifest order).
 Every member reads it.
 
@@ -147,15 +154,57 @@ Every member reads it.
   gate, applies the merge rule of the section, checks the schema on the merged
   value, writes, records the author. A value that fails the schema signals
   `section-schema-error` (key, value, schema name) and nothing is written.
-- `(section-author space key)` → name of the member who wrote last, or nil.
+- `(section-author space key)` → name of the member who wrote or removed the
+  section last, or nil.
 
 `member` is a member object or a name. `key` is a keyword or a string. A closed
 space signals `space-not-open`.
 
-The gate covers writes made through `space-write`. A write made straight on the
-board (`blackboard-protocol:write-section`) is not gated in S1: that needs the
-section-write interceptor of blackboard-protocol (egao1980/blackboard-protocol#35),
-which the coordinator wires afterwards. S1 does not depend on it.
+### Writes made straight on the board
+
+On the board of a named space every section write and removal goes through the
+same gate, whoever makes it: `blackboard-protocol:write-section`,
+`remove-section`, `update-sections`, the commit of `merge-workspace`, on the
+board or on one of its workspaces. The space installs a section-write
+interceptor (`blackboard-protocol` 0.6.0) when it opens. An anonymous space has
+none: its board is as open as a bare board.
+
+The write is decided for the member the writing thread acts as:
+
+```lisp
+(with-space-member (space member) &body body)      ; BODY acts as MEMBER in SPACE
+(call-with-space-member space member function)     ; the same, as a function
+(space-acting-member space)                        ; => the member's name, or nil
+
+(space:with-space-member (s "claude-win")
+  (bb:write-section (space:space-board s) :collab/tasks '("review")))
+```
+
+- The decision is `(space-request space member :write key)`, for a removal
+  too. A refusal is `space-forbidden`, an ask is `space-approval-required` with
+  `approve`, and nothing of the update is written. One `update-sections` is
+  refused as a whole.
+- A thread that acts as no member writes as a member with no role: refused.
+- A value for a declared section is checked against its schema
+  (`section-schema-error`). The merge rule is **not** applied: the interceptor
+  sees a write and cannot change it, so a raw write stores what it is given
+  (or what the `:merge-fn` of `write-section` makes of it). The merge rule of
+  the manifest is `space-write`'s.
+- The member is recorded as the author. The record is written to the board
+  when the `with-space-member` form ends; `section-author` is right at once.
+- The instance's own writes pass: `:space/manifest`, the author record, the
+  replay on open. `space-write` asks once, itself, and its board write is the
+  instance's: no second question, one author record.
+- The binding is the thread's, and is per space. A knowledge source runs on a
+  worker thread and does not see a binding made around `run-space`: bind
+  inside it.
+- The interceptor runs with the board's lock held. A handler of
+  `space-approval-required` for a raw write must not touch the board.
+
+An expert acts through `(call-with-space-expert space expert-name function)`,
+which a `start-expert` method calls on the worker thread (the core does, for
+kind `:agent`). What the expert's knowledge source writes is schema-checked and
+the expert is its author. It is **not** asked at the gate in S1: see section 9.
 
 ## 4. The gate
 
@@ -176,7 +225,9 @@ The one function that decides. It returns the decision and signals nothing.
 `(require-space-permission space member action resource &key arguments)` is the
 enforcing form: permit returns the decision; forbid signals `space-forbidden`;
 ask signals `space-approval-required` with an `approve` restart. `space-read`,
-`space-write` and the tools of an expert use it.
+`space-write` and the gate on raw board writes use it. The tools of an expert
+are decided with `space-request` when they are offered (section 7), not again
+when they are called.
 
 `(accept-policy space policy)` → the space. Adds `policy` as the innermost layer.
 `space-accepted-policies` lists them, oldest first.
@@ -269,8 +320,15 @@ methods. `open-space` calls `start-expert` for each entry in manifest order;
 The core supplies kind `:agent`: it finds the registered expert-domain named by
 `bundle` (the part before `@`; the entry name when there is no bundle) and
 registers its knowledge sources on the board of the space. A domain that is not
-registered signals `demiurge:unknown-expert` and the space stays closed. The
-version after `@` is kept and not checked.
+registered signals `demiurge:unknown-expert` and the space stays closed; after
+its `skip` restart the space opens without the expert, which is not listed in
+`space-running-experts`. A start that fails midway takes back what it
+registered. The version after `@` is kept and not checked.
+
+A knowledge source of the expert runs as that expert: its activations are
+bound with `call-with-space-expert` on the worker thread. This also holds for a
+knowledge source that wraps another under a name of its own (the versioned
+wrapper of `demiurge/improve`): the wrapped one gets the tools of the expert.
 
 Tools of an expert in a named space: the expert is a member, and it is offered
 only the tools for which `(space-request space expert :call tool)` is permit.
@@ -284,8 +342,9 @@ with `:board` is kept. Nothing changes for existing callers, tests or demos.
 `tool-grants` of an expert.toml knowledge source restrict (today they are
 checked and then ignored): with the key, the knowledge source is offered only
 the tools its grants name; a grant matches a tool name, a capability name or an
-operation name, as the existing check of declared names does. Without the key it
-keeps the catalogue of its expert, as before. A grant that names nothing
+operation name, as the existing check of declared names does; case does not
+count. Without the key it keeps the catalogue of its expert, as before. An
+empty list, `tool-grants = []`, means no tools. A grant that names nothing
 declared is still `demiurge:invalid-expert`.
 
 No role grants configured no longer means the full catalogue **in a named
@@ -304,7 +363,9 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
    from the start.
 4. Public interface only, in tests too. What another system lacks is listed as
    a need on that system, not worked around.
-5. Raw board writes are gated later, through blackboard-protocol#35.
+5. Raw board writes are gated through the section-write interceptor of
+   `blackboard-protocol` 0.6.0, for the member the thread acts as; no member
+   is a member with no role.
 6. Tool grants restrict: `[[tool]] grants` and expert.toml `tool-grants`.
 7. The corporate profile stays as it is. S2, S4 and S5 are not started; their
    manifest keys are read, checked and kept.
@@ -318,7 +379,20 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - Authenticating a member name on the wire, the `local` member: S2, with the server.
 - A lock against two processes opening one journal: S2.
 - Approvals as board sections: S2.
-- Gate on raw board writes: needs blackboard-protocol#35.
+- Asking the gate for what an expert's knowledge source writes. The contract
+  test `an-agent-expert-works-on-the-space-s-board` has an expert of role
+  `agent` write `:result`, which the fixture's operator rules permit to no
+  agent; asked at the gate, that write is refused. Until the fixture and the
+  rules say what an expert may write, its writes are the instance's, made for
+  it: schema-checked, authored, not asked.
+- The merge rule on raw writes: the interceptor cannot change a value.
+- Checking a tool call again when the expert makes it: the tool handler does
+  not know the space or the member. S2, with ask on a tool call.
+- Surviving a crash between a raw write and its author record: the record is
+  written when the acting form ends.
+- Journaling a write made inside `update-sections`: `blackboard-journal` 0.1.0
+  does not record it, so it is lost on reopen. `write-section` and
+  `remove-section` are recorded.
 - Provenance past the author (request id, tool, arguments, hash): needs author
   metadata on the journal event of blackboard-journal.
 - Rules over `arguments`, permission resources of tools: no S1 rule needs them.
@@ -353,4 +427,11 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - The author of a write is recorded beside the board write event, not in it:
   the blackboard-journal event has no place for it yet.
 - An anonymous space treats every section as declared and every tool as
-  granted, so a bare domain behaves as before.
+  granted, so a bare domain behaves as before. Its board has no gate on raw
+  writes.
+- In-process experts are not asked at the gate for their section writes
+  (SPACES.md section 4 says one function decides for them too): see section 9.
+- The merge rule of a section applies to `space-write` only, not to a raw
+  board write.
+- The author of a raw write is written to the board when the acting form
+  ends, not with the write.

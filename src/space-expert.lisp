@@ -65,13 +65,14 @@ knowledge source no expert registered acts as nobody."
 
 (defun tool-grant-matches-p (grant tool-name)
   "Does GRANT name the tool TOOL-NAME (<capability>/<operation>)? A grant
-names a tool by its full name, by its capability or by its operation."
-  (let ((grant (string-downcase (string grant)))
+names a tool by its full name, by its capability or by its operation. Case
+does not count, on either side."
+  (let ((grant (string grant))
         (slash (position #\/ tool-name)))
-    (or (string= grant tool-name)
+    (or (string-equal grant tool-name)
         (and slash
-             (or (string= grant (subseq tool-name 0 slash))
-                 (string= grant (subseq tool-name (1+ slash))))))))
+             (or (string-equal grant (subseq tool-name 0 slash))
+                 (string-equal grant (subseq tool-name (1+ slash))))))))
 
 (defun %space-member-for (space blackboard ks)
   "The member KS acts as in SPACE: the expert that registered it; the owner
@@ -119,26 +120,47 @@ version after @, or the entry's own name."
         (subseq bundle 0 (position #\@ bundle))
         (demiurge/space:expert-entry-name expert))))
 
+(defun %drop-space-expert (board member)
+  "Take the knowledge sources of the expert MEMBER off BOARD and forget that
+it owned them: nothing of the expert is left in the core, so the board is
+not kept alive."
+  (dolist (name (%forget-ks-owners board member))
+    (when (bb:get-ks board name)
+      (bb:unregister-ks board name))))
+
 (defmethod demiurge/space:start-expert (space expert (kind (eql :agent)))
   "Register the knowledge sources of the expert-domain EXPERT names on the
 board of SPACE, owned by the member EXPERT. A domain that is not registered
-signals UNKNOWN-EXPERT."
+signals UNKNOWN-EXPERT; after its SKIP restart the expert is left out of the
+space (the SKIP-EXPERT restart of OPEN-SPACE). A start that fails midway
+takes back what it registered."
   (let ((domain (require-expert (%expert-domain-name expert)))
         (board (demiurge/space:space-board space))
         (member (demiurge/space:expert-entry-name expert)))
-    (when domain
-      (dolist (ks (expert-ks-set domain))
-        (when (bb:get-watcher board (bb:ks-name ks))
-          (error 'invalid-expert
-                 :message (format nil "expert ~s: a knowledge source named ~a is already on the board of the space"
-                                  member (bb:ks-name ks)))))
-      (dolist (ks (expert-ks-set domain))
-        (%note-ks-owner board ks member domain)
-        (%register-ks-on-board board ks domain)))
-    expert))
+    (cond
+      ((null domain)
+       (let ((skip (find-restart 'demiurge/space:skip-expert)))
+         (when skip
+           (invoke-restart skip)))
+       nil)
+      (t
+       (dolist (ks (expert-ks-set domain))
+         (when (bb:get-watcher board (bb:ks-name ks))
+           (error 'invalid-expert
+                  :message (format nil "expert ~s: a knowledge source named ~a is already on the board of the space"
+                                   member (bb:ks-name ks)))))
+       (let ((started nil))
+         (unwind-protect
+              (progn
+                (dolist (ks (expert-ks-set domain))
+                  (%note-ks-owner board ks member domain)
+                  (%register-ks-on-board board ks domain))
+                (setf started t))
+           (unless started
+             (%drop-space-expert board member))))
+       expert))))
 
 (defmethod demiurge/space:stop-expert (space expert (kind (eql :agent)))
-  (let ((board (demiurge/space:space-board space)))
-    (dolist (name (%forget-ks-owners board (demiurge/space:expert-entry-name expert)))
-      (bb:unregister-ks board name))
-    expert))
+  (%drop-space-expert (demiurge/space:space-board space)
+                      (demiurge/space:expert-entry-name expert))
+  expert)

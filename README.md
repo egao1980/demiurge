@@ -61,6 +61,34 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 
 **Decision-plane demos** (mock / fixture, no sidecar): `sbcl --load scripts/run-decision-demos.lisp`. Live: `DECISION_LIVE=1` plus a sidecar on `http://127.0.0.1:8009`.
 
+## Spaces
+
+A space is a named place where people, agents and experts work on one board
+(`demiurge/space`, 0.5.0). A directory with a `space.toml` names the members,
+the sections of the board, the experts, the tools and the policy. The board is
+journaled in that directory, so sections and their authors survive a restart.
+Every read, write and tool call is decided by one gate, a layered
+`policy-protocol` policy that fails closed. A write made straight on the board
+goes through the same gate.
+
+```lisp
+(let ((s (space:open-space (space:load-space #p"spaces/cl-stack/"))))
+  (space:space-write s "owner" :plan "Ship S1.")          ; gate, schema, merge, author
+  (space:space-read s "claude-win" :plan)                  ; => "Ship S1."
+  (space:section-author s :plan)                           ; => "owner"
+  (policy:decision-effect
+   (space:space-request s "guest" :read :plan))            ; => :forbid
+  (space:space-read s "guest" :plan)                       ; signals space:space-forbidden
+  (space:with-space-member (s "claude-win")                ; a write straight on the board
+    (bb:write-section (space:space-board s) :collab/tasks '("review")))  ; same gate, as claude-win
+  (space:run-space s)                                      ; experts work until nothing is left
+  (space:close-space s))
+```
+
+`space`, `policy` and `bb` stand for `demiurge/space`, `policy-protocol` and
+`blackboard-protocol`. Design: [docs/SPACES.md](docs/SPACES.md). What is built
+(slice S1) and what is not yet: [docs/SPACE-S1.md](docs/SPACE-S1.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
