@@ -65,6 +65,15 @@
              (format s "No function is registered as ~s (REGISTER-EXPERT-FUNCTION)."
                      (unknown-expert-function-name c)))))
 
+(define-condition reflection-failed (space-error)
+  ((expert :initarg :expert :reader reflection-failed-expert)
+   (reason :initarg :reason :reader reflection-failed-reason))
+  (:documentation "An expert of kind reflection has no summary to write. REASON is a
+text.")
+  (:report (lambda (c s)
+             (format s "The expert ~s has no summary: ~a."
+                     (reflection-failed-expert c) (reflection-failed-reason c)))))
+
 (define-condition unknown-app (space-error)
   ((name :initarg :name :reader unknown-app-name))
   (:report (lambda (c s)

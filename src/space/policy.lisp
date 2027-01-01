@@ -23,6 +23,8 @@
              :when (and (namespace "approval") (not (kind "person"))))
      (forbid :id "only-a-person-answers" :action "answer" :when (not (kind "person")))
      (forbid :id "derived-section" :action "write" :when (derived))
+     (forbid :id "chronicle-of-another" :action "write"
+             :when (and (chronicle-of-another) (not (kind "person"))))
      (forbid :id "undeclared-section" :action "write"
              :when (and (section) (not (declared)) (not (own-namespace))))
      (forbid :id "tool-not-granted" :action "call" :when (not (granted)))
@@ -117,10 +119,12 @@ and grant its operation?"
   (let ((namespace (%key-namespace resource))
         (object (%member-object space member))
         (section (find-section space resource))
-        (deriving (section-derived-by space resource)))
+        (deriving (section-derived-by space resource))
+        (chronicler (%chronicle-owner resource)))
     (append (list (list "section"))
             (and namespace (list (list "namespace" namespace)))
-            (and (or (space-anonymous-p space) section)
+            (and (or (space-anonymous-p space) section
+                     (and chronicler (find-section space *chronicle-key*)))
                  (list (list "declared")))
             ;; a manifest declares nothing else there
             (and section (equal "space" namespace)
@@ -129,6 +133,9 @@ and grant its operation?"
             (and deriving
                  (not (and object (string= deriving (member-name object))))
                  (list (list "derived")))
+            (and chronicler
+                 (string/= chronicler (string-downcase (%member-name member)))
+                 (list (list "chronicle-of-another")))
             (and object namespace
                  (string= namespace (%own-namespace object))
                  (list (list "own-namespace"))))))

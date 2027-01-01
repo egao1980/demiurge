@@ -1,11 +1,11 @@
 (defsystem "demiurge/space"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; No dependency on the core "demiurge" system: the core depends on this one.
   :depends-on ((:version "blackboard-protocol" "0.9.0")
-               (:version "blackboard-journal" "0.7.1")
+               (:version "blackboard-journal" "0.8.0")
                (:version "task-protocol" "0.9.1")
                (:version "task-backend-sql" "0.4.0")
                "sql-protocol"
@@ -26,6 +26,8 @@
                "toml-backend-tomlet"
                "bordeaux-threads"
                "trivial-garbage"
+               (:version "datetime-protocol" "0.1.3")
+               (:version "memory-protocol" "0.1.1")
                "crypto-protocol"
                "encoding-protocol")
   :serial t
@@ -47,6 +49,8 @@
                (:file "board")
                (:file "approvals")
                (:file "checkers")
+               (:file "chronicle")
+               (:file "reflection")
                (:file "control")
                (:file "impasses")
                (:file "learning")
@@ -54,7 +58,7 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -133,6 +137,7 @@
                (:file "space-expert")
                (:file "harness")
                (:file "acp-harness")
+               (:file "reflection")
                (:file "echo-expert" :pathname "../examples/echo-expert")
                (:file "decision-expert" :pathname "../examples/decision-expert")
                (:file "cl-dev-expert" :pathname "../examples/cl-dev-expert"))
@@ -142,7 +147,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -159,7 +164,7 @@
                (:file "learning")))
 
 (defsystem "demiurge/observe"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -174,7 +179,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -209,7 +214,7 @@
                (:file "space-server")))
 
 (defsystem "demiurge/collab"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -233,7 +238,7 @@
                (:file "bids")))
 
 (defsystem "demiurge/collab-server"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "One space with the collab records as its sections, served as a program: what scripts/collab.* of a workspace start"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -258,7 +263,7 @@
                (:file "command")))
 
 (defsystem "demiurge/console"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "The console: a ui-protocol program over a space, for a person and the agents beside them"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -283,7 +288,7 @@
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "The console of a space in this terminal"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -294,7 +299,7 @@
   :components ((:file "terminal")))
 
 (defsystem "demiurge/console/wire"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -316,7 +321,7 @@
   :components ((:file "wire")))
 
 (defsystem "demiurge/ingest"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -336,7 +341,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -363,7 +368,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -391,7 +396,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.26.0"
+  :version "0.27.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -468,6 +473,7 @@
                "telemetry-protocol"
                "bordeaux-threads"
                "trivial-garbage"
+               "memory-protocol"
                "event-backend-libuv"
                "http-backend-async"
                "sql-backend-sqlite3"
@@ -498,6 +504,7 @@
                (:file "checker-test")
                (:file "constraints-test")
                (:file "optimize-test")
+               (:file "memory-test")
                (:file "impasse-test")
                (:file "learning-test")
                (:file "approvals-test")

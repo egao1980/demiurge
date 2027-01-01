@@ -264,7 +264,15 @@
    #:unknown-app
    #:unknown-app-name
    #:unknown-app-program
-   #:unknown-app-program-name)
+   #:unknown-app-program-name
+   #:section-limit
+   #:make-space-memory-store
+   #:space-memory-store
+   #:condense-entries
+   #:reflection-failed
+   #:reflection-failed-expert
+   #:reflection-failed-reason
+   #:expert-entry-every)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

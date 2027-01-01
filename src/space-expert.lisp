@@ -249,6 +249,14 @@ version after @, or the entry's own name."
         (subseq bundle 0 (position #\@ bundle))
         (demiurge/space:expert-entry-name expert))))
 
+(defun %require-entry-domain (expert)
+  "The expert-domain the [[expert]] entry EXPERT names, or UNKNOWN-EXPERT; after its SKIP
+restart the expert is left out of the space (the SKIP-EXPERT restart of OPEN-SPACE)."
+  (or (require-expert (%expert-domain-name expert))
+      (let ((skip (find-restart 'demiurge/space:skip-expert)))
+        (when skip
+          (invoke-restart skip)))))
+
 (defun space-expert-ks (space name)
   "The first agent knowledge source of the expert NAME of kind agent in SPACE, and as
 second value its expert-domain. NIL for an expert that is not running or has none."
@@ -290,15 +298,11 @@ board of SPACE, owned by the member EXPERT. A domain that is not registered
 signals UNKNOWN-EXPERT; after its SKIP restart the expert is left out of the
 space (the SKIP-EXPERT restart of OPEN-SPACE). A start that fails midway
 takes back what it registered."
-  (let ((domain (require-expert (%expert-domain-name expert)))
+  (let ((domain (%require-entry-domain expert))
         (board (demiurge/space:space-board space))
         (member (demiurge/space:expert-entry-name expert)))
     (cond
-      ((null domain)
-       (let ((skip (find-restart 'demiurge/space:skip-expert)))
-         (when skip
-           (invoke-restart skip)))
-       nil)
+      ((null domain) nil)
       (t
        (dolist (ks (expert-ks-set domain))
          (when (bb:get-watcher board (bb:ks-name ks))

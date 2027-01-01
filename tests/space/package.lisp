@@ -8,6 +8,7 @@
                     (#:cap #:capability-protocol)
                     (#:bt2 #:bordeaux-threads-2)
                     (#:llm #:llm-protocol)
+                    (#:mem #:memory-protocol)
                     (#:agent #:ai-agent-protocol)
                     (#:serve #:demiurge/serve)
                     (#:mcp #:mcp-protocol)))

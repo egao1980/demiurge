@@ -1,0 +1,60 @@
+# The demo space: what a small team of people and agents remembers about a slow CI.
+
+[space]
+name = "ci"
+description = "Why the CI is slow."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "prompt"
+
+[[section]]
+key = "result"
+
+[[section]]
+key = "finding"
+
+[[section]]
+key = "cause"
+
+# A block: any agent edits it.
+[[section]]
+key = "memory/project"
+schema = "string"
+limit = 60
+
+# The turns of the agent experts, one section each below it.
+[[section]]
+key = "memory/chronicle"
+
+# Kept by the scribe.
+[[section]]
+key = "memory/summary"
+limit = 80
+
+[[expert]]
+name = "helper"
+kind = "agent"
+roles = ["agent"]
+
+# A bundle is a registered expert-domain; here one with a scripted model.
+[[expert]]
+name = "scribe"
+kind = "reflection"
+roles = ["scribe"]
+watch = ["finding", "cause"]
+section = "memory/summary"
+bundle = "scribe"
+every = 2
+
+[policy]
+rules = "rules/space.policy"

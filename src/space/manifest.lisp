@@ -16,6 +16,7 @@
     ("section" :many
      (("key" string t :min-length 1)
       ("schema" string nil)
+      ("limit" integer nil)
       ("merge" string nil)
       ("level" string nil :min-length 1)
       ("relation" string nil :min-length 1)
@@ -41,6 +42,7 @@
       ("accept" string nil :min-length 1)
       ("backend" string nil :min-length 1)
       ("budget" integer nil)
+      ("every" integer nil)
       ("on-handoff" boolean nil)
       ("on-impasse" boolean nil)
       ("bundle" string nil)
@@ -142,6 +144,7 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
         for schema = (getf entry :schema "any")
         for merge = (getf entry :merge "overwrite")
         for relation = (getf entry :relation)
+        for limit = (getf entry :limit)
         do (when (equal "approval" (%key-namespace name))
              (%manifest-error path "section ~s: the ~a/ namespace is the instance's own"
                               name (%key-namespace name)))
@@ -149,8 +152,11 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
              (%manifest-error path "section ~s: no schema is registered as ~s" name schema))
            (unless (find-merge-rule merge)
              (%manifest-error path "section ~s: no merge rule is registered as ~s" name merge))
+           (when (and limit (not (plusp limit)))
+             (%manifest-error path "section ~s: the ~s is not positive" name "limit"))
         collect (make-instance 'space-section :key (%keyword name)
                                               :schema schema
+                                              :limit limit
                                               :merge merge
                                               :level (getf entry :level)
                                               :relation (and relation (%keyword relation))
@@ -224,6 +230,8 @@ manifest names none."
                                :accept (getf entry :accept)
                                :backend (getf entry :backend)
                                :budget (getf entry :budget)
+                               :every
+                               (getf entry :every)
                                :on-handoff (getf entry :on-handoff)
                                :on-impasse (getf entry :on-impasse)
                                :bundle (getf entry :bundle)
@@ -299,6 +307,7 @@ function, something to watch, and a section no other expert derives."
           (function (expert-entry-function expert))
           (key (expert-entry-section expert)))
       (cond
+        ((eq :reflection (expert-entry-kind expert))) ; %CHECK-REFLECTION-EXPERTS
         ((not (eq :function (expert-entry-kind expert)))
          (when (or function key)
            (%manifest-error path "expert ~s: the key ~s is for experts of kind ~s"
@@ -335,7 +344,10 @@ section has any: a function's value needs no check."
   (dolist (section sections)
     (let ((key (section-key section)))
       (when (and (section-checkers section)
-                 (find key experts :test (lambda (key expert) (member key (%derived-keys expert)))))
+                 (find-if (lambda (expert)
+                            (and (not (eq :reflection (expert-entry-kind expert)))
+                                 (member key (%derived-keys expert))))
+                          experts))
         (%manifest-error path "section ~s is derived and cannot have checkers" (%lower key)))
       (dolist (name (section-checkers section))
         (let ((checker (find name checkers :key #'checker-name :test #'string=)))
@@ -396,6 +408,7 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%check-function-experts experts sections file)
       (%check-rules-experts experts sections directory file)
       (%check-solver-experts experts sections directory file)
+      (%check-reflection-experts experts sections file)
       (%check-control-experts experts sections file)
       (%check-derivations experts file)
       (%check-checkers checkers sections experts directory file)

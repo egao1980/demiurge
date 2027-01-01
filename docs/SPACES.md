@@ -165,6 +165,7 @@ The rule of the design: **what can be decided or done without a model is, and th
 | `optimize` | An optimization problem that rules derive from section facts; rules decide whether the answer is good enough. | with an exact backend |
 | `decision` | Today's `decision-ks`. | given its inputs |
 | `agent` | Today's `agent-ks`, through a harness (section 6). | no |
+| `reflection` | Condenses the journal of the watched sections into one ([SPACE-S9.md](SPACE-S9.md)). | with a function |
 | `member` | A person or an external harness that takes work the board offers it. | no |
 
 Section 11 extends this section: control moves to a control board (`:space/control/*` in place of the single `:space/agenda`), entries carry justifications and are retracted when their support goes, and a model is asked at an impasse.
@@ -280,7 +281,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, S11 learns from it. Over `ui-wire` and from `[[app]]` in 0.24.0 (#105) |
 | S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog came with S10 |
 | S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
-| S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
+| S9 | #54 | memory blocks, the chronicle and the reflection expert ([SPACE-S9.md](SPACE-S9.md)) | S5c | done, 0.27.0; blackboard-journal 0.8.0 |
 | S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
 | S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.26.0 |
 | S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |

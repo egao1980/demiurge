@@ -1,0 +1,13 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id agents-find :action write :resource "finding" :when (role agent))
+  (permit :id agents-explain :action write :resource "cause" :when (role agent))
+  (permit :id agents-answer :action write :resource "result" :when (role agent))
+  ;; the blocks and the chronicle; nobody writes in the chronicle of another
+  (permit :id agents-remember :action write :resource "memory/*" :when (role agent))
+  ;; what the scribe reads and keeps passes the gate too
+  (permit :id scribe-reads :action read :when (role scribe))
+  (permit :id scribe-keeps :action write :resource "memory/summary" :when (role scribe))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

@@ -174,9 +174,10 @@ value: that refusal, or NIL. Third: the error, when that checker failed."
         (when (eq :refused (getf check :verdict))
           (return (values (nreverse checks) check cause)))))))
 
-(defun %commit-checked (space board member name value versions grounds)
+(defun %commit-checked (space board member name value versions grounds
+                        &optional (holds (constantly t)))
   "Write VALUE, which the checkers accepted, unless a section of VERSIONS has
-changed since. Returns true when it is written."
+changed since, or HOLDS says no of the update. Returns true when it is written."
   ;; a policy accepted while the checkers ran holds; an ask was answered
   (when (eq :forbid (policy-protocol:decision-effect
                      (space-request space member :write name)))
@@ -190,14 +191,17 @@ changed since. Returns true when it is written."
                   (blackboard-protocol:update-sections
                    board
                    (lambda (sections)
-                     (when (%versions-hold-p board sections versions)
+                     (when (and (%versions-hold-p board sections versions)
+                                (funcall holds sections))
                        (blackboard-protocol:write-section
                         sections (%section-keyword name) value)
                        t))))))))
 
-(defun %check-and-commit (space board member section value references merge)
+(defun %check-and-commit (space board member section value references merge
+                          &key grounds (holds (constantly t)))
   "One proposal: check VALUE and commit it. Returns the stored value, or signals
-and leaves the proposal on the board."
+and leaves the proposal on the board. GROUNDS are more of its justification; HOLDS
+is asked at the commit, with the update, whether they are still there."
   (let* ((key (section-key section))
          (name (%lower key))
          (author (%member-name member))
@@ -232,13 +236,16 @@ and leaves the proposal on the board."
                           :cause cause))
                  (when (%commit-checked space board member name proposed versions
                                         (list* :checks checks
-                                               (and references
-                                                    (list :support references))))
+                                               (append grounds
+                                                       (and references
+                                                            (list :support references))))
+                                        holds)
                    (%drop-proposal board workspace)
                    (return proposed))))
           finally (error 'section-check-stale :space space :key key))))
 
-(defun %propose (space member key value &key support (merge t))
+(defun %propose (space member key value
+                 &key support (merge t) grounds (holds (constantly t)))
   "Write VALUE to the checked section KEY of SPACE as MEMBER when its checkers
 accept it. MERGE: apply the merge rule of the section. Returns the stored value,
 NIL after ABANDON."
@@ -250,7 +257,7 @@ NIL after ABANDON."
       (let ((references (%check-support space member name support)))
         (restart-case
             (return (%check-and-commit space board member section value
-                                       references merge))
+                                       references merge :grounds grounds :holds holds))
           (revise (new-value)
             :report (lambda (stream)
                       (format stream "Propose another value for section ~s." name))
