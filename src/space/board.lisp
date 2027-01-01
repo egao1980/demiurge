@@ -200,6 +200,7 @@ expert already did is not done again."
              (%withdraw-left-approvals space board))
            (%recompute-derived space)
            (%install-control space)
+           (%install-impasses space)
            (setf opened t))
       (unless opened
         (%teardown space)))))

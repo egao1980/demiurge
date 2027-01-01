@@ -382,6 +382,81 @@ and s5f/*.")
               (ok (equal '((:goal :resolved) (:goal :open)) (states s))
                   "what it cannot settle stays open, and it is asked once"))))))))
 
+(defvar *solve* nil
+  "What the expert of kind s5e-solver does: a function of the board it runs on.")
+
+(defmethod space:start-expert (space expert (kind (eql :s5e-solver)))
+  (bb:watch (space:space-board space)
+            :id 'solver :requires '(:prompt)
+            :handler (lambda (board ksar)
+                       (declare (ignore ksar))
+                       (space:call-with-space-expert
+                        space (space:expert-entry-name expert)
+                        (lambda () (funcall *solve* board))))))
+
+(defmethod space:stop-expert (space expert (kind (eql :s5e-solver)))
+  (bb:unwatch (space:space-board space) 'solver))
+
+(defun solver-entry (&rest roles)
+  (expert-entry "solver" "s5e-solver" (format nil "roles = [~{\"~a\"~^, ~}]" roles)
+                "on-impasse = true"))
+
+(defmacro solving-with ((board) form &body body)
+  "Run BODY while the solver does FORM. It runs on another thread."
+  `(unwind-protect
+        (progn (setf *solve* (lambda (,board) ,form))
+          ,@body)
+     (setf *solve* nil)))
+
+(deftest an-expert-that-answers-a-tie-steers-the-rest
+  (with-space-root (root)
+    (with-open-space (s (impasse-space root (control-entries "focus")
+                                       (abc-entry "a" "in") (abc-entry "b" "in")
+                                       (abc-entry "c" "in") (solver-entry "deriver" "agent")))
+      (let ((prompt nil))
+        (solving-with (board) (progn (setf prompt (bb:read-section board :prompt))
+                                (bb:write-section board :space/control/focus '("c")))
+                      (ok (equal '("a" "c" "b") (order-after s 1))))
+        (ok (equal (getf (impasse s 1) :text) prompt) "it is told what the impasse is")
+        (ok (equal '((:tie :resolved)) (states s)))))))
+
+(deftest an-expert-that-fails-leaves-the-impasse-open
+  (with-space-root (root)
+    (with-open-space (s (goal-space root (solver-entry "agent")))
+      (space:space-write s "owner" :space/control/goal '("s5e/cause"))
+      (solving-with (board) (progn (bb:write-section board :s5e/cause "half")
+                              (error "no answer"))
+                    (space:run-space s :timeout 30)
+                    (space:run-space s :timeout 30))
+      (let ((failed (getf (impasse s 1) :failed)))
+        (ok (equal '((:goal :open)) (states s)))
+        (ok (= 1 (length failed)) "it is asked once")
+        (ok (equal "no answer" (getf (first failed) :reason)))
+        (ok (equal '((:write "s5e/cause" "half")) (getf (first failed) :changes))))
+      (ok (bb:blackboard-errors (space:space-board s)))
+      (ok (null (space:space-read s "owner" :s5e/cause))))))
+
+(deftest an-expert-needs-leave-to-work-on-an-impasse
+  (with-space-root (root)
+    (with-open-space (s (goal-space root (solver-entry "deriver")))
+      (space:space-write s "owner" :space/control/goal '("s5e/cause"))
+      (solving-with (board) (bb:write-section board :s5e/cause "x")
+                    (space:run-space s :timeout 30))
+      (ok (null (getf (impasse s 1) :asked)))
+      (ok (null (space:space-read s "owner" :s5e/cause))))))
+
+(deftest a-running-scheduler-finds-impasses-too
+  (with-space-root (root)
+    (with-open-space (s (goal-space root))
+      (bb:start-scheduler (space:space-board s))
+      (space:space-write s "owner" :space/control/goal '("s5e/cause"))
+      (flet ((within (test)
+               (loop repeat 500 thereis (funcall test) do (sleep 0.02))))
+        (ok (within (lambda () (equal '((:goal :open)) (states s)))))
+        (try s "claude-win" 1 :s5e/cause "found")
+        (space:resolve-impasse s "claude-win" 1)
+        (ok (within (lambda () (equal '((:goal :resolved)) (states s)))))))))
+
 ;;; The manifest
 
 (deftest-parametrize an-impasse-entry-is-checked-at-load
@@ -391,9 +466,9 @@ and s5f/*.")
      ("space/impasse" (list (expert-entry "w" "s1-probe" "on-impasse = true")))
      ("is not for experts of kind" (list (section-entry "space/impasse") (abc-entry "a" "prompt")
                                          (lines "on-impasse = true")))
-     ("on-handoff" (list (section-entry "space/impasse") (control-entries "handoff")
-                         (expert-entry "w" "s1-probe" "on-impasse = true"
-                                       "on-handoff = true"))))
+     ("has both" (list (section-entry "space/impasse") (control-entries "handoff")
+                       (expert-entry "w" "s1-probe" "on-impasse = true"
+                                     "on-handoff = true"))))
   (ensure-control-functions)
   (let ((report (apply #'load-refusal entries)))
     (ok report)

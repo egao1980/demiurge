@@ -38,6 +38,7 @@
                (:file "approvals")
                (:file "checkers")
                (:file "control")
+               (:file "impasses")
                (:file "tool-calls"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
