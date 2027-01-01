@@ -12,8 +12,10 @@
 (defclass space-section ()
   ((key :initarg :key :reader section-key)
    (schema :initarg :schema :initform "any" :reader section-schema)
-   (merge :initarg :merge :initform "overwrite" :reader section-merge))
-  (:documentation "A declared [[section]]: keyword key, schema name, merge rule name."))
+   (merge :initarg :merge :initform "overwrite" :reader section-merge)
+   (level :initarg :level :initform nil :reader section-level))
+  (:documentation "A declared [[section]]: keyword key, schema name, merge rule
+name, and its level of abstraction (a name such as \"hypothesis\") or NIL."))
 
 (defclass space-expert ()
   ((name :initarg :name :reader expert-entry-name)
@@ -67,14 +69,6 @@
              :documentation "The recorded tool calls of the board it was read for.")
    (tool-replay :initform nil :accessor %space-tool-replay
                 :documentation "The replay under way, or NIL.")
-   ;; Authors of raw board writes the gate let through, newest first, as
-   ;; (section-name . member-name), until they are written to the board. The
-   ;; gate runs with the board's lock held and may not write the board.
-   (pending-authors :initform '() :accessor %space-pending-authors)
-   (pending-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space pending authors")
-                 :reader %space-pending-lock)
-   (authors-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space authors")
-                 :reader %space-authors-lock)
    (lock :initform (bordeaux-threads-2:make-recursive-lock :name "demiurge/space")
          :reader %space-lock))
   (:documentation "A named place where members and experts work on one board."))

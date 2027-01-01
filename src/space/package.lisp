@@ -111,6 +111,15 @@
    #:space-read
    #:space-write
    #:section-author
+   ;; where an entry comes from (docs/SPACE-S5B.md)
+   #:entry-origin
+   #:entry-justification
+   #:entry-dependents
+   #:expert-kind-origin
+   #:invalid-support
+   #:invalid-support-key
+   #:invalid-support-entry
+   #:section-level
    ;; acting as a member: raw board writes go through the gate too
    #:with-space-member
    #:call-with-space-member

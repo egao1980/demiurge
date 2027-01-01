@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.7.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.8.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -96,6 +96,13 @@ Lisp function of the sections it watches, like a formula in a spreadsheet. Only
 that expert writes the section, and it goes when its inputs go or the function
 fails. No model is involved. Slice S5a: [docs/SPACE-S5A.md](docs/SPACE-S5A.md),
 demo: [demos/derived](demos/derived/README.md).
+
+Every entry says **where it came from**: entered by a person, computed by a
+function, or asserted by an agent, which makes it an assumption. It also says
+what it rests on: the inputs it was computed from, and the entries its author
+named as support. `space:entry-justification` reads that, and
+`space:entry-dependents` what rests on an entry. Slice S5b:
+[docs/SPACE-S5B.md](docs/SPACE-S5B.md), demo: [demos/why](demos/why/README.md).
 
 A tool call made through a space is **recorded**: request id, author, tool,
 arguments, declared effects, result and its hash (`space-tool-calls`). Inside

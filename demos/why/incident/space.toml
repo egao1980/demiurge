@@ -1,0 +1,47 @@
+# The demo space: a person reports, a function computes, an agent concludes.
+
+[space]
+name = "incident"
+description = "Why is the build slow?"
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "report"
+schema = "string"
+level = "observation"
+
+# "timings" is registered by run.lisp: a list of strings.
+[[section]]
+key = "timings"
+schema = "timings"
+level = "observation"
+
+# Derived: the expert below keeps it.
+[[section]]
+key = "slowest"
+schema = "string"
+
+[[section]]
+key = "cause"
+schema = "string"
+level = "hypothesis"
+
+[[expert]]
+name = "slowest-step"
+kind = "function"
+roles = ["formula"]
+function = "slowest"
+watch = ["timings"]
+section = "slowest"
+
+[policy]
+rules = "rules/space.policy"

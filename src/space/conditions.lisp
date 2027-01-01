@@ -99,6 +99,14 @@
                      (section-schema-error-schema c)
                      (section-schema-error-value c)))))
 
+(define-condition invalid-support (space-error)
+  ((key :initarg :key :reader invalid-support-key)
+   (entry :initarg :entry :reader invalid-support-entry))
+  (:report (lambda (c s)
+             (format s "~s cannot support ~s: ~:[it is not on the board~;an entry does not support itself~]."
+                     (invalid-support-entry c) (invalid-support-key c)
+                     (equal (invalid-support-entry c) (invalid-support-key c))))))
+
 (define-condition tool-call-not-recorded (space-error)
   ((tool :initarg :tool :reader tool-call-not-recorded-tool)
    (call :initarg :call :initform nil :reader tool-call-not-recorded-call))

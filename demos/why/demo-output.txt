@@ -1,0 +1,58 @@
+   Space incident: Why is the build slow?
+
+1. A person enters, a function computes, an agent asserts
+   report = "The build takes two minutes."
+      entered by owner
+   timings = ("compile 40" "link 5" "tests 75")
+      entered by owner
+   slowest = "tests"
+      computed by slowest-step
+   cause = "The tests run one by one."
+      asserted by claude-win, an assumption
+   cause is a hypothesis
+
+2. Why does it say that? And what would fall with it?
+   cause: asserted by claude-win, an assumption
+      supported by slowest: computed by slowest-step
+         computed from timings: entered by owner
+      supported by report: entered by owner
+   rests on timings: slowest
+   rests on slowest: cause
+
+3. New timings, the same slowest step: the entry stays, its reason is the new one
+   before the expert ran
+   cause: asserted by claude-win, an assumption
+      supported by slowest: computed by slowest-step
+         computed from timings: entered by owner   <- changed since
+      supported by report: entered by owner
+   after
+   cause: asserted by claude-win, an assumption
+      supported by slowest: computed by slowest-step
+         computed from timings: entered by owner
+      supported by report: entered by owner
+   slowest was written again: no
+
+4. The evidence changes: the assumption stands on something else now
+   slowest = "compile"
+      computed by slowest-step
+   cause = "The tests run one by one."
+      asserted by claude-win, an assumption
+   cause: asserted by claude-win, an assumption
+      supported by slowest: computed by slowest-step   <- changed since
+         computed from timings: entered by owner
+      supported by report: entered by owner
+
+5. Support must be on the board
+   => invalid-support: "profile" cannot support "cause": it is not on the board.
+   cause = "The tests run one by one."
+   restart continue: written with the support that is there
+   cause: asserted by claude-win, an assumption
+      supported by slowest: computed by slowest-step
+         computed from timings: entered by owner
+
+6. Closed and opened again: the reasons are in the journal
+   cause: asserted by claude-win, an assumption
+      supported by slowest: computed by slowest-step
+         computed from timings: entered by owner
+
+Done.

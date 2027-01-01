@@ -1,0 +1,178 @@
+(in-package #:demiurge/space)
+
+;;; Where an entry comes from and what it rests on (docs/SPACE-S5B.md). An
+;;; entry is what a section holds. All of this is the metadata of the journal
+;;; event that wrote the section: a plist
+;;;   :author NAME :origin ORIGIN :from REFERENCES :support REFERENCES
+;;; with references (ENTRY EVENT), the name of a section and the number of its
+;;; event. blackboard-journal keeps it, through close, open and snapshots.
+
+(defgeneric expert-kind-origin (kind)
+  (:documentation "The origin of what an expert of KIND writes: :DERIVED (by
+rules), :COMPUTED (by a function) or :ASSERTED (by a model). A kind with no
+method asserts: nothing vouches for what it writes.")
+  (:method (kind)
+    (declare (ignore kind))
+    :asserted)
+  (:method ((kind (eql :function)))
+    :computed)
+  (:method ((kind (eql :rules)))
+    :derived))
+
+(defun %member-origin (space name)
+  "The origin of what the member NAME of SPACE writes; NIL for a name the
+manifest does not have."
+  (let ((member (find-member space name)))
+    (when member
+      (case (member-kind member)
+        (:person :entered)
+        (:expert (expert-kind-origin
+                  (expert-entry-kind (find name (space-experts space)
+                                           :key #'expert-entry-name
+                                           :test #'string=))))
+        (t :asserted)))))
+
+(defvar *grounds* nil
+  "(SECTION-NAME . PLIST): what the write of that section by this thread rests
+on, :FROM or :SUPPORT. It counts for that section alone, so a write made on the
+way does not get it.")
+
+(defun %metadata (space name grounds)
+  "The metadata of a write of the member NAME that rests on GROUNDS, a plist."
+  (list* :author name :origin (%member-origin space name) grounds))
+
+(defun %write-metadata (space changes)
+  "The metadata of the event of CHANGES, for the journal of SPACE: who this
+thread writes as, and the grounds it gave. NIL for the instance's own writes."
+  (let ((member (cdr (%writer space))))
+    (when member
+      (let ((change (first changes)))
+        (%metadata space (%member-name member)
+                   (and *grounds*
+                        (null (rest changes))
+                        (eq :write (blackboard-protocol:section-change-kind change))
+                        (string= (car *grounds*) (%change-name change))
+                        (cdr *grounds*)))))))
+
+(defun %current-event (space name)
+  "The number of the event that wrote or removed the section NAME last, or NIL."
+  (values (blackboard-journal:section-last-event (%space-board space)
+                                                 (%section-keyword name))))
+
+(defun %justify (space name member grounds)
+  "The section NAME, which did not change, rests on GROUNDS now."
+  (let* ((board (%space-board space))
+         (key (%section-keyword name))
+         (metadata (%metadata space member grounds)))
+    (unless (equal metadata
+                   (nth-value 1 (blackboard-journal:section-last-event board key)))
+      (blackboard-journal:annotate-section board key metadata))))
+
+(defun %check-support (space member name support)
+  "SUPPORT, a list of section keys, as references for the entry NAME that MEMBER
+writes. MEMBER must be allowed to read each. One that is not on the board, and
+the entry itself, is INVALID-SUPPORT; its CONTINUE restart leaves it out."
+  (loop for key in support
+        for entry = (%lower key)
+        do (require-space-permission space member :read entry)
+        if (and (string/= entry name)
+                (blackboard-protocol:section-bound-p (%space-board space)
+                                                     (%section-keyword entry)))
+          collect (list entry (%current-event space entry))
+        else
+          do (cerror "Write the entry without this support." 'invalid-support
+                     :space space :key name :entry entry)))
+
+;;; Reading it back
+
+(defparameter *authors-key* :space/authors
+  "The instance's section for writers the journal does not know: an alist from
+section name to the metadata of its last write. An anonymous space has no
+journal of its own and keeps it. In a journal from before 0.7.0 the values are
+the names of the authors, for the writes of that time.")
+
+(defun %note-metadata-aside (space name metadata)
+  "Keep METADATA for the section NAME on the board of SPACE, which has no
+journal. The caller holds the lock of SPACE."
+  (let ((board (%space-board space)))
+    (blackboard-protocol:write-section
+     board *authors-key*
+     (acons name metadata
+            (remove name (blackboard-protocol:read-section board *authors-key*)
+                    :key #'car :test #'string=)))))
+
+(defun %entry-metadata (space name)
+  "The metadata of the last write or removal of the section NAME of SPACE, NIL
+when nothing is known. Second value: the number of its event."
+  (let ((board (%require-open space)))
+    (multiple-value-bind (event metadata)
+        (blackboard-journal:section-last-event board (%section-keyword name))
+      (values (or metadata
+                  (let ((kept (cdr (assoc name (blackboard-protocol:read-section
+                                                board *authors-key*)
+                                          :test #'string=))))
+                    (if (stringp kept)
+                        (%metadata space kept '())
+                        kept)))
+              event))))
+
+(defun section-author (space key)
+  "The name of the member who wrote or removed the section KEY last, or NIL."
+  (values (getf (%entry-metadata space (%lower key)) :author)))
+
+(defun entry-justification (space key)
+  "Why the section KEY (a keyword or a string) of SPACE holds what it holds, a
+plist, or NIL when there is no such section now:
+
+  :ENTRY       the name of the section
+  :EVENT       the number of the journal event that wrote it, or NIL
+  :AUTHOR      the member who wrote it, NIL for the instance's own sections
+  :ORIGIN      :DERIVED by rules, :COMPUTED by a function, :ASSERTED by a
+               model, :ENTERED by a person, or NIL when not known
+  :ASSUMPTION  true when it is asserted and nothing checked it
+  :LEVEL       the level of the declared section, or NIL
+  :FROM        what it was derived or computed from
+  :SUPPORT     what its author named as support
+
+:FROM and :SUPPORT are lists of (:ENTRY name :EVENT number :CURRENT boolean):
+the version that was read, and whether the section still has that version.
+
+Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
+  (let* ((board (%require-open space))
+         (name (%lower key))
+         (section (find-section space name)))
+    (when (blackboard-protocol:section-bound-p board (%section-keyword name))
+      (multiple-value-bind (metadata event) (%entry-metadata space name)
+        (flet ((reasons (references)
+                 (loop for (entry then) in references
+                       collect (list :entry entry :event then
+                                     :current (and then
+                                                   (eql then (%current-event space entry)))))))
+          (let ((origin (getf metadata :origin)))
+            (list :entry name
+                  :event event
+                  :author (getf metadata :author)
+                  :origin origin
+                  ;; checkers on sections are slice S5f
+                  :assumption (eq :asserted origin)
+                  :level (and section (section-level section))
+                  :from (reasons (getf metadata :from))
+                  :support (reasons (getf metadata :support)))))))))
+
+(defun entry-origin (space key)
+  "Where the entry KEY of SPACE comes from: :DERIVED, :COMPUTED, :ASSERTED or
+:ENTERED; NIL for the instance's own and when there is no such section now."
+  (values (getf (entry-justification space key) :origin)))
+
+(defun entry-dependents (space key)
+  "The names of the sections of SPACE whose entry was derived or computed from
+the section KEY or has it as support, sorted. Only the direct ones, whichever
+version of KEY they rest on (ENTRY-JUSTIFICATION says which)."
+  (let ((name (%lower key)))
+    (sort (loop for section in (blackboard-protocol:list-sections (%require-open space))
+                for dependent = (%lower section)
+                for metadata = (%entry-metadata space dependent)
+                when (or (assoc name (getf metadata :from) :test #'string=)
+                         (assoc name (getf metadata :support) :test #'string=))
+                  collect dependent)
+          #'string<)))
