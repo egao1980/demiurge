@@ -115,9 +115,8 @@ these cases, and their trial by `demiurge/improve`.
 
 - The queue: no catalogue of its operations exists yet. The records of `collab`
   are shown as the entries they are.
-- Opening the console from `[[app]]` or from the command line: #82.
-- A second terminal or a page over `ui-wire`: the program needs nothing for it,
-  the instance does not serve it yet.
+- A second terminal or a page over `ui-wire`, and opening the console from
+  `[[app]]`: #105. From the command line: #82.
 - Working an impasse: #101 has the operations. Typed questions as forms: #79.
 - Refusing a stale write: #80.
 - The notice of a closed space comes with the next command, not by itself.
