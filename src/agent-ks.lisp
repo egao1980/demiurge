@@ -138,11 +138,23 @@
         ;; it has threads and descriptors of its own
         (event:close-event-loop eb el)))))
 
-(defun %chronicle-store (ks)
-  (or (and ks (agent-ks-chronicle ks))
+(defun %chronicle-member (ks blackboard)
+  "The member whose chronicle on the board KS keeps, or NIL: the space of BLACKBOARD has
+the section memory/chronicle, and KS was not given a store. Second value: the space."
+  (let ((space (ds:board-space blackboard)))
+    (and space
+         (null (agent-ks-chronicle ks))
+         (ds:find-section space :memory/chronicle)
+         (values (%space-member-for space blackboard ks) space))))
+
+(defun %chronicle-store (ks blackboard)
+  "Where KS keeps its turns: the store it was given; the sections memory/chronicle/* of a
+space that has them; the store of the image; or NIL."
+  (or (agent-ks-chronicle ks)
+      (multiple-value-bind (member space) (%chronicle-member ks blackboard)
+        (and member (ds:make-space-memory-store space member)))
       *chronicle-store*
-      (let ((s (find-symbol "*MEMORY-STORE*" :memory-protocol)))
-        (and s (boundp s) (symbol-value s)))))
+      mem:*memory-store*))
 
 (defun %ks-name-string (ks)
   "Symbols downcase (memory-protocol identity match is STRING=)."
@@ -152,10 +164,11 @@
       (symbol (string-downcase (symbol-name name))))))
 
 (defun %chronicle-identity (ks blackboard)
-  (let ((domain (%domain-for-board blackboard)))
-    (or (and domain (expert-name domain))
-        (and ks (%ks-name-string ks))
-        "default")))
+  (or (values (%chronicle-member ks blackboard))
+      (let ((domain (%domain-for-board blackboard)))
+        (or (and domain (expert-name domain))
+            (%ks-name-string ks)
+            "default"))))
 
 (defun %chronicle-session (ks session)
   "Chronicle session: the request session (H6 isolation) when bound,
@@ -166,7 +179,7 @@
     (t "default")))
 
 (defun %prepare-prompt-with-memory (ks blackboard prompt session)
-  (let ((store (%chronicle-store ks)))
+  (let ((store (%chronicle-store ks blackboard)))
     (if (null store)
         prompt
         (let ((identity (%chronicle-identity ks blackboard))
@@ -180,7 +193,7 @@
                                :tenant tenant)))))
 
 (defun %chronicle-run (ks blackboard run session)
-  (let ((store (%chronicle-store ks)))
+  (let ((store (%chronicle-store ks blackboard)))
     (when (and store run (agent:agent-run-p run))
       (let* ((identity (%chronicle-identity ks blackboard))
              (tenant (%chronicle-tenant))

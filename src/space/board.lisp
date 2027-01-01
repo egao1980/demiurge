@@ -109,32 +109,40 @@ expert already did is not done again."
                    (declare (ignore written))
                    (%write-metadata space changes))))))
 
+(defun %limits-entry (limits)
+  "The end of a manifest: LIMITS, when there are any."
+  (and limits (list :limits limits)))
+
 (defun %manifest-section (space)
-  (list :name (space-name space)
-        :description (space-description space)
-        :members (mapcar #'member-name (space-members space))
-        :experts (mapcar #'expert-entry-name (space-experts space))
-        :sections (mapcar (lambda (section) (%lower (section-key section)))
-                          (space-sections space))
-        :levels (loop for section in (space-sections space)
-                      when (section-level section)
-                        collect (list :section (%lower (section-key section))
-                                      :level (section-level section)))
-        :relations (loop for section in (space-sections space)
-                         when (section-relation section)
+  (list* :name (space-name space)
+         :description (space-description space)
+         :members (mapcar #'member-name (space-members space))
+         :experts (mapcar #'expert-entry-name (space-experts space))
+         :sections (mapcar (lambda (section) (%lower (section-key section)))
+                           (space-sections space))
+         :levels (loop for section in (space-sections space)
+                       when (section-level section)
+                         collect (list :section (%lower (section-key section))
+                                       :level (section-level section)))
+         :relations (loop for section in (space-sections space)
+                          when (section-relation section)
+                            collect (list :section (%lower (section-key section))
+                                          :relation (%lower (section-relation section))
+                                          :fields (mapcar #'%lower (section-fields section))))
+         :checkers (loop for section in (space-sections space)
+                         when (section-checkers section)
                            collect (list :section (%lower (section-key section))
-                                         :relation (%lower (section-relation section))
-                                         :fields (mapcar #'%lower (section-fields section))))
-        :checkers (loop for section in (space-sections space)
-                        when (section-checkers section)
-                          collect (list :section (%lower (section-key section))
-                                        :by (section-checkers section)))
-        :derived (loop for expert in (space-experts space)
-                       append (loop for key in (%derived-keys expert)
-                                    collect (list :section (%lower key)
-                                                  :by (expert-entry-name expert)
-                                                  :from (mapcar #'%lower
-                                                                (expert-entry-watch expert)))))))
+                                         :by (section-checkers section)))
+         :derived (loop for expert in (space-experts space)
+                        append (loop for key in (%derived-keys expert)
+                                     collect (list :section (%lower key)
+                                                   :by (expert-entry-name expert)
+                                                   :from (mapcar #'%lower
+                                                                 (expert-entry-watch expert)))))
+         (%limits-entry (loop for section in (space-sections space)
+                              when (section-limit section)
+                                collect (list :section (%lower (section-key section))
+                                              :limit (section-limit section))))))
 
 ;;; Open and close
 
@@ -274,17 +282,36 @@ every section counts as declared and every tool as granted."
                          (princ-to-string key)))))
 
 (defun %check-section-schema (space section key value)
-  "SECTION-SCHEMA-ERROR unless VALUE fits the schema of the declared SECTION, or is
-what a control section holds."
+  "SECTION-SCHEMA-ERROR unless VALUE fits the schema and the limit of the declared
+SECTION, or is what a control section holds."
   (flet ((refuse (schema reason)
            (error 'section-schema-error :space space :key key :value value
                                         :schema schema :reason reason)))
     (unless (schema-protocol:value-valid-p
              (find-section-schema (section-schema section)) value)
       (refuse (section-schema section) nil))
+    (let ((limit (section-limit section)))
+      (cond ((null limit))
+            ((not (stringp value))
+             (refuse (section-schema section) "a section with a limit holds a text"))
+            ((< limit (length value))
+             (refuse (section-schema section)
+                     (format nil "it has ~d characters, and the limit is ~d"
+                             (length value) limit)))))
     (let ((reason (%control-mismatch section value)))
       (when reason
         (refuse (%lower (section-key section)) reason)))))
+
+(defun %check-value (space name key value)
+  "SECTION-SCHEMA-ERROR unless VALUE may be in the section NAME of SPACE."
+  (let ((section (find-section space name)))
+    (when section
+      (%check-section-schema space section key value))
+    (when (and (%chronicle-owner name)
+               (find-section space *chronicle-key*)
+               (not (%record-value-p value)))
+      (error 'section-schema-error :space space :key key :value value
+                                   :schema "memory-record"))))
 
 (defun %change-arguments (change)
   "What an approval of CHANGE is given for."
@@ -309,12 +336,9 @@ records the author with the write (%WRITE-METADATA)."
           (require-space-permission space (or member *nobody*) :write name
                                                                :arguments (%change-arguments change))
           (when (eq :write (blackboard-protocol:section-change-kind change))
-            (let ((section (find-section space name)))
-              (when section
-                (%check-section-schema
-                 space section
-                 (blackboard-protocol:section-change-key change)
-                 (blackboard-protocol:section-change-value change))))))))))
+            (%check-value space name
+                          (blackboard-protocol:section-change-key change)
+                          (blackboard-protocol:section-change-value change))))))))
 
 (defun manifest-for-member (space member manifest
                             &key (readable-p
@@ -323,7 +347,7 @@ records the author with the write (%WRITE-METADATA)."
 sections MEMBER may not read, what is said about them, and the experts that only
 derive such sections. Whoever may read every section gets all of it. READABLE-P
 decides for a section name; the default asks the gate."
-  (destructuring-bind (&key name description members experts sections levels relations checkers derived
+  (destructuring-bind (&key name description members experts sections levels limits relations checkers derived
                        &allow-other-keys)
       manifest
     (labels ((visible-p (name)
@@ -334,22 +358,23 @@ decides for a section name; the default asks the gate."
              (makers (flet ((maker (entry) (getf entry :by)))
                        (set-difference (mapcar #'maker derived) (mapcar #'maker shown)
                                        :test #'equal))))
-        (list :name name
-              :description description
-              :members members
-              :experts (remove-if-not (lambda (expert)
-                                        (and (stringp expert)
-                                             (not (member expert makers :test #'equal))))
-                                      experts)
-              :sections (remove-if-not #'visible-p sections)
-              :levels (remove-if-not #'about-visible-p levels)
-              :relations (remove-if-not #'about-visible-p relations)
-              :checkers (remove-if-not #'about-visible-p checkers)
-              :derived (loop for entry in shown
-                             collect (list :section (getf entry :section)
-                                           :by (getf entry :by)
-                                           :from (remove-if-not #'visible-p
-                                                                (getf entry :from)))))))))
+        (list* :name name
+               :description description
+               :members members
+               :experts (remove-if-not (lambda (expert)
+                                         (and (stringp expert)
+                                              (not (member expert makers :test #'equal))))
+                                       experts)
+               :sections (remove-if-not #'visible-p sections)
+               :levels (remove-if-not #'about-visible-p levels)
+               :relations (remove-if-not #'about-visible-p relations)
+               :checkers (remove-if-not #'about-visible-p checkers)
+               :derived (loop for entry in shown
+                              collect (list :section (getf entry :section)
+                                            :by (getf entry :by)
+                                            :from (remove-if-not #'visible-p
+                                                                 (getf entry :from))))
+               (%limits-entry (remove-if-not #'about-visible-p limits)))))))
 
 (defun space-read (space member key &key default)
   "The value of the section KEY of SPACE, read as MEMBER; DEFAULT when the
@@ -393,8 +418,7 @@ not on the board signals INVALID-SUPPORT; CONTINUE writes without it."
                                     (blackboard-protocol:read-section board keyword)
                                     value)
                            value)))
-          (when section
-            (%check-section-schema space section keyword stored))
+          (%check-value space name keyword stored)
           (let* ((references (%check-support space member name support))
                  (grounds (and references (list :support references))))
             ;; decided and checked above: the gate on raw writes does not ask

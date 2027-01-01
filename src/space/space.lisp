@@ -12,13 +12,15 @@
 (defclass space-section ()
   ((key :initarg :key :reader section-key)
    (schema :initarg :schema :initform "any" :reader section-schema)
+   (limit :initarg :limit :initform nil :reader section-limit)
    (merge :initarg :merge :initform "overwrite" :reader section-merge)
    (level :initarg :level :initform nil :reader section-level)
    (relation :initarg :relation :initform nil :reader section-relation)
    (fields :initarg :fields :initform '() :reader section-fields)
    (checkers :initarg :checkers :initform '() :reader section-checkers))
   (:documentation "A declared [[section]]: keyword key, schema name, merge rule
-name, and its level of abstraction (a name such as \"hypothesis\") or NIL. Its
+name, and its level of abstraction (a name such as \"hypothesis\") or NIL. With a
+LIMIT it holds a text of at most so many characters. Its
 entries are facts of RELATION, a keyword, when it has one: a record of FIELDS
 (keywords) each, or a constant when there are none. CHECKERS are the names of
 its checkers, in the order they run."))
@@ -55,6 +57,7 @@ sections it reads."))
    (accept :initarg :accept :initform nil :reader expert-entry-accept)
    (backend :initarg :backend :initform nil :reader expert-entry-backend)
    (budget :initarg :budget :initform nil :reader expert-entry-budget)
+   (every :initarg :every :initform nil :reader expert-entry-every)
    ;; it runs only when the control board hands over to it
    (on-handoff :initarg :on-handoff :initform nil :reader expert-entry-on-handoff)
    ;; it runs only at an impasse, in the workspace of that
@@ -161,10 +164,26 @@ sections it reads."))
           :key (lambda (section) (%lower (section-key section)))
           :test #'string=)))
 
+(defparameter *chronicle-key* :memory/chronicle
+  "The section that puts the chronicle of the agent experts on the board. Each
+record is a section below it, memory/chronicle/<member>/<n>.")
+
+(defun %chronicle-place (member-name)
+  (format nil "~a/~a" (%lower *chronicle-key*) (string-downcase member-name)))
+
+(defun %chronicle-owner (name)
+  "The member in whose chronicle the section NAME is a record, or NIL."
+  (let* ((place (%chronicle-place ""))
+         (start (length place))
+         (end (position #\/ name :from-end t)))
+    (and end (< start end)
+         (string= place name :end2 start)
+         (subseq name start end))))
+
 (defun %derived-keys (expert)
   "The keys of the sections EXPERT keeps; none when its kind derives nothing."
   (case (expert-entry-kind expert)
-    (:function (list (expert-entry-section expert)))
+    ((:function :reflection) (list (expert-entry-section expert)))
     (:rules (expert-entry-sections expert))
     ((:constraints :optimize)
      (append (expert-entry-sections expert) (list (expert-entry-reason expert))))))

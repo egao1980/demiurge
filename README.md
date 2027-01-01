@@ -57,14 +57,14 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 
 **Reference experts:** `make-echo-expert` (minimal), `make-decision-expert` (typed question batch → full-mass `:decision/<id>` sections via `decision-ks`; no `run-ai-agent`), and `make-cl-dev-expert` (lookup-symbol / search-corpus / `:compute`-gated run-tests, steering skills, docs corpus, ~20 eval cases). Golden config: `examples/cl-dev-expert.toml`.
 
-**Chronicle:** optional `memory-protocol` store on `agent-ks` (`:chronicle` / `*chronicle-store*` / `memory-protocol:*memory-store*`). Appends verbatim turns keyed by expert name + request session + tenant and prepends `render-state` as a `:system` turn. `conversation-protocol` remains the prompt window.
+**Chronicle:** optional `memory-protocol` store on `agent-ks` (`:chronicle` / `*chronicle-store*` / `memory-protocol:*memory-store*`). Appends verbatim turns keyed by expert name + request session + tenant and prepends `render-state` as a `:system` turn. `conversation-protocol` remains the prompt window. In a space with a section `memory/chronicle` the turns are sections of its board instead ([docs/SPACE-S9.md](docs/SPACE-S9.md)).
 
 **Decision-plane demos** (mock / fixture, no sidecar): `sbcl --load scripts/run-decision-demos.lisp`. Live: `DECISION_LIVE=1` plus a sidecar on `http://127.0.0.1:8009`.
 
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.26.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.27.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -177,6 +177,15 @@ worked in a workspace of its own (`space:impasse-board`), and
 expert with `on-impasse` runs only then. Slice S5e:
 [docs/SPACE-S5E.md](docs/SPACE-S5E.md), demo:
 [demos/impasse](demos/impasse/README.md).
+
+What a space **remembers** is on its board too, in sections `memory/*`: small blocks
+that members edit under the gate, each with a `limit`, and the turns of the agent
+experts. An expert of kind `reflection` condenses the journal of the sections it watches
+into such a block, with a model or a function. The summary names the versions it was
+made from, also after the journal is compacted, and is retracted when one of these
+sections is taken off the board. Recall is that of `memory-protocol`
+(`space:make-space-memory-store`). Slice S9: [docs/SPACE-S9.md](docs/SPACE-S9.md), demo:
+[demos/memory](demos/memory/README.md).
 
 The **console** is a space on the screen: the entries with their four origins,
 the control board, the requests that wait for an answer, the members. It is a

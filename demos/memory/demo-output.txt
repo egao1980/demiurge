@@ -1,0 +1,68 @@
+   Space ci: Why the CI is slow.
+
+1. An agent keeps a block, and the block has a limit
+   memory/project: Linux first. Windows runs at night.
+   => section-schema-error: it has 70 characters, and the limit is 60
+   memory/project: Linux first. Windows runs at night.
+
+2. The turns of an agent expert are sections
+   result: We said: freeze the toolchain.
+   memory/chronicle/helper/1 by helper: user, "freeze the toolchain until Friday"
+   memory/chronicle/helper/2 by helper: assistant, "We said: freeze the toolchain."
+
+3. A reflection expert condenses the journal
+   | the scribe's model is asked:
+   |   [finding, event 10, by claude-win]
+   |   CI takes 75 minutes
+   |   [finding, event 12, by claude-win]
+   |   CI takes 75 minutes, 40 of them compile
+   |   [cause, event 14, by claude-win]
+   |   The cache key has the date in it
+   memory/summary: CI: 75 min, 40 of them compile. Cause: a date in the cache key.
+   memory/summary: asserted by scribe, an assumption, from
+      finding, event 12, read in 2 versions, 2 still in the journal
+      cause, event 14
+   nothing is new, so nobody is asked again: 1 question
+
+4. The cause was wrong, and its author takes it off
+   stale: memory/project, memory/summary
+   | the scribe's model is asked:
+   |   [finding, event 10, by claude-win]
+   |   CI takes 75 minutes
+   |   [finding, event 12, by claude-win]
+   |   CI takes 75 minutes, 40 of them compile
+   The summary that knew it is gone. The new one was made without it:
+   memory/summary: CI: 75 min, 40 of them compile. Cause not known.
+   stale: memory/project
+
+5. The agent looks at its block again
+   => invalid-support: "cause" cannot support "memory/project": it is not on the board.
+   restart continue: written without it
+   stale: nothing
+
+6. The journal is compacted
+   22 events removed
+   memory/summary: asserted by scribe, an assumption, from
+      finding, event 12, read in 2 versions, 1 still in the journal
+   stale: nothing
+
+7. Closed, and opened the next day
+   questions asked by opening: 0
+   result: We said: freeze the toolchain.
+   memory-protocol finds memory/chronicle/helper/1
+   Two findings later the scribe works again. The last summary stands in for the
+   versions that are gone from the journal:
+   | the scribe's model is asked:
+   |   The memory so far, which has older entries too:
+   |   CI: 75 min, 40 of them compile. Cause not known.
+   |   [finding, event 12, by claude-win]
+   |   CI takes 75 minutes, 40 of them compile
+   |   [finding, event 31, by claude-win]
+   |   CI takes 50 minutes with a compiler cache
+   |   [finding, event 33, by claude-win]
+   |   CI takes 30 minutes with a warm cache
+   memory/summary: CI: from 75 to 30 min with a compiler cache.
+   memory/summary: asserted by scribe, an assumption, from
+      finding, event 33, read in 4 versions, 3 still in the journal
+
+Done.

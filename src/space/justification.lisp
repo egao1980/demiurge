@@ -129,11 +129,27 @@ when nothing is known. Second value: the number of its event."
   (values (getf (%entry-metadata space (%lower key)) :author)))
 
 (defun %shown-references (space references)
-  "REFERENCES, a list of (ENTRY EVENT), as ENTRY-JUSTIFICATION shows them."
-  (loop for (entry then) in references
-        collect (list :entry entry :event then
-                      :current (and then
-                                    (eql then (%current-event space entry))))))
+  "REFERENCES, a list of (ENTRY EVENT) or (ENTRY EVENT FIRST VERSIONS), as
+ENTRY-JUSTIFICATION shows them."
+  (let ((changes (and (some #'cddr references)
+                      (blackboard-journal:section-changes
+                       (%space-board space)
+                       :keys (loop for (entry . more) in references
+                                   when (rest more)
+                                     collect (%section-keyword entry))))))
+    (loop for (entry then first versions) in references
+          collect (list* :entry entry :event then
+                         :current (and then
+                                       (eql then (%current-event space entry)))
+                         (and versions
+                              (list :first first :versions versions
+                                    :kept (count-if
+                                           (lambda (change)
+                                             (and (eq (%section-keyword entry)
+                                                      (getf change :key))
+                                                  (eq :write (getf change :kind))
+                                                  (<= first (getf change :event) then)))
+                                           changes)))))))
 
 (defun %shown-checks (space checks)
   "The verdicts CHECKS as ENTRY-JUSTIFICATION shows them."

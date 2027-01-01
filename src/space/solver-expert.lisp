@@ -255,7 +255,9 @@ keeps and those a checker checks. ACCEPT is the file of the acceptance rules."))
         (loop for (key value) in (list (list "reason" (expert-entry-reason expert))
                                        (list "accept" (expert-entry-accept expert))
                                        (list "backend" (expert-entry-backend expert))
-                                       (list "budget" (expert-entry-budget expert)))
+                                       (list "budget"
+                                             (and (not (eq :reflection (expert-entry-kind expert)))
+                                                  (expert-entry-budget expert))))
               when value
                 do (%manifest-error path "expert ~s: the key ~s is for experts of kind ~s and ~s"
                                     (expert-entry-name expert) key "constraints" "optimize")))))
