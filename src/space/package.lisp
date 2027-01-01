@@ -1,0 +1,120 @@
+;;; demiurge/space: a space is a named, journaled blackboard plus a manifest.
+;;; Contract: docs/SPACE-S1.md. This file is the export list only.
+
+(defpackage #:demiurge/space
+  (:use #:cl)
+  ;; SPACE the class is not CL:SPACE the optimize quality.
+  (:shadow #:space)
+  (:export
+   ;; conditions
+   #:space-error
+   #:space-error-space
+   #:space-manifest-error
+   #:space-manifest-error-path
+   #:unknown-space-manifest-key
+   #:unknown-space-manifest-key-name
+   #:unknown-space-manifest-key-section
+   #:unknown-space-manifest-key-valid-keys
+   #:unknown-space
+   #:unknown-space-name
+   #:space-not-open
+   #:unknown-expert-kind
+   #:unknown-expert-kind-kind
+   #:unknown-expert-kind-expert
+   #:space-forbidden
+   #:space-forbidden-member
+   #:space-forbidden-action
+   #:space-forbidden-resource
+   #:space-forbidden-decision
+   #:space-forbidden-explanation
+   #:space-approval-required
+   #:section-schema-error
+   #:section-schema-error-key
+   #:section-schema-error-value
+   #:section-schema-error-schema
+   ;; restarts (CONTINUE and USE-VALUE are CL's)
+   #:approve
+   #:skip-expert
+
+   ;; the instance's spaces
+   #:space
+   #:load-space
+   #:open-space
+   #:close-space
+   #:run-space
+   #:find-space
+   #:list-spaces
+   #:make-anonymous-space
+   #:board-space
+
+   ;; a space
+   #:space-name
+   #:space-description
+   #:space-directory
+   #:space-members
+   #:space-sections
+   #:space-experts
+   #:space-harnesses
+   #:space-tools
+   #:space-apps
+   #:space-policy-rules
+   #:space-policy
+   #:space-accepted-policies
+   #:space-open-p
+   #:space-anonymous-p
+   #:space-board
+   #:space-running-experts
+   #:find-member
+   #:find-section
+
+   ;; manifest entries
+   #:space-member
+   #:member-name
+   #:member-kind
+   #:member-roles
+   #:member-harness
+   #:space-section
+   #:section-key
+   #:section-schema
+   #:section-merge
+   #:space-expert
+   #:expert-entry-name
+   #:expert-entry-kind
+   #:expert-entry-roles
+   #:expert-entry-watch
+   #:expert-entry-rules
+   #:expert-entry-bundle
+   #:expert-entry-harness
+   #:space-harness
+   #:harness-entry-name
+   #:harness-entry-kind
+   #:harness-entry-command
+   #:space-tool
+   #:tool-entry-catalogue
+   #:tool-entry-grants
+   #:space-app
+   #:app-entry-name
+   #:app-entry-program
+
+   ;; sections: schemas and merge rules by name
+   #:register-section-schema
+   #:register-merge-rule
+
+   ;; the gate and the entry points that enforce it
+   #:space-request
+   #:require-space-permission
+   #:accept-policy
+   #:space-read
+   #:space-write
+   #:section-author
+   ;; acting as a member: raw board writes go through the gate too
+   #:with-space-member
+   #:call-with-space-member
+   #:call-with-space-expert
+   #:space-acting-member
+
+   ;; experts
+   #:start-expert
+   #:stop-expert)
+  (:documentation
+   "Spaces: manifest, persistent board, members and the gate (slice S1)."))

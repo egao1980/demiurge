@@ -1,0 +1,141 @@
+(in-package #:demiurge/space)
+
+;;; The space object, its manifest entries, and the registry of loaded spaces.
+
+(defclass space-member ()
+  ((name :initarg :name :reader member-name)
+   (kind :initarg :kind :reader member-kind)
+   (roles :initarg :roles :initform '() :reader member-roles)
+   (harness :initarg :harness :initform nil :reader member-harness))
+  (:documentation "A [[member]] of a space; an [[expert]] is one too, of kind :EXPERT."))
+
+(defclass space-section ()
+  ((key :initarg :key :reader section-key)
+   (schema :initarg :schema :initform "any" :reader section-schema)
+   (merge :initarg :merge :initform "overwrite" :reader section-merge))
+  (:documentation "A declared [[section]]: keyword key, schema name, merge rule name."))
+
+(defclass space-expert ()
+  ((name :initarg :name :reader expert-entry-name)
+   (kind :initarg :kind :reader expert-entry-kind)
+   (roles :initarg :roles :initform '() :reader expert-entry-roles)
+   (watch :initarg :watch :initform '() :reader expert-entry-watch)
+   (rules :initarg :rules :initform nil :reader expert-entry-rules)
+   (bundle :initarg :bundle :initform nil :reader expert-entry-bundle)
+   (harness :initarg :harness :initform nil :reader expert-entry-harness))
+  (:documentation "An [[expert]] entry. KIND picks the START-EXPERT method."))
+
+(defclass space-harness ()
+  ((name :initarg :name :reader harness-entry-name)
+   (kind :initarg :kind :reader harness-entry-kind)
+   (command :initarg :command :initform nil :reader harness-entry-command))
+  (:documentation "A [[harness]] entry. Kept for S4; nothing is started."))
+
+(defclass space-tool ()
+  ((catalogue :initarg :catalogue :reader tool-entry-catalogue)
+   (grants :initarg :grants :initform :all :reader tool-entry-grants))
+  (:documentation "A [[tool]] entry: a catalogue and the operations granted, or :ALL."))
+
+(defclass space-app ()
+  ((name :initarg :name :reader app-entry-name)
+   (program :initarg :program :reader app-entry-program))
+  (:documentation "An [[app]] entry. Kept for S6; nothing is run."))
+
+(defclass space ()
+  ((name :initarg :name :reader space-name)
+   (description :initarg :description :initform nil :reader space-description)
+   (directory :initarg :directory :initform nil :reader space-directory)
+   (members :initarg :members :initform '() :reader space-members)
+   (sections :initarg :sections :initform '() :reader space-sections)
+   (experts :initarg :experts :initform '() :reader space-experts)
+   (expert-members :initarg :expert-members :initform '() :reader %space-expert-members)
+   (harnesses :initarg :harnesses :initform '() :reader space-harnesses)
+   (tools :initarg :tools :initform '() :reader space-tools)
+   (apps :initarg :apps :initform '() :reader space-apps)
+   (policy-rules :initarg :policy-rules :initform nil :reader space-policy-rules)
+   (operator-policy :initarg :operator-policy :reader %space-operator-policy)
+   (accepted-policies :initform '() :accessor %space-accepted-policies)
+   (policy :initform nil :accessor %space-policy)
+   (anonymous-p :initarg :anonymous-p :initform nil :reader space-anonymous-p)
+   (board :initform nil :accessor %space-board)
+   (connection :initform nil :accessor %space-connection)
+   (started :initform '() :accessor %space-started)
+   ;; Authors of raw board writes the gate let through, newest first, as
+   ;; (section-name . member-name), until they are written to the board. The
+   ;; gate runs with the board's lock held and may not write the board.
+   (pending-authors :initform '() :accessor %space-pending-authors)
+   (pending-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space pending authors")
+                 :reader %space-pending-lock)
+   (authors-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space authors")
+                 :reader %space-authors-lock)
+   (lock :initform (bordeaux-threads-2:make-recursive-lock :name "demiurge/space")
+         :reader %space-lock))
+  (:documentation "A named place where members and experts work on one board."))
+
+(defmethod print-object ((space space) stream)
+  (print-unreadable-object (space stream :type t :identity t)
+    (format stream "~:[~s~;anonymous~*~] ~:[closed~;open~]"
+            (space-anonymous-p space) (space-name space) (%space-board space))))
+
+(defun space-board (space)
+  "The board of SPACE, NIL when it is closed."
+  (%space-board space))
+
+(defun space-open-p (space)
+  (and (%space-board space) t))
+
+(defun space-accepted-policies (space)
+  "The policies accepted with ACCEPT-POLICY, oldest first."
+  (copy-list (%space-accepted-policies space)))
+
+(defun space-running-experts (space)
+  "Names of the experts START-EXPERT started, in the order they started."
+  (mapcar #'expert-entry-name (reverse (%space-started space))))
+
+(defun %lower (designator)
+  "The lowercase string the policy sees for an action, a section key or a name."
+  (string-downcase (string designator)))
+
+(defun %section-keyword (name)
+  "The keyword under which the section NAME (a lowercase string) is on the board."
+  (intern (string-upcase name) :keyword))
+
+(defun find-member (space name)
+  "The member of SPACE called NAME, an expert included, or NIL."
+  (let ((name (string name)))
+    (or (find name (space-members space) :key #'member-name :test #'string=)
+        (find name (%space-expert-members space) :key #'member-name :test #'string=))))
+
+(defun find-section (space key)
+  "The declared section of SPACE under KEY (a keyword or a string), or NIL."
+  (let ((name (%lower key)))
+    (find name (space-sections space)
+          :key (lambda (section) (%lower (section-key section)))
+          :test #'string=)))
+
+;;; Loaded spaces, by name.
+
+(defvar *spaces-lock* (bordeaux-threads-2:make-lock :name "demiurge/space registry"))
+
+(defvar *spaces* (make-hash-table :test 'equal)
+  "Space name -> space. Anonymous spaces are never here.")
+
+(defun find-space (name)
+  "The loaded space called NAME, or NIL."
+  (and (stringp name)
+       (bordeaux-threads-2:with-lock-held (*spaces-lock*)
+         (values (gethash name *spaces*)))))
+
+(defun list-spaces ()
+  "The loaded spaces."
+  (bordeaux-threads-2:with-lock-held (*spaces-lock*)
+    (loop for space being the hash-values of *spaces* collect space)))
+
+(defun %register-space (space)
+  "Put SPACE under its name; the space that had the name is closed first."
+  (let ((old (find-space (space-name space))))
+    (when (and old (not (eq old space)))
+      (close-space old)))
+  (bordeaux-threads-2:with-lock-held (*spaces-lock*)
+    (setf (gethash (space-name space) *spaces*) space))
+  space)

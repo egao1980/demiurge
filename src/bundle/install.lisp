@@ -186,6 +186,12 @@
 (defun %keywordize (name)
   (intern (string-upcase (string name)) :keyword))
 
+(defun %restrict-marker-p (item)
+  "Is ITEM the entry an empty tool-grants key leaves in the grants of a
+knowledge source (see %GRANTS-STRING)? It names no tool: it says the key is
+there."
+  (equal item '(:restrict t)))
+
 (defun %tool-grant-ops (def)
   (let ((raw (%read-sexp (bundle-ks-definition-tool-grants def) nil)))
     (cond
@@ -195,14 +201,42 @@
        (list (or (getf raw :op) (getf raw :name))))
       ((listp raw)
        (loop for item in raw
-             collect (cond
-                       ((stringp item) item)
-                       ((symbolp item) (string-downcase (symbol-name item)))
-                       ((and (consp item) (keywordp (first item)))
-                        (or (getf item :op) (getf item :name)
-                            (princ-to-string item)))
-                       (t (princ-to-string item)))))
+             unless (%restrict-marker-p item)
+               collect (cond
+                         ((stringp item) item)
+                         ((symbolp item) (string-downcase (symbol-name item)))
+                         ((and (consp item) (keywordp (first item)))
+                          (or (getf item :op) (getf item :name)
+                              (princ-to-string item)))
+                         (t (princ-to-string item)))))
       (t nil))))
+
+(defun %own-key-grant-p (item)
+  "Is ITEM the entry the world or compute key of a knowledge source adds to
+its grants (see %GRANTS-STRING), and not an entry of its tool-grants key?"
+  (and (consp item)
+       (keywordp (first item))
+       (= 4 (length item))
+       (or (and (equal "world" (getf item :op)) (getf item :world))
+           (and (equal "compute" (getf item :op)) (getf item :compute)))))
+
+(defun %restricting-grants (def)
+  "The names the tool-grants key of DEF gives: the knowledge source is offered
+only the tools they name. The empty list when the key is there and empty: no
+tools. :UNRESTRICTED when DEF has no such key."
+  (let* ((raw (%read-sexp (bundle-ks-definition-tool-grants def) nil))
+         ;; the shapes %TOOL-GRANT-OPS reads: one grant, or a list of them
+         (all (if (and (listp raw) (not (keywordp (first raw))))
+                  raw
+                  (list raw)))
+         (items (remove-if #'%restrict-marker-p all))
+         (names (loop for item in items
+                      for name in (%tool-grant-ops def)
+                      unless (or (null name) (%own-key-grant-p item))
+                        collect name)))
+    (cond (names names)
+          ((find-if #'%restrict-marker-p all) '())
+          (t :unrestricted))))
 
 (defun %declared-op-names (catalogue)
   (let ((names '()))
@@ -278,6 +312,7 @@
                :result-key (%keywordize
                             (bundle-ks-definition-result-key def))
                :catalogue catalogue
+               :tool-grants (%restricting-grants def)
                :mcp-peer (and (plusp (length mcp-url)) mcp-url))))
       (%maybe-versioned-ks ks (bundle-ks-definition-split-ratio def)))))
 

@@ -1,9 +1,44 @@
+(defsystem "demiurge/space"
+  :version "0.5.0"
+  :description "Spaces: manifest, persistent journaled board, members and the policy gate"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  ;; No dependency on the core "demiurge" system: the core depends on this one.
+  :depends-on ((:version "blackboard-protocol" "0.6.0")
+               "blackboard-journal"
+               (:version "task-protocol" "0.9.1")
+               (:version "task-backend-sql" "0.3.1")
+               "sql-protocol"
+               "sql-backend-sqlite3"
+               (:version "policy-protocol" "0.9.0")
+               "policy-protocol/settings"
+               (:version "logic-protocol" "0.10.0")
+               (:version "logic-backend-datalog" "0.8.2")
+               (:version "schema-protocol" "0.10.3")
+               "toml-protocol"
+               "toml-backend-tomlet"
+               "bordeaux-threads"
+               "trivial-garbage")
+  :serial t
+  :pathname "src/space"
+  :components ((:file "package")
+               (:file "conditions")
+               (:file "registry")
+               (:file "space")
+               (:file "policy")
+               (:file "manifest")
+               (:file "experts")
+               (:file "board"))
+  :in-order-to ((test-op (test-op "demiurge/space/tests"))))
+
 (defsystem "demiurge"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("blackboard-protocol"
+  :depends-on ("demiurge/space"
+               (:version "policy-protocol" "0.9.0")
+               (:version "blackboard-protocol" "0.6.0")
                "blackboard-journal"
                (:version "capability-protocol" "0.6.0")
                (:version "ai-agent-protocol" "0.29.0")
@@ -34,6 +69,7 @@
                (:version "datetime-protocol" "0.1.3"))
   :properties (:cl-repo
                (:provides ("demiurge"
+                           "demiurge/space"
                            "demiurge/improve"
                            "demiurge/observe"
                            "demiurge/serve"
@@ -65,13 +101,15 @@
                (:file "agent-ks")
                (:file "decision-ks")
                (:file "controller")
+               (:file "space-expert")
                (:file "echo-expert" :pathname "../examples/echo-expert")
                (:file "decision-expert" :pathname "../examples/decision-expert")
                (:file "cl-dev-expert" :pathname "../examples/cl-dev-expert"))
-  :in-order-to ((test-op (test-op "demiurge/tests"))))
+  :in-order-to ((test-op (test-op "demiurge/space/tests")
+                         (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -87,7 +125,7 @@
                (:file "cycle")))
 
 (defsystem "demiurge/observe"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -102,7 +140,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -127,7 +165,7 @@
                (:file "app")))
 
 (defsystem "demiurge/ingest"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -147,7 +185,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -174,7 +212,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -202,7 +240,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.4.5"
+  :version "0.5.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -261,3 +299,34 @@
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/space/tests"
+  :description "Contract tests of slice S1 (docs/SPACE-S1.md): manifest, persistent board, the gate, experts in a space, tool grants, the anonymous space"
+  :depends-on ("demiurge/space" "demiurge" "demiurge/bundle" "demiurge/improve"
+               "policy-protocol"
+               "blackboard-protocol"
+               "capability-protocol"
+               "llm-protocol"
+               "ai-agent-protocol"
+               "bordeaux-threads"
+               "trivial-garbage"
+               "event-backend-libuv"
+               "sql-backend-sqlite3"
+               "crypto-backend-ironclad"
+               "json-backend-jzon"
+               "toml-backend-tomlet"
+               (:version "rove" "0.15.1")
+               (:version "rove-fixtures" "0.1.2"))
+  :pathname "tests/space"
+  :serial t
+  :components ((:file "package")
+               (:file "support")
+               (:file "manifest-test")
+               (:file "gate-test")
+               (:file "board-test")
+               (:file "expert-test")
+               (:file "write-gate-test")
+               (:file "review-fixes-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
