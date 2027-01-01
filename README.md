@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.17.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.18.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -124,7 +124,11 @@ person. Slice S2: [docs/SPACE-S2.md](docs/SPACE-S2.md), demo:
 call it as before; the gate decides each op, and the hosts, lanes, reservations,
 messages and tasks are sections that members can read and experts can watch.
 Slice S3: [docs/SPACE-S3.md](docs/SPACE-S3.md), demo:
-[demos/collab](demos/collab/README.md).
+[demos/collab](demos/collab/README.md). With `collab:make-space-store` the records
+**are** sections, one journal event for each op, and `demiurge/collab-server` is a
+program that serves such a space and takes over the file of a `collab-mcp` server.
+Slice S7: [docs/SPACE-S7.md](docs/SPACE-S7.md), demo:
+[demos/collab-server](demos/collab-server/README.md).
 
 A tool call made through a space is **recorded**: request id, author, tool,
 arguments, declared effects, result and its hash (`space-tool-calls`). Inside
