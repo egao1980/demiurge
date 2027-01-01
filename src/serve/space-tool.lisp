@@ -391,15 +391,18 @@ among them, an old one too, is without the sections MEMBER may not read now."
      "value" (if (eq kind :write) (or (%value-text value) :omit) :omit)
      "author" (or author :omit))))
 
+(defun %string-list-argument (arguments name)
+  (let ((value (%argument arguments name)))
+    (if (and (typep value '(or list vector)) (not (stringp value)) (every #'stringp value))
+        (coerce value 'list)
+        (%bad-request "\"~a\" is an array of strings" name))))
+
 (defun %key-names (arguments)
   "The argument keys, or key, as a list of names."
-  (let ((keys (%argument arguments "keys"))
-        (key (%string-argument arguments "key")))
-    (cond (key (list key))
-          ((null keys) '())
-          ((and (typep keys '(or list vector)) (not (stringp keys)) (every #'stringp keys))
-           (coerce keys 'list))
-          (t (%bad-request "\"keys\" is an array of section keys")))))
+  (let ((key (%string-argument arguments "key")))
+    (if key
+        (list key)
+        (%string-list-argument arguments "keys"))))
 
 (defun %history-op (server space member arguments)
   (declare (ignore server))
@@ -674,7 +677,15 @@ first: a write of the value that is there is no change, and wakes no expert."
     ("discard" %discard-op "workspace")
     ("approvals" %approvals-op "the open approvals you may answer")
     ("answer" %answer-op "id, answer (approve or deny), note: persons only")
-    ("ask" %ask-op "expert, prompt, timeout: the expert's answer"))
+    ("ask" %ask-op "expert, prompt, timeout: the expert's answer")
+    ("correct" %correct-op "key, reason, expect: a value is wrong, and what it should be; kept as a case")
+    ("cases" %cases-op "expert: the corrections and resolved impasses a lesson can be made from")
+    ("lessons" %lessons-op "state, expert: the lessons, with their trials")
+    ("propose" %propose-op "expert, text, cases, replaces, reason: a lesson, one rule or a skill")
+    ("trial" %trial-op "id, trials, timeout: try a lesson on the cases; changes nothing else")
+    ("accept" %accept-op "id: put a lesson that passed in force; one of your own only as a person")
+    ("reject" %reject-op "id, reason: close a lesson that is not in force")
+    ("retire" %retire-op "id, reason: take back a lesson that is in force"))
   "The ops of the tool: name, function of (server space member arguments), what
 the description says.")
 
@@ -699,6 +710,7 @@ of this program is logged by its type, and the client is told only that."
       (%refused-result (list (list (%argument arguments "op") nil))
                        (princ-to-string refusal)))
     (space:space-not-open () (%error-result "the space is closed"))
+    (space:lesson-error (condition) (%error-result (princ-to-string condition)))
     (space:section-schema-error () (%error-result "the value does not fit the schema of its section"))
     (%bad-request (condition) (%error-result (princ-to-string condition)))
     (wire:wire-error (condition) (%error-result (princ-to-string condition)))
@@ -735,11 +747,21 @@ of this program is logged by its type, and the client is told only that."
         "timeout" (object "type" "integer" "description" "Seconds")
         "strategy" (object "type" "string"
                            "enum" (vector "overwrite" "union" "fail-on-conflict"))
-        "id" (object "type" "integer" "description" "Number of an approval")
+        "id" (object "type" "integer" "description" "Number of an approval, or of a lesson")
         "answer" (object "type" "string" "enum" (vector "approve" "deny"))
         "note" (text "What the asker is told with the answer")
         "expert" (text "Name of an expert of the space")
-        "prompt" (text "What the expert is asked"))))))
+        "prompt" (text "What the expert is asked")
+        "reason" (text "Why: what is wrong with the value or the lesson, or what the lesson is for")
+        "expect" (text "What the value should be, a list of (:is value), (:not value), (:has entry), (:lacks entry), e.g. ((:has (:build \"ci-7\" :action \"retry\")))")
+        "text" (text "For an expert of kind rules one rule, (rule name head :- literal...); for one of kind agent a text put before what it is asked")
+        "cases" (object "type" "array" "items" (object "type" "string")
+                        "description" "Names of the cases the lesson is made from, at least one")
+        "replaces" (text "Name of the rule the lesson takes the place of")
+        "state" (object "type" "string"
+                        "enum" (vector "proposed" "passed" "failed" "accepted" "rejected" "retired"))
+        "trials" (object "type" "integer"
+                         "description" "How often a skill is tried, 1 to 20"))))))
 
 (defun make-space-tool (server)
   "The MCP tool `space` for the members of SERVER."

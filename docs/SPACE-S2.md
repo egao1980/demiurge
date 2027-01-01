@@ -54,6 +54,13 @@ in one only. Values are the text of one S-expression. Keys are in lower case.
 | `approvals` | | the open approvals you may read |
 | `answer` | `id`, `answer`, `note` | the answered approval |
 | `ask` | `expert`, `prompt`, `timeout` | `key` and `value` of the expert's answer |
+| `correct` | `key`, `reason`, `expect` | `ok` |
+| `cases` | `expert` | the `cases` of the expert; without it all you may read |
+| `lessons` | `state`, `expert` | the `lessons` you may read, oldest first |
+| `propose` | `expert`, `text`, `cases`, `replaces`, `reason` | the lesson |
+| `trial` | `id`, `trials`, `timeout` | the lesson, with its `trial` |
+| `accept` | `id` | the lesson |
+| `reject`, `retire` | `id`, `reason` | the lesson |
 
 - `list`, `read`, `write`, `remove` and `update` are `blackboard-wire` 0.3.0. So
   another image can use a space as its board:
@@ -65,6 +72,8 @@ in one only. Values are the text of one S-expression. Keys are in lower case.
   with `discard`. `merge` passes the gate for every section it changes.
 - `ask` writes the prompt as you, lets the experts work and reads the answer as
   you. All three pass the gate. One question at a time.
+- The ops from `correct` on are [learning through review](SPACE-S11.md#over-the-tool-space),
+  since 0.28.0.
 - `serve-spaces` starts the scheduler of each board: an expert reacts to a write
   without an `ask`.
 

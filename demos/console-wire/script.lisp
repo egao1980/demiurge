@@ -148,6 +148,8 @@ whose terminals to look at, and lines of text, either of them maybe none."
               (click ada "[ Run ]")
               (shows owner "The tests run")
               (shows ada "ada writes cause")
+              ;; the board is read again after the notice
+              (shows ada "Level: hypothesis")
               (stage "The gate lets ada conclude. The owner sees it, and whose it is" (list owner ada))
 
               (click ada "report")

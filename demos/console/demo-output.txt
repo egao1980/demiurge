@@ -473,14 +473,14 @@
    | cause       ? assert…  claude       The tests run one by o…  stale, assumpti… │Level: hypothesis. What it rests on changed since.
    | decision    ● entered  owner        Run them in parallel.    stale            │The tests run one by one.
    | over-budg…  ∴ derived  budget       ((:step "tests" :secon…  stale            │[ Close ]
-   | rejections    (empty)                                                         │
-   | rel┌─Reject...────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-   | rep│Reason: They already run in parallel.                                                                                     │
-   | slo│What is wrong with it                                                                                                     │
-   | tim│[ Run ]                                                                                                                   │
-   |clau│[ Cancel ]                                                                                                                │
+   | rej┌─Reject...────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   | rel│Reason: They already run in parallel.                                                                                     │
+   | rep│What is wrong with it                                                                                                     │
+   | slo│Expect:                                                                                                                   │
+   | tim│What it should be: (:is value), (:has entry), (:lacks entry), or a list of them                                           │
+   |clau│[ Run ]                                                                                                                   │
+   |    │[ Cancel ]                                                                                                                │
    |    └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-   |
    |
    |
    |
@@ -506,11 +506,11 @@
    | slowest      ƒ computed  slowest-step  tests                     stale        │Support: ((:entry "slowest" :event 9) (:entry "repor
    | timings      ● entered   owner         ((:step "compile" :seco…               │Reason: They already run in parallel.
    |                                                                               │By: owner
+   |                                                                               │Id: 1
+   |                                                                               │Case: correction/1
+   |                                                                               │Expect: ((:not "The tests run one by one."))
    |                                                                               │[ Close ]
    |rejected cause
-   |
-   |
-   |
    |
    |
    |

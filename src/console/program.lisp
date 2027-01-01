@@ -178,7 +178,7 @@ answer."
   (setf (model-detail model) (list kind name))
   (refresh console model))
 
-(defun do-command (console model name &key entry value support reason id note expert)
+(defun do-command (console model name &key entry value support reason id note expert expect)
   (let ((space (console-space console)))
     (flet ((write-value (member support)
              (act console model (format nil "~a writes ~a" member entry)
@@ -189,20 +189,31 @@ answer."
                     nil)))
            (answer (member answer)
              (act console model (format nil "~a ~(~a~) request ~d" member answer id)
-                  (lambda () (space:answer-approval space member id answer :note note) nil))))
+                  (lambda () (space:answer-approval space member id answer :note note) nil)))
+           (on-lesson (does function &rest arguments)
+             (let ((member (acting-member console)))
+               (act console model (format nil "~a ~a lesson ~d" member does id)
+                    (lambda () (apply function space member id arguments))))))
       (ecase name
         (show-entry (explain-to console model :show (section-name entry)))
         (how-entry (explain-to console model :how (section-name entry)))
         (why-entry (explain-to console model :why (section-name entry)))
         (why-ran (explain-to console model :ran expert))
+        (show-lesson (explain-to console model :lesson id))
         (write-entry (write-value (acting-member console) '()))
         (conclude-entry (write-value (acting-member console) (entry-names support)))
         (reject-entry
          (let ((member (acting-member console)))
            (act console model (format nil "~a rejects ~a" member entry)
-                (lambda () (reject space member (section-name entry) reason)))))
+                (lambda ()
+                  (reject space member (section-name entry) reason
+                          (read-expectations (section-name entry) expect))))))
         (approve-request (answer (acting-member console) :approve))
         (deny-request (answer (acting-member console) :deny))
+        (try-lesson (on-lesson "tries" #'try-a-lesson))
+        (accept-lesson (on-lesson "accepts" #'space:accept-lesson))
+        (reject-lesson (on-lesson "rejects" #'space:reject-lesson reason))
+        (retire-lesson (on-lesson "retires" #'space:retire-lesson reason))
         (run-experts
          (act console model "the experts ran" (lambda () (space:run-space space) nil)))))))
 

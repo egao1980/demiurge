@@ -19,6 +19,8 @@
   "The space as a member may see it."
   name description entries control members experts approvals impasses proposals choice waiting
   scheduled errors
+  ;; those of DEMIURGE/SPACE:SPACE-LESSONS the member may read, and does the space take any
+  lessons takes-lessons
   ;; what was asked, see PROJECT-SPACE, and the lines that answer it
   detail lines)
 
@@ -64,7 +66,7 @@
 
 (defun project-space (space member detail)
   "The SNAPSHOT of SPACE for MEMBER. DETAIL is NIL or what to explain: (:show name),
-(:how name), (:why name) or (:ran expert)."
+(:how name), (:why name), (:ran expert) or (:lesson id)."
   (let* ((board (space:space-board space))
          (manifest (space:space-read space member :space/manifest))
          (names (remove-if-not
@@ -91,6 +93,10 @@
        :approvals (space:space-approvals space member)
        :impasses (remove-if-not #'about-readable-p (space:space-impasses space :state :open))
        :proposals (remove-if-not #'about-readable-p (space:space-proposals space))
+       :lessons
+       (remove-if-not #'about-readable-p (space:space-lessons space))
+       :takes-lessons
+       (and (member "space/lesson" names :test #'string=) t)
        :choice (and (readable-p space member "space/control/choice") (space:why-ran space))
        :waiting (bb:agenda-size board)
        :scheduled (bb:scheduler-running-p board)

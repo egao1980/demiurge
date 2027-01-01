@@ -1,0 +1,1 @@
+(rule retry (:verdict ?build "retry") :- (:incident ?build "timeout"))

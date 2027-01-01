@@ -125,8 +125,13 @@ rules = \"rules/space.policy\"
   (permit :id manifest :action read :resource (:exact \"space/manifest\"))
   (permit :id agents-read :action read :when (role agent))
   (forbid :id salaries :action read :resource \"salaries\" :when (role agent))
+  (forbid :id lessons :action read :resource \"space/lesson/*\"
+          :when (and (role agent) (kind person)))
   (permit :id agents-conclude :action write :resource \"cause\" :when (role agent))
   (permit :id agents-plan :action write :resource \"plan\" :when (role agent))
+  (permit :id agents-propose :action propose :resource \"space/learned/*\" :when (role agent))
+  (permit :id agents-try :action trial :resource \"space/learned/*\" :when (role agent))
+  (permit :id agents-accept :action accept :resource \"space/learned/*\" :when (role agent))
   (ask :id agents-release :action write :resource \"release\" :when (role agent))
   (permit :id experts-write :action write :when (role expert))
   (default (forbid :id no-operator-rule :feedback \"No operator rule permits this.\")))
@@ -145,7 +150,7 @@ rules = \"rules/space.policy\"
 
 (defvar *count* 0)
 
-(defun call-with-space (function &key (rejections t))
+(defun call-with-space (function &key (rejections t) lessons)
   "Call FUNCTION with a fresh open space, closed and deleted afterwards."
   (space:register-expert-function "console-test-slowest" #'slowest)
   (space:register-section-checker "console-test-short"
@@ -157,7 +162,8 @@ rules = \"rules/space.policy\"
                      (merge-pathnames name (uiop:temporary-directory)))))
     (write-text (merge-pathnames "space.toml" directory)
                 (format nil *manifest* name
-                        (if rejections (format nil "~%[[section]]~%key = \"rejections\"~%") "")))
+                        (format nil "~:[~;~%[[section]]~%key = \"rejections\"~%~]~:[~;~%[[section]]~%key = \"space/lesson\"~%~]"
+                                rejections lessons)))
     (write-text (merge-pathnames "rules/clashes.dl" directory) *rules*)
     (write-text (merge-pathnames "rules/space.policy" directory) *policy*)
     (unwind-protect

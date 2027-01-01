@@ -145,6 +145,36 @@ returns the scores, `((:case name :before score :after score :got value)...)`.
   nothing and the error is in `blackboard-protocol:blackboard-errors`, until the lesson is
   retired.
 
+## Over the tool `space`
+
+Since 0.28.0 (#116) a member does all of it over MCP: the ops `correct`, `cases`, `propose`,
+`trial`, `accept`, `reject`, `retire` and `lessons`
+([SPACE-S2.md](SPACE-S2.md#2-the-tool-space)). Each calls the function of this page as the
+member the token names, so the gate decides, and an `ask` waits for a person like any other.
+
+- `propose` makes a rule for an expert of kind `rules` and a skill for one of kind `agent`.
+  `cases` is a list of names, as the op `cases` gives them. `expect` of `correct` is the
+  text of a list of expectations.
+- `trial` answers with the verdict: `passed`, the scores of each case without and with the
+  lesson, and in `failed` what went wrong, what was expected and what came instead.
+  `trials` is for a skill, from 1 to 20; `timeout` is in seconds, 300 when it is left out.
+- A lesson that does not fit, was not tried or was proposed before is a tool error with the
+  text of the condition.
+- Who may not read a lesson is answered as if there were none. Who may act on it and not
+  read it is told its number and state.
+- Without tokens nobody accepts a lesson of their own: whoever reaches the port would be
+  that person.
+
+## In the console
+
+A space with the section `space/lesson` has the tab **Lessons**, with the number of those
+that wait. A lesson shows its text, its cases, the scores of its trial and why a case
+failed, and the buttons of its state: Try, Accept, Reject, Retire. The commands are in
+[SPACE-S6.md](SPACE-S6.md#commands). `reject-entry` takes `expect`, so a correction made
+there says what should be on the board, also when nothing is there.
+
+Demo with its film: [demos/lessons](../demos/lessons/README.md).
+
 ## Conditions
 
 `lesson-error` (`lesson-error-id`, `lesson-error-reason`), a `space-error`, and below it
@@ -154,8 +184,8 @@ returns the scores, `((:case name :before score :after score :got value)...)`.
 
 - Writing the rule from the case without a model (Soar's chunking), and rating rules for the
   control board learned from ties.
-- Lessons over the MCP tool `space` and in the console. The console keeps a
-  rejection as a case with `(:not value)`.
+- Proposing a lesson in the console, and a list of the cases there: an agent does it over
+  the tool, a person with `propose-rule`.
 - Lessons for experts of other kinds, for checkers and for operator policies.
   `accept-policy` is as it was.
 - A skill trial over another harness: it always asks the model in this process, since

@@ -172,7 +172,11 @@ content, and true for an error result."
     ("write" "key" "prompt" "value" "1") ("remove" "key" "plan")
     ("update" "changes" :changes) ("history") ("watch" "timeout" 0 "after" 0)
     ("fork") ("merge" "workspace" :workspace) ("discard" "workspace" :workspace)
-    ("approvals") ("answer" "id" 1 "answer" "approve") ("ask" "expert" "worker" "prompt" "hi"))
+    ("approvals") ("answer" "id" 1 "answer" "approve") ("ask" "expert" "worker" "prompt" "hi")
+    ("correct" "key" "plan" "reason" "no") ("cases") ("lessons")
+    ("propose" "expert" "worker" "text" "Look twice." "cases" ("correction/1"))
+    ("trial" "id" 1) ("accept" "id" 1) ("reject" "id" 1 "reason" "no")
+    ("retire" "id" 1 "reason" "no"))
   "A call of each op, the words in place of what only the test knows.")
 
 (deftest every-op-fails-closed
@@ -200,7 +204,9 @@ content, and true for an error result."
                                   collect (if (keywordp word) (getf filled word) word)))
                    (ok (or error-p
                            (equalp #() (gethash "keys" content))
-                           (equalp #() (gethash "approvals" content))))
+                           (equalp #() (gethash "approvals" content))
+                           (equalp #() (gethash "cases" content))
+                           (equalp #() (gethash "lessons" content))))
                    (ok (not (search "hidden" (json-protocol:encode content)))))))
              (let ((rpc-protocol:*rpc-principal* "owner"))
                (ok (signals (mcp:list-resources server) 'error))
