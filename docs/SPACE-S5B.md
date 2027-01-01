@@ -74,7 +74,7 @@ boolean)`: the version that was read, and whether the section still has it.
 
 `level` of a `[[section]]` is a name such as `"observation"` or `"hypothesis"`:
 `section-level`, and `:levels` in `:space/manifest`, a list of
-`(:section key :level level)`. Nothing orders the levels.
+`(:section key :level level)` for those the reader may read. Nothing orders the levels.
 
 ## Where it is kept
 

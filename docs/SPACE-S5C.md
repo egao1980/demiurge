@@ -67,7 +67,8 @@ facts an expert derives are written as entries.
 - A section that is not on the board has no facts.
 - Two sections may have one relation, with the same fields.
 - `section-relation`, `section-fields`, and `:relations` in `:space/manifest`, a
-  list of `(:section key :relation name :fields names)`.
+  list of `(:section key :relation name :fields names)` for the sections the
+  reader may read.
 
 Relations are keywords in Lisp and in a rules file. So a relation is the same one
 in every package.

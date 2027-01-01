@@ -113,9 +113,12 @@
                   (t (lambda () fn)))))))
     (let* ((eb (funcall maker))
            (el (event:make-event-loop eb)))
-      (event:with-event-backend (eb)
-        (event:with-event-loop-var (el)
-          (funcall thunk))))))
+      (unwind-protect
+           (event:with-event-backend (eb)
+             (event:with-event-loop-var (el)
+               (funcall thunk)))
+        ;; it has threads and descriptors of its own
+        (event:close-event-loop eb el)))))
 
 (defun %chronicle-store (ks)
   (or (and ks (agent-ks-chronicle ks))

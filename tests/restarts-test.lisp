@@ -54,3 +54,13 @@
                         (use-value maker c))))
         (setf got (demiurge::call-with-event-loop (lambda () :ok)))))
     (ok (eq :ok got))))
+
+(deftest the-loop-of-an-agent-run-is-closed
+  "An open one keeps its threads and descriptors for the life of the process."
+  (let ((seen '()))
+    (flet ((note ()
+             (push event-protocol:*event-loop* seen)))
+      (ok (eq :done (demiurge::call-with-event-loop (lambda () (note) :done))))
+      (ok (signals (demiurge::call-with-event-loop (lambda () (note) (error "the run failed"))))))
+    (ok (= 2 (length seen)))
+    (ok (every #'event-protocol:event-loop-closed-p seen))))

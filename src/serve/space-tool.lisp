@@ -127,10 +127,6 @@ is the same for a space that is not there and for one MEMBER is no member of."
 (defun %effect (space member action resource)
   (policy-protocol:decision-effect (space:space-request space member action resource)))
 
-(defun %readable-p (space member key-name)
-  "May MEMBER read this section without asking anybody?"
-  (eq :permit (%effect space member :read key-name)))
-
 (defun call-with-server-approvals (server space function)
   "SPACE:CALL-WITH-APPROVALS for a request that SERVER answers: with its
 timeout, and withdrawn when the client cancels."
@@ -205,6 +201,12 @@ or all of them."
              :message "refused by the gate of the space"
              :changes (mapcar #'change (or mine changes))))))
 
+(defun %manifest-read-p (content)
+  "Is CONTENT, the structured content of an answer, the manifest?"
+  (and (hash-table-p content)
+       (equal "space/manifest" (gethash "key" content))
+       (nth-value 1 (gethash "value" content))))
+
 (defun %section-op (server space member arguments)
   (multiple-value-bind (host fork-p) (%host server space member arguments)
     (let ((op (%argument arguments "op"))
@@ -250,11 +252,20 @@ or all of them."
                         (format nil "the value for ~s does not fit its schema ~s"
                                 (%key-text (space:section-schema-error-key condition))
                                 (space:section-schema-error-schema condition))))))))
-          (let ((result (wire.mcp:call-section-tool host arguments
-                                                    :decide #'decide :update #'update)))
+          (let* ((result (wire.mcp:call-section-tool host arguments
+                                                     :decide #'decide :update #'update))
+                 (content (gethash "structuredContent" result)))
             (when reason
-              (setf (gethash "reason" (gethash "structuredContent" result)) reason))
-            result))))))
+              (setf (gethash "reason" content) reason))
+            (if (%manifest-read-p content)
+                ;; the gate let it through; the board has the whole one, a fork too
+                (%data-result
+                 (mcp:json-object
+                  "key" "space/manifest"
+                  "value" (%value-text
+                           (space:manifest-for-member space member
+                                                      (bb:read-section host :space/manifest)))))
+                result)))))))
 
 (defun %list-op (server space member arguments)
   "Without the argument space: the spaces of MEMBER. With it: the sections MEMBER
@@ -316,15 +327,27 @@ first, as (number time kind key-name value author)."
                                             kind name value author)))))))
 
 (defun %section-events (space member &key (after 0) keys)
-  "Those of %BOARD-EVENTS that MEMBER may see. KEYS: only these names."
+  "Those of %BOARD-EVENTS that MEMBER may see. KEYS: only these names. A manifest
+among them, an old one too, is without the sections MEMBER may not read now."
   (let ((verdicts (make-hash-table :test 'equal)))
-    (flet ((visible-p (name)
-             (and (or (null keys) (member name keys :test #'string=))
-                  (multiple-value-bind (verdict known) (gethash name verdicts)
-                    (if known
-                        verdict
-                        (setf (gethash name verdicts) (%readable-p space member name)))))))
-      (remove-if-not #'visible-p (%board-events space after) :key #'fourth))))
+    (labels ((readable-p (name)
+               (multiple-value-bind (verdict known) (gethash name verdicts)
+                 (if known
+                     verdict
+                     (setf (gethash name verdicts)
+                           (space:section-readable-p space member name)))))
+             (visible-p (name)
+               (and (or (null keys) (member name keys :test #'string=))
+                    (readable-p name)))
+             (shown (event)
+               (destructuring-bind (number time kind name value author) event
+                 (if (and (eq kind :write) (string= name "space/manifest"))
+                     (list number time kind name
+                           (space:manifest-for-member space member value
+                                                      :readable-p #'readable-p)
+                           author)
+                     event))))
+      (mapcar #'shown (remove-if-not #'visible-p (%board-events space after) :key #'fourth)))))
 
 (defconstant +unix-epoch+ 2208988800
   "1970-01-01 as a universal time.")
@@ -464,7 +487,7 @@ the write, after the journal has it; a reader then waits for the board's lock."
 (defun %name-if-readable (space member key-name)
   "KEY-NAME when MEMBER may read it. An expert may have written in the fork what
 MEMBER does not know of."
-  (and (%readable-p space member key-name) key-name))
+  (and (space:section-readable-p space member key-name) key-name))
 
 (defun %merge-op (server space member arguments)
   (let* ((name (%string-argument arguments "workspace" :required t))

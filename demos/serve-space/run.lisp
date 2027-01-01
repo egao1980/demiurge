@@ -56,15 +56,18 @@
   "Call FUNCTION with an MCP client whose bearer token is TOKEN."
   (let* ((backend (event-backend-libuv:make-libuv-backend))
          (http-backend-async:*event-backend-maker* (lambda () backend))
-         (event-protocol:*event-backend* backend))
-    (event-protocol:with-event-loop-var ((event-protocol:make-event-loop backend))
-      (let ((http-protocol:*http-backend* (http-backend-async:make-async-backend)))
-        (funcall function
-                 (mcp:mcp-connect
-                  :backend (mcp-backend-streamable-http:make-streamable-http-mcp-backend)
-                  :url (serve:space-service-url *service*)
-                  :headers `(("Authorization" . ,(format nil "Bearer ~a" token)))
-                  :probe t))))))
+         (event-protocol:*event-backend* backend)
+         (loop (event-protocol:make-event-loop backend)))
+    (unwind-protect
+         (event-protocol:with-event-loop-var (loop)
+           (let ((http-protocol:*http-backend* (http-backend-async:make-async-backend)))
+             (funcall function
+                      (mcp:mcp-connect
+                       :backend (mcp-backend-streamable-http:make-streamable-http-mcp-backend)
+                       :url (serve:space-service-url *service*)
+                       :headers `(("Authorization" . ,(format nil "Bearer ~a" token)))
+                       :probe t))))
+      (event-protocol:close-event-loop backend loop))))
 
 (defun call (token &rest arguments)
   "Call the tool space and return its structured content."

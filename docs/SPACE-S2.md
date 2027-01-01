@@ -41,7 +41,7 @@ in one only. Values are the text of one S-expression. Keys are in lower case.
 | op | Arguments | Answer |
 |---|---|---|
 | `list` | `space` | without `space` your spaces, with it the keys you may read |
-| `manifest` | | members, declared sections, experts |
+| `manifest` | | members, the declared sections you may read, experts |
 | `read` | `key`, `workspace` | `value` |
 | `write` | `key`, `value`, `workspace` | `ok` |
 | `remove` | `key`, `workspace` | `ok` |
@@ -137,8 +137,12 @@ the tool asks the gate itself.
 - The refusal of a section does not say whether it exists. A merge that is refused
   names only sections the member may read.
 - `space/authors` names every section that was written, so no member reads it.
-- The manifest is for every member, and it has the names of the declared
-  sections. Do not put a secret in such a name.
+- The manifest is for every member, without the sections the member may not read
+  ([SPACE-S1.md](SPACE-S1.md), section 3). The same holds on every way to it:
+  `manifest`, `read`, a workspace, the resource, a remote board, and the old
+  manifests in `history` and `watch`, which go by the rules of today.
+- The description of the space and the names of members and agent experts are for
+  every member. Do not put a secret in them.
 
 ## 8. Tests
 

@@ -3,8 +3,8 @@
 1. The guest has no role: the manifest, and nothing else
    (space:space-read s "guest" :space/manifest)
      => (:name "cl-stack" :description "Where the owner and the agents plan the cl-stack work."
-         :members ("owner" "claude-win" "guest") :experts ("librarian") :sections
-         ("plan" "collab/tasks" "release" "prompt" "result") :levels nil :derived nil)
+         :members ("owner" "claude-win" "guest") :experts ("librarian") :sections nil :levels nil
+         :relations nil :derived nil)
    (space:space-read s "guest" :plan)
      => space-forbidden: guest, read plan
         Decision: forbid.

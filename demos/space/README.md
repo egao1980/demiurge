@@ -20,7 +20,8 @@ a temporary directory first, so no journal file is left here.
 
 What to look for:
 
-1. The guest has no role: it reads `space/manifest` and nothing else.
+1. The guest has no role: it reads `space/manifest`, without the
+   sections it may not read, and nothing else.
 2. The owner plans, the agent adds tasks, the `union` merge rule keeps both, and
    the board knows who wrote what.
 3. The refusal names the operator rule that decided (`plan-is-the-owners`).

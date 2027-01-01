@@ -86,10 +86,13 @@ exit status."
 (defun call-with-http (function)
   (let* ((backend (event-backend-libuv:make-libuv-backend))
          (http-backend-async:*event-backend-maker* (lambda () backend))
-         (event-protocol:*event-backend* backend))
-    (event-protocol:with-event-loop-var ((event-protocol:make-event-loop backend))
-      (let ((http-protocol:*http-backend* (http-backend-async:make-async-backend)))
-        (funcall function)))))
+         (event-protocol:*event-backend* backend)
+         (loop (event-protocol:make-event-loop backend)))
+    (unwind-protect
+         (event-protocol:with-event-loop-var (loop)
+           (let ((http-protocol:*http-backend* (http-backend-async:make-async-backend)))
+             (funcall function)))
+      (event-protocol:close-event-loop backend loop))))
 
 (defun owner-call (&rest arguments)
   (call-with-http

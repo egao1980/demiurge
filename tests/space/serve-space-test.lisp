@@ -255,8 +255,7 @@ content, and true for an error result."
                            :test #'string=))))))))
 
 (deftest a-justification-does-not-name-a-hidden-section
-  "An entry a member may read can rest on one it may not. The manifest is left
-out: every member reads it, and it has the names of the declared sections."
+  "An entry a member may read can rest on one it may not."
   (with-served-space (s server)
     (let ((start (gethash "cursor" (call-as "owner" server "op" "watch" "timeout" 0 "after" 0)))
           (w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
@@ -268,15 +267,171 @@ out: every member reads it, and it has the names of the declared sections."
       (ok (equal '("collab/tasks")
                  (event-keys (call-as "claude-win" server "op" "watch" "timeout" 0 "after" start))))
       (dolist (call `(("list" "space" ,(space:space-name s))
+                      ("manifest")
                       ("read" "key" "collab/tasks")
                       ("read" "key" "collab/tasks" "workspace" ,w)
+                      ("read" "key" "space/manifest")
                       ("read" "key" "space/authors")
+                      ("history")
                       ("history" "key" "collab/tasks")
                       ("history" "key" "space/authors")
-                      ("watch" "timeout" 0 "after" ,start)))
+                      ("watch" "timeout" 0 "after" 0)))
         (let ((text (apply #'content-text "claude-win" server "op" call)))
           (ok (not (or (search "secrets" text) (search "hidden" text)))
               (format nil "~{~a~^ ~}" call)))))))
+
+(defparameter *manifest-with-ties*
+  (lines "[[section]]"
+         "key = \"total\""
+         "level = \"observation\""
+         "relation = \"total\""
+         ""
+         "[[section]]"
+         "key = \"secrets/sum\""
+         "level = \"hypothesis\""
+         "relation = \"hidden-sum\""
+         ""
+         "[[expert]]"
+         "name = \"total-maker\""
+         "kind = \"function\""
+         "function = \"manifest-test-list\""
+         "watch = [\"collab/tasks\", \"secrets/k\"]"
+         "section = \"total\""
+         ""
+         "[[expert]]"
+         "name = \"sum-of-secrets\""
+         "kind = \"function\""
+         "function = \"manifest-test-list\""
+         "watch = [\"secrets/k\"]"
+         "section = \"secrets/sum\""
+         "")
+  "Levels, relations, derived sections and experts that name sections under
+secrets/. The journal loses the name after one with \"secret\" in it
+(task-protocol#40), so what a test looks for comes first.")
+
+(defun call-with-manifest-space (function)
+  (space:register-expert-function "manifest-test-list" #'list)
+  (with-space-root (root)
+    (let ((s (served-space root :expert *manifest-with-ties*)))
+      (unwind-protect (funcall function s)
+        (space:close-space s)))))
+
+(defun manifests (server space member)
+  "The manifest as MEMBER gets it, a value for each way to it: (way . plist)."
+  (flet ((value (content) (read-from-string (gethash "value" content)))
+         (event-values (content)
+           (loop for event across (coerce (gethash "events" content) 'vector)
+                 when (equal "space/manifest" (gethash "key" event))
+                   collect (read-from-string (gethash "value" event)))))
+    (let ((w (gethash "workspace" (call-as member server "op" "fork")))
+          (rpc-protocol:*rpc-principal* member))
+      (append
+       (list (cons "space-read" (space:space-read space member :space/manifest))
+             (cons "op manifest" (value (call-as member server "op" "manifest")))
+             (cons "op read" (value (call-as member server "op" "read" "key" "space/manifest")))
+             (cons "op read in a fork"
+                   (value (call-as member server "op" "read" "key" "space/manifest"
+                                   "workspace" w)))
+             (cons "resource"
+                   (read-from-string
+                    (get-in (mcp:read-resource server (serve:section-uri space :space/manifest))
+                            "contents" 0 "text"))))
+       (loop for (way . call) in '(("history" "history")
+                                   ("history of the key" "history" "key" "space/manifest")
+                                   ("watch" "watch" "timeout" 0 "after" 0))
+             for values = (event-values (apply #'call-as member server "op" call))
+             do (ok values way)
+             append (loop for value in values collect (cons way value)))))))
+
+(deftest a-member-gets-a-manifest-of-what-it-may-read
+  (call-with-manifest-space
+   (lambda (s)
+     ;; the journal has two manifests
+     (space:close-space s)
+     (space:open-space s)
+     (let ((server (serve:make-space-server (list s)))
+           (whole (bb:read-section (space:space-board s) :space/manifest)))
+       (unwind-protect
+            (progn
+              (testing "the board has the whole one"
+                (ok (member "secrets/k" (getf whole :sections) :test #'string=))
+                (ok (= 2 (length (getf whole :derived))))
+                (ok (= 2 (length (getf whole :levels)) (length (getf whole :relations)))))
+              (testing "the owner too, in every way"
+                (loop for (way . manifest) in (manifests server s "owner")
+                      do (if (member way '("history" "history of the key" "watch") :test #'string=)
+                             (ok (and (member "secrets/k" (getf manifest :sections) :test #'string=)
+                                      (equal (getf whole :levels) (getf manifest :levels))
+                                      (equal (getf whole :derived) (getf manifest :derived)))
+                                 way)
+                             (ok (equal whole manifest) way))))
+              (testing "an agent does not see what is hidden from it"
+                (loop for (way . manifest) in (manifests server s "claude-win")
+                      do (ok (equal (list :name (space:space-name s)
+                                          :description (space:space-description s)
+                                          :members (getf whole :members)
+                                          :experts '("total-maker")
+                                          :sections '("collab/tasks" "plan" "prompt" "result" "total")
+                                          :levels '((:section "total" :level "observation"))
+                                          :relations '((:section "total" :relation "total" :fields nil))
+                                          :derived '((:section "total" :by "total-maker"
+                                                      :from ("collab/tasks"))))
+                                    manifest)
+                             way)))
+              (testing "nor in the text of an answer"
+                (dolist (call '(("manifest") ("read" "key" "space/manifest") ("history")
+                                ("watch" "timeout" 0 "after" 0)))
+                  (let ((text (apply #'content-text "claude-win" server "op" call)))
+                    (ok (not (or (search "secrets" text) (search "hidden-sum" text)))
+                        (first call)))))
+              (testing "a rule that came later holds for the old manifests"
+                (space:accept-policy
+                 s (policy:parse-policy
+                    '(defpolicy "no-plan" ()
+                      (forbid :id "no-plan" :action "read" :resource (:exact "plan")
+                              :when (role "agent"))
+                      (default (permit :id "rest")))))
+                (loop for (way . manifest) in (manifests server s "claude-win")
+                      do (ok (not (member "plan" (getf manifest :sections) :test #'string=)) way))))
+         (serve:stop-space-server server))))))
+
+(deftest an-expert-with-a-hidden-section-keeps-the-others
+  "A rules expert derives several sections: it is shown with those MEMBER may read."
+  (let ((manifest (space:manifest-for-member
+                   nil "m"
+                   '(:name "s" :experts ("rules" "hidden-rules") :sections ("in" "a" "b" "c")
+                     :derived ((:section "a" :by "rules" :from ("in" "b"))
+                               (:section "b" :by "rules" :from ("in" "b"))
+                               (:section "b" :by "hidden-rules" :from ("in"))))
+                   :readable-p (lambda (name) (string/= name "b")))))
+    (ok (equal '("rules") (getf manifest :experts)))
+    (ok (equal '("in" "a" "c") (getf manifest :sections)))
+    (ok (equal '((:section "a" :by "rules" :from ("in"))) (getf manifest :derived)))))
+
+(deftest a-member-with-no-rights-gets-a-manifest-without-sections
+  (call-with-manifest-space
+   (lambda (s)
+     (let ((manifest (space:manifest-for-member
+                      s "guest" (bb:read-section (space:space-board s) :space/manifest))))
+       (ok (equal (space:space-name s) (getf manifest :name)))
+       (dolist (key '(:sections :levels :derived :experts))
+         (ok (null (getf manifest key)) (string key)))))))
+
+(deftest a-merge-does-not-touch-the-manifest
+  "What a fork showed its maker does not get on the board."
+  (with-served-space (s server)
+    (let* ((board (space:space-board s))
+           (whole (bb:read-section board :space/manifest))
+           (w (gethash "workspace" (call-as "claude-win" server "op" "fork")))
+           (seen (gethash "value" (call-as "claude-win" server "op" "read" "key" "space/manifest"
+                                           "workspace" w))))
+      (ok (failed-p "claude-win" server "op" "write" "key" "space/manifest" "value" seen
+                    "workspace" w))
+      (call-as "claude-win" server "op" "write" "key" "collab/tasks" "value" "(\"a\")" "workspace" w)
+      (let ((text (content-text "claude-win" server "op" "merge" "workspace" w)))
+        (ok (not (search "secrets" text))))
+      (ok (equal '("a") (bb:read-section board :collab/tasks)))
+      (ok (equal whole (bb:read-section board :space/manifest))))))
 
 ;;; Watch and history
 

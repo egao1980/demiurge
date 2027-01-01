@@ -159,8 +159,18 @@ Section keys are keywords with a namespace before the first `/`:
 | `expert.<name>/` | that expert, undeclared keys allowed |
 
 `:space/manifest` is a plist with `:name :description :members :experts
-:sections` (names as strings, sections as lowercase key names, manifest order).
-Every member reads it.
+:sections :levels :relations :derived` (names as strings, sections as lowercase key names,
+manifest order). Every member reads it, and gets it **without the sections it may
+not read** (since 0.12.1, #84):
+
+- Those names are left out of `:sections`, `:levels`, `:relations`, `:derived` and the `:from`
+  of a derived section. A section the policy asks about is left out too.
+- An expert all of whose derived sections are left out is not in `:experts` either.
+- Who may read every section gets all of it. The names of the members, of the
+  other experts and the description are for everybody.
+- `space-read` gives that version. The board itself has the whole one, for code
+  of the instance that reads it with `read-section`.
+  `(manifest-for-member space member manifest)` makes the one from the other.
 
 - `(space-read space member key &key default)` → the value. Goes through the gate.
 - `(space-write space member key value &key support)` → the stored value. Goes through the
@@ -291,13 +301,14 @@ Layers, outer first. An inner layer only tightens.
    With no `[policy]` table the built-in operator policy applies: `owner`
    (permit when `(role owner)`), `manifest-readable`, default `no-operator-rule`
    (forbid). So a space with no rules is the owner's, and a member with a role
-   and no rule gets nothing but the manifest.
+   and no rule gets nothing but the manifest, without sections.
 3. **accepted policies**, in the order accepted, each under its own name.
 
 `(space-policy space)` is the layered policy; its first two layers are named
 `"instance"` and `"operator"`.
 
-Fail closed: a member with no role reads `:space/manifest` and nothing else. In
+Fail closed: a member with no role reads `:space/manifest`, without sections, and
+nothing else. In
 a named space a member with no role and no grant gets no tools.
 
 ## 6. Conditions and restarts
