@@ -37,11 +37,27 @@
 (defvar *operation-catalogue* nil
   "Catalogue bound while a capability tool handler runs.")
 
+(defclass operation-tool (agent:function-tool)
+  ((effects :initarg :effects :reader %operation-tool-effects
+            :documentation "What the operation declares, as a
+DEMIURGE/SPACE:TOOL-EFFECTS list."))
+  (:documentation "The function tool of a capability operation."))
+
+(defun %operation-effects (op)
+  "The effect class of OP as DEMIURGE/SPACE:TOOL-EFFECTS. A class a space does not
+know counts as not declared."
+  (let* ((class (cap:capability-operation-effect-class op))
+         (effects (if (listp class) class (list class))))
+    (and (typep effects 'demiurge/space:tool-effects)
+         effects)))
+
 (defun %op-function-tool (capability op &optional catalogue)
   (let ((op-name (cap:capability-operation-name op)))
-    (agent:make-function-tool
+    (make-instance
+     'operation-tool
      :name (%tool-name-for (cap:capability-name capability) op-name)
      :description (or (cap:capability-operation-doc op) "")
+     :effects (%operation-effects op)
      ;; its name, and "*": what the operation touches is the capability's to
      ;; know, so a deny rule on a specific resource asks
      :permission-resources (constantly

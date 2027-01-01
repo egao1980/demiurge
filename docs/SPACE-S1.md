@@ -396,12 +396,14 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - A lock against two processes opening one journal: S2.
 - Approvals as board sections: S2.
 - The merge rule on raw writes: the interceptor cannot change a value.
-- Checking a tool call again when the expert makes it: the tool handler does
-  not know the space or the member. S2, with ask on a tool call.
+- Checking a tool call again when the expert makes it: done for function tools
+  with [S5g](SPACE-S5G.md). Tools of an MCP or skill source are still checked
+  only when offered.
 - Surviving a crash between a raw write and its author record: the record is
   written when the acting form ends.
-- Provenance past the author (request id, tool, arguments, hash): needs author
-  metadata on the journal event of blackboard-journal.
+- Provenance of a section past its author (request id, tool, arguments, hash):
+  needs metadata on the journal event of blackboard-journal. Tool calls have
+  it: [S5g](SPACE-S5G.md).
 - Rules over `arguments`, permission resources of tools: no S1 rule needs them.
 - "On whose behalf a harness acts" fact: S4.
 - Finding a space in `<data-dir>/spaces/<name>/` by name: `open-space` takes a

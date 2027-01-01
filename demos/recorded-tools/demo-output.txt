@@ -1,0 +1,50 @@
+
+1. Calls through the space are recorded
+   [text/word-count runs]
+   worker counts the words => 6
+   [ci/run-tests runs]
+   worker runs the tests => "1 failed"
+   [ci/run-tests runs]
+   worker runs them again => "all passed"
+   The record:
+   (PURE)  worker       text/word-count    (:TEXT "to be or not to be")
+      => 6  sha256 e7f6c011776e...
+   (RUNS)  worker       ci/run-tests       (:SYSTEM "demiurge")
+      => "1 failed"  sha256 75cf5702b90f...
+   (RUNS)  worker       ci/run-tests       (:SYSTEM "demiurge")
+      => "all passed"  sha256 e42c3f861559...
+
+2. Closed, opened, and the same work replayed: no tool runs
+   worker counts the words => 6 (from the record)
+   worker runs the tests => "1 failed" (from the record)
+   worker runs them again => "all passed" (from the record)
+   owner counts the same words => 6 (from the record)
+   Tools that ran: 0. Calls in the record: 3.
+
+3. What the record does not have
+   [text/word-count runs]
+   a pure tool, new words => 2
+   ci/run-tests: The record of space "recorded-tools" has no call of ci/run-tests that answers this one, and the tool is not run again.
+   with the restart USE-VALUE => "assume it passed"
+
+4. One request id, one effect
+   [chat/post runs]
+   post => "posted, idempotency key announce-0.7.0"
+   the same request again => "posted, idempotency key announce-0.7.0" (from the record)
+   The request id "announce-0.7.0" of a call of chat/post belongs to another call or to one that is still running.
+
+5. A failure is recorded too
+   [chat/post runs]
+   simple-error: the chat server is down
+   recorded-tool-error: The recorded call of chat/post failed: the chat server is down
+
+6. The gate decides each call, in a replay too
+   worker may not call chat/post
+
+7. Who posted what?
+   (WRITES NETWORK)  owner        chat/post          (:TEXT "0.7.0 is out")
+      => "posted, idempotency key announce-0.7.0"  sha256 d2ba1f9fcc59...
+   (WRITES NETWORK)  owner        chat/post          (:TEXT "hello")
+      => failed: the chat server is down
+
+Done.

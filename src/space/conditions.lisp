@@ -98,3 +98,33 @@
                      (section-schema-error-key c)
                      (section-schema-error-schema c)
                      (section-schema-error-value c)))))
+
+(define-condition tool-call-not-recorded (space-error)
+  ((tool :initarg :tool :reader tool-call-not-recorded-tool)
+   (call :initarg :call :initform nil :reader tool-call-not-recorded-call))
+  (:documentation "A tool with effects, or none declared, would have to run to
+answer a call from the record. CALL is the record of it when there is one that
+does not hold the result.")
+  (:report (lambda (c s)
+             (format s "The record of ~a has no ~:[call~;result for a call~] of ~a that answers this one, and the tool is not run again."
+                     (%space-label (space-error-space c))
+                     (tool-call-not-recorded-call c)
+                     (tool-call-not-recorded-tool c)))))
+
+(define-condition recorded-tool-error (space-error)
+  ((call :initarg :call :reader recorded-tool-error-call))
+  (:documentation "The record answers a call with the failure of the tool.")
+  (:report (lambda (c s)
+             (format s "The recorded call of ~a failed: ~a"
+                     (tool-call-tool (recorded-tool-error-call c))
+                     (tool-call-error (recorded-tool-error-call c))))))
+
+(define-condition tool-request-conflict (space-error)
+  ((tool :initarg :tool :reader tool-request-conflict-tool)
+   (request-id :initarg :request-id :reader tool-request-conflict-request-id))
+  (:documentation "A request id was used for another call, or the call it was used
+for still runs.")
+  (:report (lambda (c s)
+             (format s "The request id ~s of a call of ~a belongs to another call or to one that is still running."
+                     (tool-request-conflict-request-id c)
+                     (tool-request-conflict-tool c)))))

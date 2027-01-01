@@ -128,6 +128,32 @@
    #:function-ks-function
    #:function-ks-watch
    #:function-ks-result-key
-   #:section-derived-by)
+   #:section-derived-by
+   ;; recorded tool calls and their replay (docs/SPACE-S5G.md)
+   #:space-call-tool
+   #:space-tool-calls
+   #:with-tool-replay
+   #:call-with-tool-replay
+   #:tool-effects
+   #:tool-call
+   #:tool-call-request-id
+   #:tool-call-author
+   #:tool-call-tool
+   #:tool-call-arguments
+   #:tool-call-effects
+   #:tool-call-result
+   #:tool-call-result-hash
+   #:tool-call-result-kept-p
+   #:tool-call-error
+   #:tool-call-time
+   #:tool-call-not-recorded
+   #:tool-call-not-recorded-tool
+   #:tool-call-not-recorded-call
+   #:recorded-tool-error
+   #:recorded-tool-error-call
+   #:tool-request-conflict
+   #:tool-request-conflict-tool
+   #:tool-request-conflict-request-id
+   #:run-tool)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
