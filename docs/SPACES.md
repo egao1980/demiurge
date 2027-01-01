@@ -269,7 +269,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S1 | #44 | `demiurge/space`: manifest, `load-space` / `open-space`, persistent board, members, the gate on `policy-protocol`, fail closed; `run-expert` on an anonymous space | B1 | done, 0.5.0; expert writes gated in 0.5.1 (#67); reopen loses no write in 0.6.1 (#72) |
 | S2 | #45 | MCP tool `space`, approvals as sections, gated tool calls, serving; section tools and the board proxy in `blackboard-wire` (blackboard-wire#4) | S1 | done, 0.9.0; blackboard-wire 0.2.0 |
 | S3 | #46 | `demiurge/collab` step A: the collab tool on a space | S1, C1 | done, 0.10.0 |
-| S4 | #47 | harness protocol; `native` and `acp` | S1 | in progress |
+| S4 | #47 | harness protocol; `native` and `acp` | S1 | done, 0.20.0 |
 | S5a | #59 | `function` experts and derived sections; the expert kind is honoured | S1 | done, 0.6.0 |
 | S5b | #60 | entry origin, justification and support links | S5a | done, 0.8.0 |
 | S5c | #61 | `rules` experts: Datalog over section facts, with retraction | S5b | done, 0.12.0 |
