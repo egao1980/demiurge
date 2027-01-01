@@ -4,7 +4,7 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   ;; No dependency on the core "demiurge" system: the core depends on this one.
-  :depends-on ((:version "blackboard-protocol" "0.5.0")
+  :depends-on ((:version "blackboard-protocol" "0.6.0")
                "blackboard-journal"
                (:version "task-protocol" "0.9.1")
                (:version "task-backend-sql" "0.3.1")
@@ -38,7 +38,7 @@
   :license "MIT"
   :depends-on ("demiurge/space"
                (:version "policy-protocol" "0.9.0")
-               "blackboard-protocol"
+               (:version "blackboard-protocol" "0.6.0")
                "blackboard-journal"
                (:version "capability-protocol" "0.6.0")
                (:version "ai-agent-protocol" "0.29.0")
@@ -321,7 +321,8 @@
                (:file "manifest-test")
                (:file "gate-test")
                (:file "board-test")
-               (:file "expert-test"))
+               (:file "expert-test")
+               (:file "write-gate-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

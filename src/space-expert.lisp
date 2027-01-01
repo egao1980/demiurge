@@ -11,12 +11,16 @@ space expert that registered the KS on that board. Shared with KSAR worker
 threads: do not rebind.")
 
 (defun %ks-owner (blackboard ks)
-  "The member name and the domain of the space expert that registered KS on
-BLACKBOARD, or NIL."
-  (let ((row (bt2:with-lock-held (*board-experts-lock*)
-               (cdr (assoc (bb:ks-name ks)
-                           (gethash (bb:find-root-bb blackboard) *board-experts*)
-                           :test #'equal)))))
+  "The member name and the domain of the space expert KS runs for on
+BLACKBOARD: the expert this thread acts as (%BIND-SPACE-EXPERT), which also
+covers a knowledge source run by a wrapper registered under another name;
+else the expert that registered a knowledge source of its name; or NIL."
+  (let* ((rows (bt2:with-lock-held (*board-experts-lock*)
+                 (gethash (bb:find-root-bb blackboard) *board-experts*)))
+         (space (and rows (demiurge/space:board-space blackboard)))
+         (acting (and space (demiurge/space:space-acting-member space)))
+         (row (or (and acting (cdr (find acting rows :key #'cadr :test #'equal)))
+                  (cdr (assoc (bb:ks-name ks) rows :test #'equal)))))
     (values (car row) (cdr row))))
 
 (defun %note-ks-owner (blackboard ks member domain)
@@ -35,6 +39,27 @@ BLACKBOARD, or NIL."
             (setf (gethash root *board-experts*) rest)
             (remhash root *board-experts*))
         (mapcar #'car mine)))))
+
+(defun %bind-space-expert (handler)
+  "Have the KSAR handler HANDLER act as the space expert that registered the
+activation's knowledge source, on the worker thread: what it writes to the
+board of a named space is the expert's. KSAR workers do not inherit specials,
+so the binding is made here and not around the scheduler. An activation of a
+knowledge source no expert registered acts as nobody."
+  (and handler
+       (lambda (board ksar)
+         (let* ((space (demiurge/space:board-space board))
+                (member (and space
+                             (not (demiurge/space:space-anonymous-p space))
+                             (car (cdr (assoc (bb:ksar-watcher-id ksar)
+                                              (bt2:with-lock-held (*board-experts-lock*)
+                                                (gethash (bb:find-root-bb board)
+                                                         *board-experts*))
+                                              :test #'equal))))))
+           (if member
+               (demiurge/space:call-with-space-expert
+                space member (lambda () (funcall handler board ksar)))
+               (funcall handler board ksar))))))
 
 ;;; What a knowledge source is offered
 

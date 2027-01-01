@@ -99,11 +99,12 @@
       handler))
 
 (defmethod bb:enqueue-ksar :around (bb ksar)
-  "Bind *CURRENT-KSAR* and the captured request-session on the worker."
+  "Bind *CURRENT-KSAR*, the captured request-session and the space expert
+(%BIND-SPACE-EXPERT) on the worker."
   (let ((inner (bb:ksar-handler ksar)))
     (when inner
       (setf (bb:ksar-handler ksar)
-            (%bind-current-ksar (%bind-request-session inner)))))
+            (%bind-current-ksar (%bind-request-session (%bind-space-expert inner))))))
   (call-next-method))
 
 (defmethod bb:enqueue-ksar :after (bb ksar)

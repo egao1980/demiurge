@@ -107,6 +107,11 @@
    #:space-read
    #:space-write
    #:section-author
+   ;; acting as a member: raw board writes go through the gate too
+   #:with-space-member
+   #:call-with-space-member
+   #:call-with-space-expert
+   #:space-acting-member
 
    ;; experts
    #:start-expert

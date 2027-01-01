@@ -60,6 +60,14 @@
    (board :initform nil :accessor %space-board)
    (connection :initform nil :accessor %space-connection)
    (started :initform '() :accessor %space-started)
+   ;; Authors of raw board writes the gate let through, newest first, as
+   ;; (section-name . member-name), until they are written to the board. The
+   ;; gate runs with the board's lock held and may not write the board.
+   (pending-authors :initform '() :accessor %space-pending-authors)
+   (pending-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space pending authors")
+                 :reader %space-pending-lock)
+   (authors-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space authors")
+                 :reader %space-authors-lock)
    (lock :initform (bordeaux-threads-2:make-recursive-lock :name "demiurge/space")
          :reader %space-lock))
   (:documentation "A named place where members and experts work on one board."))
