@@ -70,7 +70,8 @@
                      (getf prepared :context) (copy-seq context)
                      (getf prepared :turn) turn
                      (getf prepared :tools)
-                     (%offered-tools (getf request :ks) space *turn-members* (getf request :tools)))
+                     (%offered-tools (getf request :ks) space *turn-members* (getf request :tools)
+                                     :acp (typep harness 'acp-harness)))
                (flet ((dispatch ()
                         (call-next-method harness space expert prepared :on-event on-event)))
                  (multiple-value-prog1

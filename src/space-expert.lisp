@@ -204,15 +204,15 @@ replayed (docs/SPACE-S5G.md)."
                 (*turn-tool-filter* #'offered))
             (funcall function))))))
 
-(defun %offered-tools (ks space members tools)
+(defun %offered-tools (ks space members tools &key acp)
   "TOOLS narrowed to what KS is offered on BLACKBOARD: what its own tool
 grants name and what the gate of the board's space does not forbid its member
-to call. In a space each call is put to the gate again. In a named space the
+to call. In a space each call is put to the gate again. For ACP or a named space the
 calls of a function tool are also recorded; those of an asynchronous tool and of
 a tool source (GATED-TOOL-SOURCE) are not."
   (let* ((member (car members))
          (parent *turn-tool-filter*)
-         (record-p (and space (not (demiurge/space:space-anonymous-p space)))))
+         (record-p (and space (or acp (not (demiurge/space:space-anonymous-p space))))))
     (flet ((offered-p (tool)
              (let ((name (llm:llm-tool-name tool)))
                (and (or (null parent) (funcall parent name))

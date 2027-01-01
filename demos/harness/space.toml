@@ -1,0 +1,13 @@
+[space]
+name = "harness-demo"
+
+[[member]]
+name = "reviewer"
+kind = "agent"
+roles = ["owner"]
+
+[[section]]
+key = "plan"
+
+[policy]
+rules = "review.policy"
