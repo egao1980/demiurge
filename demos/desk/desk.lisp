@@ -288,10 +288,20 @@ the desk has forty entries."
   "The line of the terminal that has TEXT."
   (find-if (lambda (line) (search text line)) (screen seat)))
 
+(defun steady-screen (seat)
+  "The screen of SEAT once it has not changed for a moment. Entries that arrive move the rows."
+  (loop with last = (screen seat)
+        repeat 50
+        do (sleep 0.2)
+           (let ((now (screen seat)))
+             (when (equal now last) (return now))
+             (setf last now))
+        finally (return last)))
+
 (defun click (seat text)
-  "The mouse on TEXT, once it is there."
+  "The mouse on TEXT, once it is there and stays where it is."
   (shows seat text)
-  (loop for line in (screen seat)
+  (loop for line in (steady-screen seat)
         for row from 0
         for col = (search text line)
         when col return (terminal:tui-click (seat-tui seat) (1+ col) row)))

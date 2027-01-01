@@ -29,9 +29,13 @@
                   :test #'string=)))
 
 (defun open-entry (desk row text)
-  "The owner clicks on ROW of the board and waits for its details, which have TEXT."
-  (click (desk-terminal desk) row)
-  (shows (desk-terminal desk) text))
+  "The owner clicks on ROW of the board and waits for its details, which have TEXT. A row that
+moved under the mouse is clicked again, as a person does."
+  (let ((owner (desk-terminal desk)))
+    (loop repeat 5
+          do (click owner row)
+             (when (terminal:tui-wait-for (seat-tui owner) text :timeout 3) (return t))
+          finally (shows owner text))))
 
 (defun the-desk-opens (desk)
   (open-desk desk)
