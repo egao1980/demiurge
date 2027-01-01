@@ -35,10 +35,11 @@ rebound.")
 
 (defvar *writers* '()
   "Who this thread writes as, newest first: entries (SPACE KIND . MEMBER).
-KIND is :INSTANCE (the instance's own writes; not asked at the gate) or
-:MEMBER (asked at the gate; an expert too). A thread with no entry for a space
-writes as nobody. Bound per thread: a KSAR worker does not see the binding of
-the thread that runs the scheduler.")
+KIND is :INSTANCE (the instance's own writes; not asked at the gate), :DECIDED
+(a write of MEMBER the gate has let through already) or :MEMBER (asked at the
+gate; an expert too). A thread with no entry for a space writes as nobody.
+Bound per thread: a KSAR worker does not see the binding of the thread that
+runs the scheduler.")
 
 (defun %writer (space)
   (cdr (assoc space *writers* :test #'eq)))
@@ -56,10 +57,8 @@ CALL-WITH-SPACE-EXPERT), or NIL."
          (%member-name (cdr writer)))))
 
 (defun %call-as (space kind member function)
-  (unwind-protect
-       (let ((*writers* (acons space (cons kind member) *writers*)))
-         (funcall function))
-    (%flush-authors space)))
+  (let ((*writers* (acons space (cons kind member) *writers*)))
+    (funcall function)))
 
 (defun call-with-space-member (space member function)
   "Call FUNCTION with this thread acting as MEMBER (a member or a name) in
@@ -103,7 +102,12 @@ expert already did is not done again."
         (blackboard-journal:replay-blackboard journal :blackboard board
                                                       :task-id task-id
                                                       :agenda nil))
-      (blackboard-journal:enable-blackboard-journal board journal :task-id task-id))))
+      (blackboard-journal:enable-blackboard-journal
+       board journal
+       :task-id task-id
+       :metadata (lambda (written changes)
+                   (declare (ignore written))
+                   (%write-metadata space changes))))))
 
 (defun %manifest-section (space)
   (list :name (space-name space)
@@ -112,6 +116,10 @@ expert already did is not done again."
         :experts (mapcar #'expert-entry-name (space-experts space))
         :sections (mapcar (lambda (section) (%lower (section-key section)))
                           (space-sections space))
+        :levels (loop for section in (space-sections space)
+                      when (section-level section)
+                        collect (list :section (%lower (section-key section))
+                                      :level (section-level section)))
         :derived (mapcar (lambda (expert)
                            (list :section (%lower (expert-entry-section expert))
                                  :by (expert-entry-name expert)
@@ -134,8 +142,6 @@ expert already did is not done again."
           (setf (%space-started space) '()
                 (%space-connection space) nil
                 (%space-board space) nil)
-          (bordeaux-threads-2:with-lock-held ((%space-pending-lock space))
-            (setf (%space-pending-authors space) '()))
           (when board
             (%forget-board-space board)
             (blackboard-journal:disable-blackboard-journal board))
@@ -201,8 +207,7 @@ fails to start the space is left closed and the condition goes on."
 Closing a closed space does nothing."
   (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
     (when (space-open-p space)
-      (unwind-protect (%flush-authors space)
-        (%teardown space))))
+      (%teardown space)))
   space)
 
 (defun run-space (space &key timeout)
@@ -239,48 +244,6 @@ every section counts as declared and every tool as granted."
 
 ;;; Reading and writing through the gate
 
-(defparameter *authors-key* :space/authors
-  "The instance's section that holds who wrote each section last: an alist
-from the section name to the member name.")
-
-(defun section-author (space key)
-  "The name of the member who wrote or removed the section KEY last, or NIL."
-  (let ((board (%require-open space))
-        (name (%lower key)))
-    (bordeaux-threads-2:with-lock-held ((%space-authors-lock space))
-      (cdr (or (bordeaux-threads-2:with-lock-held ((%space-pending-lock space))
-                 (assoc name (%space-pending-authors space) :test #'string=))
-               (assoc name (blackboard-protocol:read-section board *authors-key*)
-                      :test #'string=))))))
-
-(defun %note-author (space name member)
-  "Keep MEMBER as the author of the section NAME until %FLUSH-AUTHORS."
-  (bordeaux-threads-2:with-lock-held ((%space-pending-lock space))
-    (push (cons name member) (%space-pending-authors space))))
-
-(defun %take-pending-authors (space)
-  "The authors kept by %NOTE-AUTHOR, oldest first; none are kept after."
-  (bordeaux-threads-2:with-lock-held ((%space-pending-lock space))
-    (prog1 (reverse (%space-pending-authors space))
-      (setf (%space-pending-authors space) '()))))
-
-(defun %flush-authors (space &optional more)
-  "Write the authors kept for SPACE, then MORE (entries (name . member),
-oldest first), to the authors section of its board. Nothing when SPACE is
-closed."
-  (let ((board (%space-board space)))
-    (when board
-      (bordeaux-threads-2:with-lock-held ((%space-authors-lock space))
-        (let ((new (append (%take-pending-authors space) more)))
-          (when new
-            (let ((authors (blackboard-protocol:read-section board *authors-key*)))
-              (loop for (name . member) in new
-                    do (setf authors
-                             (acons name member
-                                    (remove name authors :key #'car :test #'string=))))
-              (%as-instance (space)
-                (blackboard-protocol:write-section board *authors-key* authors)))))))))
-
 ;;; The gate on raw writes: the section-write interceptor of the board.
 
 (defvar *nobody* (make-instance 'space-member :name "(no member)" :kind :unknown)
@@ -303,14 +266,15 @@ closed."
 (defun %gate-changes (space changes)
   "Decide one update of the board of SPACE for who this thread writes as.
 Runs inside the write, with the board's lock held: it reads and writes no
-section. The instance's own writes pass. A member's are asked at the gate
-(action write, the section's name), a removal too; an expert is a member, and
-no member is a member with no role. A value for a declared section is checked
-against its schema. A refusal leaves by a non-local exit and nothing of the
-update is written."
+section. The instance's own writes pass, and one that is decided. A member's
+are asked at the gate (action write, the section's name), a removal too; an
+expert is a member, and no member is a member with no role. A value for a
+declared section is checked against its schema. A refusal leaves by a non-local
+exit and nothing of the update is written. The journal comes after the gate and
+records the author with the write (%WRITE-METADATA)."
   (let* ((writer (%writer space))
          (member (cdr writer)))
-    (unless (eq (car writer) :instance)
+    (unless (member (car writer) '(:instance :decided))
       (dolist (change changes)
         (let ((name (%change-name change)))
           (require-space-permission space (or member *nobody*) :write name)
@@ -320,10 +284,7 @@ update is written."
                 (%check-section-schema
                  space section
                  (blackboard-protocol:section-change-key change)
-                 (blackboard-protocol:section-change-value change)))))))
-      (when member
-        (dolist (change changes)
-          (%note-author space (%change-name change) (%member-name member)))))))
+                 (blackboard-protocol:section-change-value change))))))))))
 
 (defun space-read (space member key &key default)
   "The value of the section KEY of SPACE, read as MEMBER; DEFAULT when the
@@ -333,11 +294,15 @@ section is not bound. Goes through the gate."
     (require-space-permission space member :read name)
     (blackboard-protocol:read-section board (%section-keyword name) :default default)))
 
-(defun space-write (space member key value)
+(defun space-write (space member key value &key support)
   "Write VALUE to the section KEY of SPACE as MEMBER: the gate, the merge rule
-of the section, the schema check on the merged value, the write, the author.
-Returns the stored value. A value that fails the schema signals
-SECTION-SCHEMA-ERROR and nothing is written."
+of the section, the schema check on the merged value, the write and its author
+in one event. Returns the stored value. A value that fails the schema signals
+SECTION-SCHEMA-ERROR and nothing is written.
+
+SUPPORT is a list of section keys: the entries MEMBER names as what supports
+this one (ENTRY-JUSTIFICATION). MEMBER must be allowed to read them. One that is
+not on the board signals INVALID-SUPPORT; CONTINUE writes without it."
   (let ((name (%lower key)))
     (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
       (let ((board (%require-open space)))
@@ -351,9 +316,15 @@ SECTION-SCHEMA-ERROR and nothing is written."
                            value)))
           (when section
             (%check-section-schema space section keyword stored))
-          ;; decided and checked above: the board write is the instance's,
-          ;; so the gate on raw writes does not ask again
-          (%as-instance (space)
-            (blackboard-protocol:write-section board keyword stored))
-          (%flush-authors space (list (cons name (%member-name member))))
+          (let* ((references (%check-support space member name support))
+                 (grounds (and references (list :support references))))
+            ;; decided and checked above: the gate on raw writes does not ask
+            ;; again
+            (let ((*grounds* (cons name grounds)))
+              (%call-as space :decided member
+                        (lambda ()
+                          (blackboard-protocol:write-section board keyword stored))))
+            (when (space-anonymous-p space)
+              (%note-metadata-aside space name
+                                    (%metadata space (%member-name member) grounds))))
           stored)))))

@@ -52,6 +52,7 @@ checked and kept on the space object; nothing is parsed and dropped.
 | `[[section]]` | `key` (required) | `section-key` | keyword, e.g. `:collab/tasks` | declared section |
 | | `schema` | `section-schema` | registered name, default `"any"` | checked on every write |
 | | `merge` | `section-merge` | registered name, default `"overwrite"` | applied on every write |
+| | `level` | `section-level` | string or nil | shown in `:space/manifest` and the justification ([S5b](SPACE-S5B.md)) |
 | `[[expert]]` | `name` (required) | `expert-entry-name` | string | member name of the expert |
 | | `kind` (required) | `expert-entry-kind` | keyword | picks the `start-expert` method |
 | | `roles` | `expert-entry-roles` | list of strings | roles of the expert as a member |
@@ -159,12 +160,13 @@ Section keys are keywords with a namespace before the first `/`:
 Every member reads it.
 
 - `(space-read space member key &key default)` → the value. Goes through the gate.
-- `(space-write space member key value)` → the stored value. Goes through the
+- `(space-write space member key value &key support)` → the stored value. Goes through the
   gate, applies the merge rule of the section, checks the schema on the merged
   value, writes, records the author. A value that fails the schema signals
   `section-schema-error` (key, value, schema name) and nothing is written.
 - `(section-author space key)` → name of the member who wrote or removed the
-  section last, or nil.
+  section last, or nil. Where the entry came from and what it rests on:
+  `entry-justification`, [S5b](SPACE-S5B.md).
 
 `member` is a member object or a name. `key` is a keyword or a string. A closed
 space signals `space-not-open`.
@@ -199,11 +201,9 @@ The write is decided for the member the writing thread acts as:
   sees a write and cannot change it, so a raw write stores what it is given
   (or what the `:merge-fn` of `write-section` makes of it). The merge rule of
   the manifest is `space-write`'s.
-- The member is recorded as the author. The record is written to the board
-  when the `with-space-member` form ends; `section-author` is right at once.
-- The instance's own writes pass: `:space/manifest`, the author record, the
-  replay on open. `space-write` asks once, itself, and its board write is the
-  instance's: no second question, one author record.
+- The member is recorded as the author, in the journal event of the write.
+- The instance's own writes pass: `:space/manifest` and the replay on open.
+  `space-write` asks once, itself: its board write is not a second question.
 - The binding is the thread's, and is per space. A knowledge source runs on a
   worker thread and does not see a binding made around `run-space`: bind
   inside it.
@@ -399,11 +399,9 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - Checking a tool call again when the expert makes it: done for function tools
   with [S5g](SPACE-S5G.md). Tools of an MCP or skill source are still checked
   only when offered.
-- Surviving a crash between a raw write and its author record: the record is
-  written when the acting form ends.
-- Provenance of a section past its author (request id, tool, arguments, hash):
-  needs metadata on the journal event of blackboard-journal. Tool calls have
-  it: [S5g](SPACE-S5G.md).
+- Provenance of a section past its author, origin and support
+  ([S5b](SPACE-S5B.md)): which request or tool call it came from. Tool calls
+  have their own record: [S5g](SPACE-S5G.md).
 - Rules over `arguments`, permission resources of tools: no S1 rule needs them.
 - "On whose behalf a harness acts" fact: S4.
 - Finding a space in `<data-dir>/spaces/<name>/` by name: `open-space` takes a
@@ -433,12 +431,8 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
   tool name carries today.
 - A member has an own namespace too (`member.<name>/`), not only an expert.
 - One `approve` restart instead of approval sections; not approving is denying.
-- The author of a write is recorded beside the board write event, not in it:
-  the blackboard-journal event has no place for it yet.
 - An anonymous space treats every section as declared and every tool as
   granted, so a bare domain behaves as before. Its board has no gate on raw
   writes.
 - The merge rule of a section applies to `space-write` only, not to a raw
   board write.
-- The author of a raw write is written to the board when the acting form
-  ends, not with the write.

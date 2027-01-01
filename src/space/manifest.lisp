@@ -16,7 +16,8 @@
     ("section" :many
      (("key" string t :min-length 1)
       ("schema" string nil)
-      ("merge" string nil)))
+      ("merge" string nil)
+      ("level" string nil :min-length 1)))
     ("expert" :many
      (("name" string t :min-length 1)
       ("kind" string t :min-length 1)
@@ -130,7 +131,8 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
            (unless (find-merge-rule merge)
              (%manifest-error path "section ~s: no merge rule is registered as ~s" name merge))
         collect (make-instance 'space-section :key (%keyword name)
-                                              :schema schema :merge merge)))
+                                              :schema schema :merge merge
+                                              :level (getf entry :level))))
 
 (defun %make-experts (entries)
   (loop for entry in entries

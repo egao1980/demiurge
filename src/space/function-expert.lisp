@@ -22,16 +22,22 @@ writes the result to its result key."))
 
 (defun %inputs (ks board)
   "The values of the watched sections of KS on BOARD, all read at one moment.
-Second value: are they all there?"
-  (blackboard-protocol:update-sections
-   board
-   (lambda (sections)
-     (if (every (lambda (key) (blackboard-protocol:section-bound-p sections key))
-                (function-ks-watch ks))
-         (values (mapcar (lambda (key) (blackboard-protocol:read-section sections key))
-                         (function-ks-watch ks))
-                 t)
-         (values '() nil)))))
+Second value: are they all there? Third: references to them, (ENTRY EVENT)."
+  (let ((watch (function-ks-watch ks)))
+    (blackboard-protocol:update-sections
+     board
+     (lambda (sections)
+       (if (every (lambda (key) (blackboard-protocol:section-bound-p sections key))
+                  watch)
+           (values (mapcar (lambda (key) (blackboard-protocol:read-section sections key))
+                           watch)
+                   t
+                   (mapcar (lambda (key)
+                             (list (%lower key)
+                                   (values (blackboard-journal:section-last-event
+                                            board key))))
+                           watch))
+           (values '() nil '()))))))
 
 (defun %compute (ks inputs)
   (let ((function (find-expert-function (function-ks-function ks))))
@@ -57,20 +63,26 @@ Second value: are they all there?"
   "Bring the derived section of KS up to date. It is removed when an input is
 missing and when the function or the write of its value fails: a derived
 section never holds a value its inputs do not give. An EQUAL value is not
-written again, so what is derived from it does not run."
-  (let ((key (function-ks-result-key ks)))
+written again, so what is derived from it does not run; it is justified by the
+inputs that gave it now."
+  (let* ((key (function-ks-result-key ks))
+         (name (%lower key)))
     (flet ((withdraw ()
              (when (blackboard-protocol:section-bound-p board key)
                (blackboard-protocol:remove-section board key))))
-      (multiple-value-bind (inputs present) (%inputs ks board)
+      (multiple-value-bind (inputs present references) (%inputs ks board)
         (if (not present)
             (withdraw)
-            (let ((derived nil))
+            (let ((derived nil)
+                  (grounds (list :from references)))
               (unwind-protect
                    (let ((value (%compute ks inputs)))
-                     (unless (and (blackboard-protocol:section-bound-p board key)
-                                  (equal value (blackboard-protocol:read-section board key)))
-                       (blackboard-protocol:write-section board key value))
+                     (if (and (blackboard-protocol:section-bound-p board key)
+                              (equal value (blackboard-protocol:read-section board key)))
+                         (%justify (%derived-ks-space ks) name
+                                   (blackboard-protocol:ks-name ks) grounds)
+                         (let ((*grounds* (cons name grounds)))
+                           (blackboard-protocol:write-section board key value)))
                      (setf derived t))
                 (unless derived
                   ;; an expert the policy does not let write may not remove
