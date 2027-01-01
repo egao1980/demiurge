@@ -272,7 +272,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S5b | #60 | entry origin, justification and support links | S5a | done, 0.8.0 |
 | S5c | #61 | `rules` experts: Datalog over section facts, with retraction | S5b | done, 0.12.0 |
 | S5d | #62 | the control board: strategy, focus, handoff and rating as sections | S5c | done, 0.14.0; blackboard-protocol 0.8.0 |
-| S5e | #63 | impasses and subgoal workspaces | S5d | in progress |
+| S5e | #63 | impasses and subgoal workspaces | S5d | done, 0.15.0; blackboard-protocol 0.9.0 |
 | S5f | #64 | propose and verify: checkers on sections | S5b | done, 0.13.0 |
 | S5g | #65 | recorded tool calls and replay of pure tools | S5a | done, 0.7.0 |
 | S6 | #49 | the console app | S2 | open |
@@ -294,7 +294,7 @@ Follow-ups split off the finished slices, each its own queue item:
 - Checkers: ask an agent expert again with the counterexample (#92).
 - Smaller: the session name of an expert's run (#71); a revised knowledge source loses its tool grants (#69); `parse-expert-config` on a TOML string on Windows (#68); a collab test that never reaches the merge (#91).
 
-Open design point: stale entries are computed on request (`stale-entries`), not marked on the board, so an expert cannot watch for them. To be decided with S5e.
+Stale entries are computed on request (`stale-entries`), not marked on the board. S5e did not need to watch them: after a write, once nothing else waits, the instance looks for impasses itself. Still open, for the owner: a goal that is present but stale counts as reached (`docs/SPACE-S5E.md`). Follow-ups of S5e: derived sections recomputed inside an impasse's workspace (#100); working an impasse over the MCP tool `space` (#101).
 
 The first useful state is S1 + S2 + S3: one instance, one space, this workspace's agents and scripts talking to it for collab, the person watching the same sections.
 
