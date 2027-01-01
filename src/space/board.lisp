@@ -85,24 +85,13 @@ member's write (CALL-WITH-SPACE-MEMBER)."
 
 (defparameter *journal-file-name* "journal.sqlite")
 
-(defparameter *section-step-names* '("write-section" "remove-section")
-  "The blackboard-journal steps that are sections. Opening replays these and
-not the agenda. The one place that reads the journal's event format, until
-blackboard-journal has a sections-only replay.")
-
 (defun %journal-task-id (space)
   (format nil "space/~a" (space-name space)))
 
-(defun %replay-sections (board journal task-id)
-  (let ((blackboard-journal:*replaying-blackboard* t))
-    (dolist (event (task-protocol:journal-events journal task-id))
-      (when (member (getf (task-protocol:event-plist event) :name) *section-step-names*
-                    :test #'equal)
-        (blackboard-journal:apply-board-event board event)))))
-
 (defun %attach-journal (space board)
-  "Open the journal file of SPACE, replay its sections into BOARD, and journal
-BOARD from now on."
+  "Open the journal file of SPACE, replay its sections and workspaces into
+BOARD, and journal BOARD from now on. The agenda is not replayed: what an
+expert already did is not done again."
   (let* ((file (merge-pathnames *journal-file-name* (space-directory space)))
          (connection (sql-protocol:connect :driver :sqlite3
                                            :database-name (uiop:native-namestring file)))
@@ -111,7 +100,9 @@ BOARD from now on."
     (let ((journal (task-backend-sql:make-sql-task-journal :connection connection
                                                            :ensure-schema t)))
       (%as-instance (space)
-        (%replay-sections board journal task-id))
+        (blackboard-journal:replay-blackboard journal :blackboard board
+                                                      :task-id task-id
+                                                      :agenda nil))
       (blackboard-journal:enable-blackboard-journal board journal :task-id task-id))))
 
 (defun %manifest-section (space)
@@ -146,7 +137,8 @@ BOARD from now on."
           (bordeaux-threads-2:with-lock-held ((%space-pending-lock space))
             (setf (%space-pending-authors space) '()))
           (when board
-            (%forget-board-space board))
+            (%forget-board-space board)
+            (blackboard-journal:disable-blackboard-journal board))
           (when connection
             (sql-protocol:disconnect connection)))))))
 
@@ -163,6 +155,10 @@ BOARD from now on."
      board 'space-gate
      (lambda (written changes)
        (declare (ignore written))
+       ;; A thread may still hold the board of a space that was closed.
+       ;; Nothing journals that board any more: refuse, do not lose it.
+       (unless (eq board (%space-board space))
+         (error 'space-not-open :space space))
        (%gate-changes space changes)))
     (unwind-protect
          (progn

@@ -108,8 +108,8 @@ Schemas and merge rules are named and registered:
   if open).
 - `(find-space name)` → space or nil. `(list-spaces)` → the registered spaces.
 - `(open-space space-or-name)` → the space, open. On a new board, in this
-  order: the experts are started in manifest order, the sections of the journal
-  are replayed, the journal is enabled, `:space/manifest` is written. Experts
+  order: the experts are started in manifest order, the sections and the
+  workspaces of the journal are replayed, the journal is enabled, `:space/manifest` is written. Experts
   come first because a knowledge source registered on a board that already
   holds its sections is activated at once, and opening must not run an expert
   again. So every open appends one `:space/manifest` write to the journal.
@@ -135,8 +135,15 @@ on a SQL task journal (`task-backend-sql`, SQLite) in a file in the space
 directory. Sections and their authors survive close and open, and a fresh
 `load-space` of the same directory.
 
-Opening replays **sections**, not activations: an expert does not run again for
-a section that was already there.
+Opening replays **sections** and the workspaces, not activations: an expert does
+not run again for a section that was already there. However a section was
+written (`write-section`, an `update-sections` of several, the commit of
+`merge-workspace`), it is there, and so it is from a journal with a
+`snapshot-blackboard` step or compacted by one. This is
+`blackboard-journal:replay-blackboard` with `:agenda nil` (0.6.0).
+
+The board of a closed space refuses every write with `space-not-open`, also
+when the space is open again: nothing journals that board any more.
 
 Section keys are keywords with a namespace before the first `/`:
 
@@ -393,9 +400,6 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
   not know the space or the member. S2, with ask on a tool call.
 - Surviving a crash between a raw write and its author record: the record is
   written when the acting form ends.
-- Journaling a write made inside `update-sections`: `blackboard-journal` 0.1.0
-  does not record it, so it is lost on reopen. `write-section` and
-  `remove-section` are recorded.
 - Provenance past the author (request id, tool, arguments, hash): needs author
   metadata on the journal event of blackboard-journal.
 - Rules over `arguments`, permission resources of tools: no S1 rule needs them.
@@ -403,7 +407,7 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - Finding a space in `<data-dir>/spaces/<name>/` by name: `open-space` takes a
   loaded space or its name; the data directory comes with the server, S2.
 - A sexp manifest: TOML is enough for S1.
-- Restoring the agenda on open: only sections are replayed.
+- Restoring the agenda on open: only sections and workspaces are replayed.
 - Persisting accepted policies: they live as long as the space object.
 - Starting harnesses: S4. Expert kinds `rules`, a controller: S5 (`function` is there: [S5a](SPACE-S5A.md)). Running apps: S6.
 - Checking the bundle version: kept, not compared.
