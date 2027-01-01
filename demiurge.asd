@@ -475,6 +475,7 @@
                (:file "constraints-test")
                (:file "optimize-test")
                (:file "impasse-test")
+               (:file "learning-test")
                (:file "approvals-test")
                (:file "serve-space-test")
                (:file "http-space-test"))
