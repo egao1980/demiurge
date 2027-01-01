@@ -108,6 +108,39 @@ function. Returns NAME."
   (bordeaux-threads-2:with-lock-held (*names-lock*)
     (values (gethash name *optimize-backends*))))
 
+;;; Programs of the [[app]] entries (docs/SPACE-S6.md)
+
+(defvar *app-programs* (make-hash-table :test 'equal)
+  "Program name -> function of a space and a member's name that makes the program.")
+
+(defun register-app-program (name function)
+  "Register FUNCTION under NAME (a string) for the [[app]] entries whose program is NAME.
+It is called with an open space and the name of a [[member]], and returns a new
+ui-protocol program that shows what this member may read. Its second value, a function of
+no arguments or NIL, is called once when the program is shown no more. Registering a name
+again replaces the function. Returns NAME."
+  (check-type name string)
+  (check-type function (or function symbol))
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (setf (gethash name *app-programs*) function))
+  name)
+
+(defun find-app-program (name)
+  "The function registered under NAME with REGISTER-APP-PROGRAM, or NIL."
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (values (gethash name *app-programs*))))
+
+(defun make-app (space name member)
+  "The program of the [[app]] NAME of the open SPACE for MEMBER, the name of a [[member]],
+and as second value the function to call when it is shown no more, or NIL. Signals
+UNKNOWN-APP, and UNKNOWN-APP-PROGRAM when the system of the program is not loaded."
+  (let* ((entry (or (find name (space-apps space) :key #'app-entry-name :test #'equal)
+                    (error 'unknown-app :space space :name name)))
+         (program (app-entry-program entry)))
+    (funcall (or (find-app-program program)
+                 (error 'unknown-app-program :space space :name program))
+             space member)))
+
 (defun %merge-overwrite (old new)
   (declare (ignore old))
   new)

@@ -293,6 +293,28 @@
   :pathname "src/console"
   :components ((:file "terminal")))
 
+(defsystem "demiurge/console/wire"
+  :version "0.26.0"
+  :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge/console"
+               "demiurge/serve"
+               (:version "ui-wire" "0.16.0")
+               "ui-wire/ws"
+               (:version "ui-protocol" "0.29.1")
+               "ui-protocol/headless"
+               (:version "secrets-protocol" "0.4.0")
+               "encoding-protocol"
+               "policy-protocol"
+               "http-server-protocol"
+               (:version "http-server-backend-hunchentoot" "0.12.1")
+               "log-protocol"
+               "quri"
+               "bordeaux-threads")
+  :pathname "src/console"
+  :components ((:file "wire")))
+
 (defsystem "demiurge/ingest"
   :version "0.26.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
@@ -521,11 +543,18 @@
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "demiurge/console/tests"
-  :description "Tests of slice S6 (docs/SPACE-S6.md): the console over a space"
+  :description "Tests of slice S6 (docs/SPACE-S6.md): the console over a space, and over ui-wire"
   :depends-on ("demiurge/console"
                "demiurge/console/terminal"
+               "demiurge/console/wire"
+               "demiurge/serve"
+               "ui-wire/ws"
                "ui-protocol/headless"
+               "ui-backend-tui/wire"
                "tui-protocol"
+               ;; a terminal in memory
+               (:version "tui-backend-terminal" "0.2.0")
+               (:version "terminal-backend-lisp" "0.2.2")
                "blackboard-protocol"
                "policy-protocol"
                "bordeaux-threads"
@@ -540,7 +569,8 @@
   :pathname "tests/console"
   :components ((:file "package")
                (:file "fixture")
-               (:file "console-test"))
+               (:file "console-test")
+               (:file "wire-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

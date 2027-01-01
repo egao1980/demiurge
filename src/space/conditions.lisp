@@ -65,6 +65,19 @@
              (format s "No function is registered as ~s (REGISTER-EXPERT-FUNCTION)."
                      (unknown-expert-function-name c)))))
 
+(define-condition unknown-app (space-error)
+  ((name :initarg :name :reader unknown-app-name))
+  (:report (lambda (c s)
+             (format s "No [[app]]~@[ of ~a~] is called ~s."
+                     (%space-label (space-error-space c)) (unknown-app-name c)))))
+
+(define-condition unknown-app-program (space-error)
+  ((name :initarg :name :reader unknown-app-program-name))
+  (:documentation "An [[app]] names a program nobody registered.")
+  (:report (lambda (c s)
+             (format s "No program is registered as ~s (REGISTER-APP-PROGRAM). Is the system that has it loaded?"
+                     (unknown-app-program-name c)))))
+
 (define-condition space-forbidden (space-error)
   ((member :initarg :member :reader space-forbidden-member)
    (action :initarg :action :reader space-forbidden-action)

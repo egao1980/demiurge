@@ -192,6 +192,12 @@ What an agent does in it passes the gate as its own member. Slice S6:
 (demiurge/console/terminal:run-terminal-console s "owner")
 ```
 
+With `demiurge/console/wire` a served space shows its console to terminals and agents on
+other machines, over `ui-wire`. The token or a pairing decides who somebody is, and each
+member has a run of its own. See
+[Over the wire](docs/SPACE-S6.md#over-the-wire), demo with a film:
+[demos/console-wire](demos/console-wire/README.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

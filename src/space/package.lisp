@@ -256,7 +256,15 @@
    #:lesson-error-id
    #:lesson-error-reason
    #:lesson-not-trialled
-   #:lesson-repeated)
+   #:lesson-repeated
+   ;; apps
+   #:register-app-program
+   #:find-app-program
+   #:make-app
+   #:unknown-app
+   #:unknown-app-name
+   #:unknown-app-program
+   #:unknown-app-program-name)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 
