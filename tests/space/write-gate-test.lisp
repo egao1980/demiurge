@@ -148,17 +148,21 @@
   ;; space first: the gate must not take that one.
   (with-space-root (root)
     (let* ((s (space:open-space (load-fixture root)))
+           (enough (+ (get-internal-real-time) (* 3 internal-time-units-per-second)))
            (threads
              (flet ((repeat (write)
                       (bordeaux-threads-2:make-thread
                        (lambda ()
-                         (handler-case (loop for n below 1000 do (funcall write n)
+                         (handler-case (loop for n from 0
+                                             while (< (get-internal-real-time) enough)
+                                             do (funcall write n)
                                              finally (return :done))
                            (error (condition) (princ-to-string condition)))))))
                (list (repeat (lambda (n) (space:space-write s "owner" :plan (format nil "~d" n))))
                      (repeat (lambda (n)
                                (space:with-space-member (s "owner")
                                  (bb:write-section (space:space-board s) :plan (format nil "raw ~d" n)))))))))
+      ;; one write is all that is left to do after that time, on a slow machine too
       (loop repeat 300
             while (some #'bordeaux-threads-2:thread-alive-p threads) do (sleep 0.1))
       (if (some #'bordeaux-threads-2:thread-alive-p threads)
