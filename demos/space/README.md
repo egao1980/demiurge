@@ -31,4 +31,6 @@ What to look for:
    thread acts as no member.
 7. After close, load and open the sections and their authors are back.
 8. The expert's model is offered one tool of the three in its catalogue: one is
-   not permitted by the operator rules, one is not granted by `[[tool]]`.
+   not permitted by the operator rules, one is not granted by `[[tool]]`. Its
+   answer is written because `experts-answer` permits an expert `result`; its
+   write to `prompt`, which no rule permits, is refused.

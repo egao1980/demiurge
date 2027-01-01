@@ -243,16 +243,74 @@
 
 (deftest call-with-space-expert-writes-for-the-expert
   (with-space-root (root)
-    (let* ((s (space:open-space (load-fixture root)))
-           (board (space:space-board s)))
-      (ok (equal "r" (space:call-with-space-expert
-                      s "worker"
-                      (lambda ()
-                        (ok (equal "worker" (space:space-acting-member s)))
-                        (bb:write-section board :result "r")))))
-      (ok (equal "worker" (space:section-author s :result)))
-      (ok (signals (space:call-with-space-expert
-                    s "worker" (lambda () (bb:write-section board :plan 42)))
-                   'space:section-schema-error)
-          "the schema of a declared section holds for an expert")
-      (space:close-space s))))
+    (let ((domain-name (unique "domain")))
+      (with-registered-domain ((make-recording-domain domain-name (list nil)))
+        (let* ((s (space:open-space (agent-space root domain-name :roles "[\"owner\"]")))
+               (board (space:space-board s)))
+          (ok (equal "r" (space:call-with-space-expert
+                          s "worker"
+                          (lambda ()
+                            (ok (equal "worker" (space:space-acting-member s)))
+                            (bb:write-section board :result "r")))))
+          (ok (equal "worker" (space:section-author s :result)))
+          (ok (signals (space:call-with-space-expert
+                        s "worker" (lambda () (bb:write-section board :plan 42)))
+                       'space:section-schema-error)
+              "the schema of a declared section holds for an expert")
+          (space:close-space s))))))
+
+;;; What an expert writes is put to the policy like any member's write (#67).
+
+(deftest an-expert-s-own-writes-are-asked-at-the-gate
+  (with-space-root (root)
+    (let ((domain-name (unique "domain")))
+      (with-registered-domain ((make-recording-domain domain-name (list nil)))
+        (let* ((s (space:open-space (agent-space root domain-name)))
+               (board (space:space-board s)))
+          (flet ((refused (key)
+                   (refusal (lambda ()
+                              (space:call-with-space-expert
+                               s "worker"
+                               (lambda () (bb:write-section board key "x")))))))
+            (testing "a declared section no rule gives it"
+              (let ((c (refused :prompt)))
+                (ok (typep c 'space:space-forbidden))
+                (ok (equal "worker" (space:space-forbidden-member c)))
+                (ok (equal "prompt" (space:space-forbidden-resource c)))
+                (ok (not (bound-p s :prompt)))))
+            (testing "the instance's namespace"
+              (let ((manifest (space:space-read s "owner" :space/manifest)))
+                (ok (refused :space/manifest))
+                (ok (equal manifest (space:space-read s "owner" :space/manifest)))
+                (ok (refused :space/agenda))
+                (ok (not (bound-p s :space/agenda)))))
+            (testing "an ask"
+              (ok (typep (refused :plan) 'space:space-approval-required))
+              (ok (not (bound-p s :plan))))
+            (testing "a removal"
+              (space:space-write s "owner" :prompt "hi")
+              (ok (signals (space:call-with-space-expert
+                            s "worker" (lambda () (bb:remove-section board :prompt)))
+                           'space:space-forbidden))
+              (ok (bound-p s :prompt))
+              (ok (equal "owner" (space:section-author s :prompt))))
+            (testing "what a rule permits is written"
+              (ok (null (refused :result)))
+              (ok (equal "worker" (space:section-author s :result)))))
+          (space:close-space s))))))
+
+(deftest a-refused-write-of-a-running-expert-is-on-the-error-log-of-the-board
+  (with-space-root (root)
+    (let ((domain-name (unique "domain"))
+          (record (list nil)))
+      (with-registered-domain ((make-recording-domain domain-name record))
+        (let ((s (space:open-space (agent-space root domain-name :roles "[]"))))
+          (space:space-write s "owner" :prompt "hi")
+          (space:run-space s :timeout 30)
+          (ok (= 1 (length (car record))) "the expert ran")
+          (ok (not (bound-p s :result)))
+          (let ((text (getf (first (bb:blackboard-errors (space:space-board s)))
+                            :condition)))
+            (ok (search "worker" text))
+            (ok (search "result" text)))
+          (space:close-space s))))))

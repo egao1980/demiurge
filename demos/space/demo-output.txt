@@ -88,7 +88,7 @@
    release = "0.5.0", by claude-win
    member.claude-win/notes = "Demo drafted.", by claude-win
 
-8. An expert on the board gets only the tools the gate permits
+8. An expert on the board gets only what the gate permits
    (space:space-running-experts s)
      => ("librarian")
    lisp-dev/lookup-symbol: permit, rule member-with-role
@@ -101,5 +101,15 @@
      => "OPEN-SPACE is in demiurge/space."
    (space:section-author s :result)
      => "librarian"
+   What the expert writes is asked at the gate too:
+   (space:call-with-space-expert s "librarian"
+                                 (lambda ()
+                                   (bb:write-section (space:space-board s) :prompt
+                                                     "Ask me more.")))
+     => space-forbidden: librarian, write prompt
+        Decision: forbid.
+        Deciding layer: operator.
+        No rule decided; the layer's default no-operator-rule (forbid) applies.
+        Feedback: No operator rule permits this.
 
 Done.

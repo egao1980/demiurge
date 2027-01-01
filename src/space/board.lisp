@@ -35,10 +35,10 @@ rebound.")
 
 (defvar *writers* '()
   "Who this thread writes as, newest first: entries (SPACE KIND . MEMBER).
-KIND is :INSTANCE (the instance's own writes; not asked at the gate), :MEMBER
-(asked at the gate) or :EXPERT (see CALL-WITH-SPACE-EXPERT). A thread with no
-entry for a space writes as nobody. Bound per thread: a KSAR worker does not
-see the binding of the thread that runs the scheduler.")
+KIND is :INSTANCE (the instance's own writes; not asked at the gate) or
+:MEMBER (asked at the gate; an expert too). A thread with no entry for a space
+writes as nobody. Bound per thread: a KSAR worker does not see the binding of
+the thread that runs the scheduler.")
 
 (defun %writer (space)
   (cdr (assoc space *writers* :test #'eq)))
@@ -76,12 +76,10 @@ runs on a worker thread."
 
 (defun call-with-space-expert (space expert function)
   "Call FUNCTION with this thread acting as the expert EXPERT (its name) of
-SPACE. For the worker site of a START-EXPERT method: what the expert's
-knowledge source writes to the board is written for it by the instance. The
-write is checked against the schema of a declared section and EXPERT is
-recorded as its author; it is not asked at the gate (docs/SPACE-S1.md,
-section 3)."
-  (%call-as space :expert expert function))
+SPACE. For the worker site of a START-EXPERT method. An expert is a member:
+what its knowledge source writes to the board is decided by the gate like any
+member's write (CALL-WITH-SPACE-MEMBER)."
+  (call-with-space-member space expert function))
 
 ;;; Journal
 
@@ -304,18 +302,16 @@ closed."
   "Decide one update of the board of SPACE for who this thread writes as.
 Runs inside the write, with the board's lock held: it reads and writes no
 section. The instance's own writes pass. A member's are asked at the gate
-(action write, the section's name), a removal too; no member is a member
-with no role. An expert's are not asked (CALL-WITH-SPACE-EXPERT). A value
-for a declared section is checked against its schema. A refusal leaves by a
-non-local exit and nothing of the update is written."
+(action write, the section's name), a removal too; an expert is a member, and
+no member is a member with no role. A value for a declared section is checked
+against its schema. A refusal leaves by a non-local exit and nothing of the
+update is written."
   (let* ((writer (%writer space))
-         (kind (car writer))
          (member (cdr writer)))
-    (unless (eq kind :instance)
+    (unless (eq (car writer) :instance)
       (dolist (change changes)
         (let ((name (%change-name change)))
-          (unless (eq kind :expert)
-            (require-space-permission space (or member *nobody*) :write name))
+          (require-space-permission space (or member *nobody*) :write name)
           (when (eq :write (blackboard-protocol:section-change-kind change))
             (let ((section (find-section space name)))
               (when section

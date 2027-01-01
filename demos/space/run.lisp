@@ -155,7 +155,7 @@
          (space:space-read s "owner" key) (space:section-author s key))))
 
 (defun expert-at-work (s)
-  (heading 8 "An expert on the board gets only the tools the gate permits")
+  (heading 8 "An expert on the board gets only what the gate permits")
   (try (space:space-running-experts s))
   (dolist (tool '("lisp-dev/lookup-symbol" "lisp-dev/search-corpus" "lisp-dev/run-tests"))
     (let ((decision (space:space-request s "librarian" :call tool)))
@@ -165,7 +165,11 @@
   (space:run-space s :timeout 30)
   (say "offered to the model: ~{~a~^, ~}" (first *offered*))
   (try (space:space-read s "owner" :result))
-  (try (space:section-author s :result)))
+  (try (space:section-author s :result))
+  (say "What the expert writes is asked at the gate too:")
+  (try (space:call-with-space-expert
+        s "librarian"
+        (lambda () (bb:write-section (space:space-board s) :prompt "Ask me more.")))))
 
 (defun run ()
   (log-protocol:set-level :warn)
