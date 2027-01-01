@@ -215,6 +215,7 @@
    #:abandon
    #:manifest-for-member
    #:section-readable-p
+   #:section-value-text
    #:why-ran
    #:section-schema-error-reason
    #:expert-entry-on-handoff

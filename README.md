@@ -91,6 +91,11 @@ sections an expert may write.
 (slice S1) and what is not yet: [docs/SPACE-S1.md](docs/SPACE-S1.md).
 Runnable demo with its transcript: [demos/space](demos/space/README.md).
 
+An expert can run through a native agent or an ACP child process.
+Each turn records its projected context in the space journal. See the
+[harness API](docs/SPACE-S4.md) and [offline demo](demos/harness/README.md)
+for the same expert running both ways.
+
 An expert of kind `function` keeps a **derived section** current: a registered
 Lisp function of the sections it watches, like a formula in a spreadsheet. Only
 that expert writes the section, and it goes when its inputs go or the function

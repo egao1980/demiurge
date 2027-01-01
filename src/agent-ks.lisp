@@ -1,7 +1,23 @@
 (in-package #:demiurge)
 
+(defclass native-harness () ())
+
+(defgeneric run-harness-turn (harness space expert request &key on-event)
+  (:documentation "Run one expert turn and deliver turn-tagged updates to ON-EVENT."))
+
+(defgeneric harness-capabilities (harness)
+  (:documentation "The optional features HARNESS supports.")
+  (:method (harness) nil))
+
+(defgeneric interrupt-harness-turn (harness turn)
+  (:documentation "Request cancellation of TURN, returning true if requested.")
+  (:method (harness turn) nil))
+
 (defclass agent-ks (bb:knowledge-source)
-  ((agent :initarg :agent :accessor agent-ks-agent)
+  ((harness :initarg :harness :reader agent-ks-harness
+            :initform (make-instance 'native-harness))
+   (projection :initarg :projection :reader agent-ks-projection :initform nil)
+   (agent :initarg :agent :accessor agent-ks-agent)
    (watch :initarg :watch :accessor agent-ks-watch :initform '(:prompt))
    (prompt-key :initarg :prompt-key :accessor agent-ks-prompt-key
                :initform :prompt)
@@ -24,12 +40,14 @@
 (defun make-agent-ks (&key name agent (watch '(:prompt))
                         (prompt-key :prompt) (result-key :result)
                         memory steering catalogue mcp-peer durability
-                        chronicle (tool-grants :unrestricted)
+                        chronicle (harness (make-instance 'native-harness))
+                        projection (tool-grants :unrestricted)
                         (priority 0) (version "0.1.0"))
   (check-type agent agent:ai-agent)
   (check-type tool-grants (or (eql :unrestricted) list))
   (make-instance 'agent-ks
                  :name name
+                 :harness harness :projection projection
                  :agent agent
                  :watch (copy-list watch)
                  :prompt-key prompt-key
@@ -195,14 +213,15 @@
             (steer:coerce-steering steering)))
     (agent:ai-agent-steering agent)))
 
-(defun %run-ai-agent (agent prompt &key tools session durability)
-  (let ((keys (append (when tools (list :tools tools))
+(defun %run-ai-agent (agent prompt &key tools session durability on-event)
+  (let ((keys (append (when on-event (list :on-event on-event))
+                      (when tools (list :tools tools))
                       (when session (list :session session))
                       (when (and durability (%durability-supported-p))
                         (list :durability durability)))))
     (call-with-agent-observe agent
-      (lambda ()
-        (apply #'agent:run-ai-agent agent prompt keys)))))
+                             (lambda ()
+                               (apply #'agent:run-ai-agent agent prompt keys)))))
 
 (defun %turn-mentions-p (turns needle)
   (let ((needle (and needle (princ-to-string needle))))
@@ -247,31 +266,26 @@
          (catalogue (or *trial-restricted-catalogue*
                         (catalogue-for-request domain)
                         (agent-ks-catalogue ks)))
-         (tools (%offered-tools
-                 ks blackboard
-                 (collect-agent-ks-tools
-                  ks
-                  :catalogue catalogue
-                  :steering steering
-                  :mcp-peer (agent-ks-mcp-peer ks)))))
+         (tools (collect-agent-ks-tools ks :catalogue catalogue
+                                           :steering steering :mcp-peer (agent-ks-mcp-peer ks)))
+         (space (ds:board-space blackboard))
+         (member (if space (%space-member-for space blackboard ks) (%ks-name-string ks)))
+         (harness (%resolve-harness space member (agent-ks-harness ks)))
+         (session (current-request-session-key)))
     (%ensure-agent-memory ks agent)
-    (let* ((session (current-request-session-key))
-           (agent-prompt (%prepare-prompt-with-memory ks blackboard prompt session))
-           (run (call-with-event-loop
-                 (lambda ()
-                   (call-with-gated-agent
-                    ks blackboard
-                    (lambda ()
-                      (%run-ai-agent agent agent-prompt
-                                     :tools tools
-                                     :session session
-                                     :durability (agent-ks-durability ks))))))))
-      (%chronicle-run ks blackboard run session)
-      (%record-session-exchange ks prompt run session)
-      (demiurge/space:write-checked-section blackboard
-                                            (agent-ks-result-key ks)
-                                            (or (agent:agent-run-text run) run))
-      run)))
+    (let* ((result (run-harness-turn
+                    harness space member
+                    (list :prompt prompt :session session :agent agent
+                          :projection (agent-ks-projection ks) :tools tools
+                          :durability (agent-ks-durability ks)
+                          :ks ks :board blackboard)))
+           (run (getf result :run)))
+      (when run
+        (%chronicle-run ks blackboard run session)
+        (%record-session-exchange ks prompt run session))
+      (ds:write-checked-section blackboard (agent-ks-result-key ks)
+                                (or (getf result :text) run))
+      (or run result))))
 
 (defmethod bb:ks-execute ((ks agent-ks) blackboard)
   (call-with-ksar-observe ks

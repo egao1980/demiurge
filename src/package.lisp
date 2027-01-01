@@ -24,7 +24,9 @@
                     (#:ldap #:ldap-protocol)
                     (#:dec #:decision-protocol)
                     (#:mem #:memory-protocol)
-                    (#:dt #:datetime-protocol))
+                    (#:dt #:datetime-protocol)
+                    (#:ds #:demiurge/space)
+                    (#:acp #:acp-protocol))
   (:export
    #:demiurge-error
    #:demiurge-error-message
@@ -272,7 +274,15 @@
    #:claim-task-postgres
    #:make-request-catalogue
    #:agent-ks-tool-grants
-   #:tool-grant-matches-p)
+   #:tool-grant-matches-p
+   #:run-harness-turn
+   #:harness-capabilities
+   #:interrupt-harness-turn
+   #:native-harness
+   #:acp-harness
+   #:agent-ks-harness
+   #:agent-ks-projection
+   #:harness-turns)
   (:documentation
    "Expert-domain model + KSAR controller. Persistence is the task-protocol journal."))
 

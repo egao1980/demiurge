@@ -65,6 +65,13 @@ values print the same."
     (vector (map 'simple-vector #'%hash-form value))
     (t value)))
 
+(defun section-value-text (value)
+  "Render a section value for reproducible context. Keep strings verbatim."
+  (if (stringp value) value
+      (with-standard-io-syntax
+          (let ((*print-readably* nil) (*print-circle* t))
+            (prin1-to-string (%hash-form value))))))
+
 (defun %value-hash (value)
   (let ((text (with-standard-io-syntax
                 (let ((*print-readably* nil))

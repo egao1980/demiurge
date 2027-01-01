@@ -1,0 +1,3 @@
+(defpolicy review ()
+  (permit :id reviewer :when (role owner))
+  (default (forbid :id private)))

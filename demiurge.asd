@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -43,11 +43,13 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/space"
+               (:version "acp-protocol" "0.1.2")
+               (:version "acp-backend-stdio" "0.1.1")
                (:version "policy-protocol" "0.9.0")
                (:version "blackboard-protocol" "0.6.0")
                (:version "blackboard-journal" "0.7.0")
@@ -118,6 +120,8 @@
                (:file "decision-ks")
                (:file "controller")
                (:file "space-expert")
+               (:file "harness")
+               (:file "acp-harness")
                (:file "echo-expert" :pathname "../examples/echo-expert")
                (:file "decision-expert" :pathname "../examples/decision-expert")
                (:file "cl-dev-expert" :pathname "../examples/cl-dev-expert"))
@@ -127,7 +131,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -143,7 +147,7 @@
                (:file "cycle")))
 
 (defsystem "demiurge/observe"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -158,7 +162,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -193,7 +197,7 @@
                (:file "space-server")))
 
 (defsystem "demiurge/collab"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -216,7 +220,7 @@
                (:file "collab")))
 
 (defsystem "demiurge/collab-server"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "One space with the collab records as its sections, served as a program: what scripts/collab.* of a workspace start"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -241,7 +245,7 @@
                (:file "command")))
 
 (defsystem "demiurge/console"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "The console: a ui-protocol program over a space, for a person and the agents beside them"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -266,7 +270,7 @@
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "The console of a space in this terminal"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -277,7 +281,7 @@
   :components ((:file "terminal")))
 
 (defsystem "demiurge/ingest"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -297,7 +301,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -324,7 +328,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -352,7 +356,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.18.0"
+  :version "0.20.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -425,6 +429,8 @@
                "capability-protocol"
                "llm-protocol"
                "ai-agent-protocol"
+               "acp-protocol"
+               "telemetry-protocol"
                "bordeaux-threads"
                "trivial-garbage"
                "event-backend-libuv"
@@ -445,6 +451,7 @@
                (:file "gate-test")
                (:file "board-test")
                (:file "expert-test")
+               (:file "harness-test")
                (:file "write-gate-test")
                (:file "review-fixes-test")
                (:file "function-expert-test")
