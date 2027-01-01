@@ -40,7 +40,8 @@ The same moment:
 
 ```
 builds: What to do with a failed build.                You are owner.
- Home   Suggestions (1)   Helpers   People   History   │verdicts
+[ Let the helpers work ] [ All commands ] [ Exact terms ]
+ Home (1)   Suggestions (1)   Helpers   People   History │verdicts
 Needs you                                              │Nothing here yet.
  claude suggests a rule for triage. Nobody tried it.   │triage works this out from incidents.
    [ Look at it ] [ Try it ]                           │[ How do we know? ] [ What is it for? ]
@@ -52,7 +53,6 @@ What is here                                           │
  Item        Says                 Where it comes from  │
  incidents   ci-7 oom             written by owner     │
  verdicts    nothing yet          triage works it out  │
-[ Let the helpers work ] [ All commands ] [ Exact terms ]
 ```
 
 And saying what is wrong, with the row that should be there:
@@ -60,14 +60,23 @@ And saying what is wrong, with the row that should be there:
 ```
  ┌─verdicts is wrong─────────────────────────────────────┐
  │What is wrong with it: It ran out of memory.           │
- │What should be there:  (•) it should include this row  │
- │                       ( ) it should not include a row │
- │                       ( ) just not this               │
+ │What should be there: ‹ it should include this row ›   │
  │Build:  ci-7                                           │
  │Action: more-memory                                    │
  │[ Say so ] [ Cancel ]                                  │
  └───────────────────────────────────────────────────────┘
 ```
+
+Frames of the films, as the terminal backend draws it:
+
+| | |
+|---|---|
+| Home | ![Home](console-people/home.png) |
+| How do we know? | ![How do we know](console-people/how-do-we-know.png) |
+| Change..., a form from the fields | ![The form](console-people/change-form.png) |
+| Needs you | ![Needs you](console-people/needs-you.png) |
+| A suggestion waits | ![A suggestion](console-people/suggestion.png) |
+| Two terminals over the wire | ![Two terminals](console-people/two-terminals.png) |
 
 ## The parts
 
@@ -97,7 +106,7 @@ demand: "Exact terms" adds it beside the plain word, and shows values as Lisp.
 | item | entry, section |
 | written by ada | origin `entered` |
 | worked out by slowest-step | origin `computed`, by a function |
-| follows from the rules of budget | origin `derived` |
+| from the rules of budget | origin `derived` |
 | claude concluded it | origin `asserted` |
 | not checked | assumption |
 | out of date | stale |
@@ -140,17 +149,22 @@ A section may say `presentation = "text"`, `"table"`, `"record"`, `"list"` or
 - `schema = "string"` or `"markdown"`: one text field.
 - `fields = [...]`: one field for each, to add a row. The rows that are there
   can be ticked off to remove them.
-- a registered `schema-protocol` class: its slots, with their descriptions; an
-  enumeration is a choice, a required slot is marked.
-- anything else: one field that takes Lisp, with what is there now in it.
+- anything else: one field that takes Lisp data, with what is there now in it.
+
+A column whose values are all numbers takes a number; the rest is text. A form
+from the slots of a registered `schema-protocol` class (descriptions, choices,
+required marks) is not built yet: it waits for a form part in `ui-protocol`
+(see Not here).
 
 "This is wrong..." asks what is wrong, then what should be there as a choice:
 *it should say this*, *it should include this row*, *it should not include a
-row*, *just not this*. The fields follow the choice. Nobody types `(:has ...)`.
+row*, *just not this*, and last *something else, written as Lisp data*. The
+fields follow the choice. Nobody has to type `(:has ...)`.
 
-A form ends in the same command as before, with the same gate. The argument
-`fields` carries what was filled in. The arguments that take Lisp as text stay,
-for those who want them and for agents.
+A form ends in the same command as before, run as the member who filled it in,
+with the same gate. The console writes the command's arguments from the fields.
+`write-entry` without a value and `reject-entry` without a reason open the
+form; with them they run as before, for the palette, scripts and agents.
 
 ## Sentences
 
@@ -181,12 +195,26 @@ rules.
 ```
 (rule approval  (:needs ?me :approval ?id)   :- (:approval ?id ?who) (:person ?me))
 (rule untried   (:needs ?me :try ?id)        :- (:lesson ?id :proposed) (:may ?me :trial ?id))
-(rule decide    (:needs ?me :decide ?id)     :- (:lesson ?id :passed) (:may ?me :accept ?id))
 (rule stuck     (:needs ?me :stuck ?id)      :- (:impasse ?id) (:person ?me))
-(rule refused   (:needs ?me :refused ?item ?who) :- (:proposal ?item ?who :refused))
 (rule change    (:offer ?me :change ?item)   :- (:item ?item) (:may ?me :write ?item) (not (:kept ?item)))
 (rule wrong     (:offer ?me :wrong ?item)    :- (:item ?item) (:person ?me) (:correctable ?item))
 ```
+
+These are a sketch: the rules as they run are `*attention-rules*` in
+`src/console/attention.lisp` (approval, refused, stuck, untried, passed, failed,
+how, why, change, conclude, wrong, wrong-kept). With "Exact terms" on, the item
+on the right says by which rule each action is offered, or which fact is
+missing for it.
+
+## Layout
+
+From the top: what the space is for and who you are; the commands that need no
+item (Let the helpers work, All commands, Exact terms); what the console last
+said to you; then the tabs on the left and the chosen item on the right. The
+line of commands has room for one more switch: the Lisp console (#129) is
+toggled from there. The foot of the window is kept free: the Lisp console opens
+there, and the line where a person writes to the assistant in their own words
+(#150) goes below everything, so neither moves what is described here.
 
 ## Agents
 
@@ -205,5 +233,8 @@ can run. Where a command is for a person only, the agent is told so in words.
 ## Not here
 
 Split off as queue items: a form part made from a `schema-protocol` class in
-`ui-protocol` (the console makes its own from exported parts until then);
-working an impasse from the console (#101); typed questions as forms (#79).
+`ui-protocol` (the console makes its own from exported parts until then); a
+line of text and objects that wraps, in `ui-protocol` (the console breaks its
+sentences at a fixed width until then); plain words in what the space itself
+says about an impasse or a refusal; the Lisp console (#129); working an impasse
+from the console (#101); typed questions as forms (#79).

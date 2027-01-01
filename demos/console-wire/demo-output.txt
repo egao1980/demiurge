@@ -3,110 +3,130 @@
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause      (empty)                                      │
-   | custom…  ● entered  own…  Initech waits for the r…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     nothing yet                                          │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
-2. Ada has no token. The owner pairs her, and she types the code. Her view says it is the owner: nobody looks at that. She is ada, and she is not told that there is an entry customer
-
-   owner:
-   |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause      (empty)                                      │
-   | custom…  ● entered  own…  Initech waits for the r…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
-
-   ada:
-   |Space incident
-   |incident: Why is the build slow?   You are ada.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause      (empty)                                      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
-
-3. Ada clicks an entry and writes. What she has open is on her terminal only
+2. Ada has no token. The owner pairs her, and she types the code. Her view says it is the owner: nobody looks at that. She is ada, and she is not told that there is an item customer
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause      (empty)                                      │
-   | custom…  ● entered  own…  Initech waits for the r…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     nothing yet                                          │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
    ada:
    |Space incident
-   |incident: Why is the build slow?   You are ada.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │cause
-   | Entry    Origin     By    Value                     No… │(empty)
-   | cause      (empty)                                      │[ Close ]
-   | release    (empty)                                      │
-   | rep┌─Write...─────────────────────────────────────────────────────────────────────────────┐
-   | tim│Value: The tests run one by one.                                                      │
-   |    │Its value                                                                             │
-   |    │[ Run ]                                                                               │
-   |    │[ Cancel ]                                                                            │
-   |    └──────────────────────────────────────────────────────────────────────────────────────┘
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item     Says                          Where it comes from     │
+   | cause    nothing yet                                           │
+   | release  nothing yet                                           │
+   | report   The build takes two minutes.  written by owner        │
+   | timings  compile 40 · tests 75         written by owner        │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Every command, by its name
+
+3. Ada clicks an item and presses Change. The form is on her terminal only
+
+   owner:
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     nothing yet                                          │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
+   |
+   |
+   |
+   |
+   |
+   |Every command, by its name
+
+   ada:
+   |Space incident
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │cause
+   |Needs you                                                       │Nothing here yet.
+   |Nothing needs you.                                              │[ What is it for? ]
+   |What happened                                                   │[ Change... ] [ Conclude... ]
+   |owner wrote [ timings ]: compile 40 · tests 75                  │[ Close ]
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What┌─Change cause─────────────────────────────────────────────────────────────────────────────────────┐
+   | Ite│What it should say: The tests run one by one.                                                     │
+   | cau│[ Save ] [ Cancel ]                                                                               │
+   | rel└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | report   The build takes two minutes.  written by owner        │
+   | timings  compile 40 · tests 75         written by owner        │
+   |
    |
    |
    |
@@ -119,105 +139,122 @@
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause    ● entered  ada   The tests run one by on…      │
-   | custom…  ● entered  own…  Initech waits for the r…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     The tests run one by one.     written by ada         │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
    ada:
    |Space incident
-   |incident: Why is the build slow?   You are ada.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │cause
-   | Entry    Origin     By    Value                     No… │(entered by ada)
-   | cause    ● entered  ada   The tests run one by on…      │Level: hypothesis.
-   | release    (empty)                                      │The tests run one by one.
-   | report   ● entered  own…  The build takes two min…      │[ Close ]
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
-   |ada writes cause
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |ada changed cause.
+   | Home   Helpers   People   History                              │cause
+   |Needs you                                                       │ada wrote it.
+   |Nothing needs you.                                              │It is marked as a hypothesis.
+   |What happened                                                   │The tests run one by one.
+   |ada wrote [ cause ]: The tests run one by one.                  │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · tests 75                  │[ Change... ] [ Conclude... ]
+   |owner wrote [ report ]: The build takes two minutes.            │[ This is wrong... ]
+   |What is here                                                    │[ Close ]
+   | Item     Says                          Where it comes from     │
+   | cause    The tests run one by one.     written by ada          │
+   | release  nothing yet                                           │
+   | report   The build takes two minutes.  written by owner        │
+   | timings  compile 40 · tests 75         written by owner        │
    |
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |Write an entry
+   |Change what an item says
 
-5. Ada may not write the report. The policy of the space decides, as for every other wire
+5. Ada may not change the report, so its Change button is not there. She runs the command by its name all the same, and is told who may. The policy of the space decides, as for every other wire
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause    ● entered  ada   The tests run one by on…      │
-   | custom…  ● entered  own…  Initech waits for the r…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     The tests run one by one.     written by ada         │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
    ada:
    |Space incident
-   |incident: Why is the build slow?   You are ada.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │report
-   | Entry    Origin     By    Value                     No… │(entered by owner)
-   | cause    ● entered  ada   The tests run one by on…      │Level: observation.
-   | release    (empty)                                      │The build takes two minutes.
-   | report   ● entered  own…  The build takes two min…      │[ Close ]
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
-   |ada writes report: refused. "ada" may not write "report" in space "incident".
-   |Decision: forbid.
-   |Deciding layer: operator.
-   |No rule decided; the layer's default no-operator-rule (forbid) applies.
-   |Feedback: No operator rule permits this.
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |ada may not change report. owner may.
+   | Home   Helpers   People   History                              │report
+   |Needs you                                                       │owner wrote it.
+   |Nothing needs you.                                              │It is marked as an observation.
+   |What happened                                                   │The build takes two minutes.
+   |ada wrote [ cause ]: The tests run one by one.                  │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · tests 75                  │[ This is wrong... ]
+   |owner wrote [ report ]: The build takes two minutes.            │[ Close ]
+   |What is here                                                    │
+   | Item     Says                          Where it comes from     │
+   | cause    The tests run one by one.     written by ada          │
+   | release  nothing yet                                           │
+   | report   The build takes two minutes.  written by owner        │
+   | timings  compile 40 · tests 75         written by owner        │
    |
    |
    |
    |
    |
-   |Write an entry
+   |
+   |Every command, by its name
 
 6. The owner's second terminal is on the same run: a click in one shows in both. Ada has another run
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Member                                                  │
-   | owner   looks at this console                           │
-   | ada                                                     │
-   | claude                                                  │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   | Who                                                            │it, or to change it.
+   | owner   looks at this console                                  │
+   | ada                                                            │
+   | claude                                                         │
    |
    |
    |
@@ -229,17 +266,24 @@
    |
    |
    |
-   |How was it concluded: what it was made from and who says so
+   |
+   |
+   |
+   |Every command, by its name
 
    owner, a second terminal:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Member                                                  │
-   | owner   looks at this console                           │
-   | ada                                                     │
-   | claude                                                  │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   | Who                                                            │it, or to change it.
+   | owner   looks at this console                                  │
+   | ada                                                            │
+   | claude                                                         │
+   |
+   |
+   |
    |
    |
    |
@@ -271,40 +315,48 @@
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause    ● entered  ada   The tests run one by on…      │
-   | custom…  ● entered  own…  Initech waits for the r…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     The tests run one by one.     written by ada         │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
    claude:
    |Space incident
-   |incident: Why is the build slow?   You are claude.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause    ● entered  ada   The tests run one by on…      │
-   | release    (empty)                                      │
-   | rep┌─Commands─────────────────────────────────────────────────────────────────────────────┐
-   | tim│Command: write-entry "release" "0.22.0"                                               │
-   |    │Commands:                                                                             │
-   |    │  Write...  Write an entry                                                            │
-   |    └──────────────────────────────────────────────────────────────────────────────────────┘
+   |Why is the build slow?   You are claude.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
    |
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owne┌─Commands─────────────────────────────────────────────────────────────────────────────────────────┐
+   |owne│Command: write-entry "release" "0.22.0"                                                           │
+   |What│Commands:                                                                                         │
+   | Ite│  Change...  Change what an item says                                                             │
+   | cau└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | release  nothing yet                                           │
+   | report   The build takes two minutes.  written by owner        │
+   | timings  compile 40 · tests 75         written by owner        │
    |
    |
    |
@@ -313,97 +365,113 @@
    |
    |
 
-10. The policy asks. Claude's command waits for a person, and claude is none
+10. The policy asks. It is on top of the owner's Home; claude's command waits for a person, and claude is none
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.   Waiting for an answer: 1.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests (1)   Members                │Click an entry to see it.
-   |[ #1 ] claude asks to write release: [ Approve ] [ Deny ]│
-   |       (:WRITE "0.22.0")                                 │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home (1)   Helpers   People   History                          │Pick an item to read it, to ask how we know
+   |Needs you (1)                                                   │it, or to change it.
+   |claude asks your permission to change [ release ]: 0.22.0       │
+   |[ Allow ] [ Refuse ]                                            │
+   |What happened                                                   │
+   |claude asked permission to change [ release ]: 0.22.0.          │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item      Says                          Where it comes from    │
+   | cause     The tests run one by one.     written by ada         │
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Every command, by its name
 
    claude:
    |Space incident
-   |incident: Why is the build slow?   You are claude.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry    Origin     By    Value                     No… │
-   | cause    ● entered  ada   The tests run one by on…      │
-   | release    (empty)                                      │
-   | report   ● entered  own…  The build takes two min…      │
-   | timings  ● entered  own…  ((:step "compile" :seco…      │
-   |claude writes release ...
+   |Why is the build slow?   You are claude.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |One moment: claude changes release.
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item     Says                          Where it comes from     │
+   | cause    The tests run one by one.     written by ada          │
+   | release  nothing yet                                           │
+   | report   The build takes two minutes.  written by owner        │
+   | timings  compile 40 · tests 75         written by owner        │
    |
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
+   |Every command, by its name
 
-11. The owner approves
+11. The owner allows it
 
    owner:
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry   Origin    By    Value                   Note    │
-   | cause   ● enter…  ada   The tests run one by …          │
-   | custo…  ● enter…  own…  Initech waits for the…          │
-   | relea…  ? asser…  cla…  0.22.0                  assump… │
-   | report  ● enter…  own…  The build takes two m…          │
-   | timin…  ● enter…  own…  ((:step "compile" :se…          │
-   |owner approve request 1
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner allowed request 1.
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |claude concluded [ release ]: 0.22.0                            │
+   |owner allowed claude to change [ release ]: 0.22.0.             │
+   |claude asked permission to change [ release ]: 0.22.0.          │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |What is here                                                    │
+   | Item   Says                      Where it comes from           │
+   | cause  The tests run one by on…  written by ada                │
+   | cust…  Initech waits for the…    written by owner              │
+   | rele…  0.22.0                    concluded by claude, not che… │
+   | repo…  The build takes two min…  written by owner              │
+   | timi…  compile 40 · tests 75     written by owner              │
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Every command, by its name
 
    claude:
    |Space incident
-   |incident: Why is the build slow?   You are claude.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                    │Click an entry to see it.
-   | Entry  Origin    By    Value                   Note     │
-   | cause  ● enter…  ada   The tests run one by …           │
-   | rele…  ? asser…  cla…  0.22.0                  assumpt… │
-   | repo…  ● enter…  own…  The build takes two m…           │
-   | timi…  ● enter…  own…  ((:step "compile" :se…           │
-   |claude writes release
+   |Why is the build slow?   You are claude.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed release.
+   | Home   Helpers   People   History                              │Pick an item to read it, to ask how we know
+   |Needs you                                                       │it, or to change it.
+   |Nothing needs you.                                              │
+   |What happened                                                   │
+   |claude concluded [ release ]: 0.22.0                            │
+   |ada wrote [ cause ]: The tests run one by one.                  │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
+   |What is here                                                    │
+   | Item  Says                       Where it comes from           │
+   | cau…  The tests run one by one.  written by ada                │
+   | rel…  0.22.0                     concluded by claude, not che… │
+   | rep…  The build takes two minu…  written by owner              │
+   | tim…  compile 40 · tests 75      written by owner              │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
+   |Every command, by its name
 
 12. The tokens would be readable on a network, so that is asked first
 

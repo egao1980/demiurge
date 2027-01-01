@@ -3,6 +3,7 @@
 A person at a terminal and an agent work on one space: why is the build slow?
 The space is [incident/space.toml](incident/space.toml), the script is
 [script.lisp](script.lisp). What is shown is described in
+[docs/CONSOLE-PEOPLE.md](../../docs/CONSOLE-PEOPLE.md) and
 [docs/SPACE-S6.md](../../docs/SPACE-S6.md). No model is configured: the script
 has the agent's words.
 
@@ -20,7 +21,7 @@ cl-repo.cmd ros run --load demos/console/run.lisp --quit
 ```
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no
-window. Here `demiurge` is the published one, 0.17.0 or later:
+window. Here `demiurge` is the published one, 0.29.0 or later:
 
 ```powershell
 cd demos/console
@@ -36,19 +37,23 @@ For your own space, in your terminal:
 
 What to look for:
 
-1. Four origins, four marks: entered, computed, derived, asserted.
-2. **Entries are objects.** "How?" with nothing chosen waits for an entry, and a
-   click fills it in. So does "Conclude..." with two clicks; a form asks for the
-   rest. The names in an answer are the same objects, and the agent names them in
-   its commands.
-3. "How?" walks down to what somebody entered, with the rule and the facts of a
-   derived entry. "Why?" walks up: who watches it and what rests on it.
-4. The agent acts as its own member: the gate refuses what it may not write,
-   though the person at the console may. Where the policy asks, the person
-   answers, and the agent cannot.
-5. New timings come from elsewhere and show up; what rested on the old ones is
-   marked stale.
-6. A rejected conclusion leaves the board. The case stays: what was said, by
-   whom, from what, and what is wrong with it.
-7. Who is no member gets `not-a-member`; the restart `use-value` takes another
+1. **Home** answers three questions: what needs you, what happened, what is here.
+   Each item says in words where it comes from: written, worked out, from rules,
+   concluded and not checked.
+2. **Nobody types Lisp.** "Change..." opens a form with the columns of the item:
+   a row to add, rows to take out. "This is wrong..." asks what is wrong and
+   what should be there.
+3. "How do we know?" walks down to what somebody wrote, with the rule and the
+   facts where rules gave it. "What is it for?" walks up. The names in the
+   sentences are objects: a click opens one, or fills what "Conclude..." waits
+   for. The agent names the same ones in its commands.
+4. The agent acts as its own member. What it may not change is refused with who
+   may: "claude may not change report. owner may." Where the policy asks, the
+   request is on top of Home with Allow and Refuse, and the agent cannot answer.
+5. New timings come from elsewhere; what rested on the old ones is out of date.
+6. A conclusion that is wrong leaves, and the correction stays: what was said,
+   by whom, and what is wrong with it.
+7. "Exact terms" shows the program's own words and the values as data.
+   History has everything that happened.
+8. Who is no member gets `not-a-member`; the restart `use-value` takes another
    name.

@@ -51,4 +51,4 @@
 
 (film:record-pages (screens)
                    (merge-pathnames "console.mp4" (uiop:pathname-directory-pathname *load-truename*))
-                   1280 560)
+                   1280 660)

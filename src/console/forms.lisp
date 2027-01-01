@@ -170,8 +170,8 @@ list for DEMIURGE/SPACE:CORRECT-ENTRY as Lisp data, or NIL for `just not this`."
       (when entry
         (multiple-value-bind (title inputs submit)
             (ecase command
-              (write-entry (values (format nil "Change ~a" name) (change-inputs entry) "Save"))
-              (reject-entry (values (format nil "~a is wrong" name)
+              (write-entry (values (format nil "Change ~a" (shown-name name)) (change-inputs entry) "Save"))
+              (reject-entry (values (format nil "~a is wrong" (shown-name name))
                                     (correct-inputs entry choice) "Say so")))
           (ui:dialog
            (list (ui:form (append inputs

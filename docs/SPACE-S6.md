@@ -21,17 +21,23 @@ Demo with its film: [demos/console](../demos/console/README.md).
 It shows what the **member** of the console may read, and nothing else. An entry
 that rests on one the member may not read says so, without the name.
 
+Since 0.29.0 the screen is written for people: [CONSOLE-PEOPLE.md](CONSOLE-PEOPLE.md)
+has the parts, the words, the forms and the rules. The commands below keep their names.
+
 | Tab | |
 |---|---|
-| Board | every entry: origin, author, value, and whether it is an assumption, stale or has a proposal. A declared section with no value is there, empty |
-| Control | what waits, the last choice, the experts, the open impasses, the control sections |
-| Requests | the open approvals, with Approve and Deny |
-| Lessons | the lessons with their trials, and Try, Accept, Reject and Retire; the tab counts those that wait. Only with a section `space/lesson` that the member may read. Since 0.28.0 ([S11](SPACE-S11.md#in-the-console)) |
-| Members | the members, and whose view is connected to this console |
+| Home | what needs this member (requests, suggestions, what is stuck, refused changes), each with its one or two actions; the latest of what happened; every item with what it says and where it comes from. A declared section with no value is there: "nothing yet" |
+| Suggestions | the lessons with their trials, and Try it, Put in force, Turn down and Withdraw. Only with a section `space/lesson` that the member may read ([S11](SPACE-S11.md#in-the-console)) |
+| Helpers | the experts: what waits, the last choice, what is stuck, the control sections |
+| People | the members, and whose view is connected to this console |
+| History | all of what happened, with the time |
 
-The four origins look different, without colour too: `● entered`, `ƒ computed`,
-`∴ derived`, `? asserted`. The right side has the entry that was clicked, or an
-explanation. Records, such as the tasks of `collab`, are shown by their fields.
+Where an item comes from is said in words: "written by owner", "worked out by
+slowest-step", "from the rules of budget", "concluded by claude, not checked",
+with "out of date" first when what it rests on changed. "Exact terms" shows the
+origin, author, level and state as the program has them, and values as Lisp. The
+right side has the item that was clicked, with the actions the gate would allow,
+or an explanation. Values are shown by the fields of their section.
 
 A change on the board or in a workspace, by anybody, is one message to the run.
 The space is then read again on another thread, one reading at a time. So many
@@ -48,9 +54,9 @@ Declared once with `command-protocol`: they are the buttons, the palette
 | `how-entry entry` | how it was concluded: origin, rules and facts, checkers, what it was made from and its support, down to what was entered |
 | `why-entry entry` | what it is for: a goal, an impasse about it, the experts that watch it, what rests on it |
 | `why-ran expert` | why the control board chose the expert |
-| `write-entry entry value` | |
+| `write-entry entry [value]` | without a value the form of the item opens |
 | `conclude-entry entry support value` | writes, and names the entries it rests on, with spaces between them |
-| `reject-entry entry reason [expect]` | below |
+| `reject-entry entry [reason] [expect]` | below; without a reason the form opens |
 | `approve-request id`, `deny-request id [note]` | |
 | `run-experts` | `run-space`. Not available while the scheduler of the board runs |
 | `show-lesson id`, `try-lesson id` | the lesson; its trial |
@@ -65,7 +71,7 @@ S-expression for any other. It is read as data, never evaluated.
 ## Entries are objects
 
 An entry, an expert and a request on the screen can be the argument of a
-command. Press "How?" with nothing chosen: the command waits, and the next click
+command. Run `how-entry` from the palette with nothing chosen: the command waits, and the next click
 on an entry fills it in. The names of entries in an explanation are the same
 objects. A click that completes an invocation goes through the gate of
 `ui-protocol/commands`, like a form or a line of the palette.
@@ -94,8 +100,8 @@ comes from:
   `:act` or a policy.
 - An agent runs `(ui-run-command "write-entry \"cause\" \"...\"")`. It is told
   `:ran` when the command was started. What the space said is in the line at the
-  foot of the window, `("main" "notice")`, and a write the policy asks about
-  waits under Requests.
+  line under the commands, `("main" "notice")`, and a write the policy asks about
+  waits on Home, under Needs you.
 
 ## The `[[app]]` entry
 

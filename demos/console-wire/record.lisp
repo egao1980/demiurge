@@ -38,4 +38,4 @@ it shows."
   (demiurge/console/film:record-pages
    (nreverse pages)
    (merge-pathnames "console-wire.mp4" (uiop:pathname-directory-pathname *load-truename*))
-   1450 480))
+   1620 560))

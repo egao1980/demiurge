@@ -19,7 +19,7 @@
   "The space directory of the demo. It is copied, never opened.")
 
 (defparameter *cols* 132)
-(defparameter *rows* 24)
+(defparameter *rows* 28)
 
 ;;; The space ---------------------------------------------------------------------------
 
@@ -182,7 +182,7 @@ says what was done, and what the agent was told when the agent did it."
     (stage "item-form" "This is wrong... asks what is wrong, and what should be there instead")
     (press run :enter)
     (settle run "owner said cause is wrong.")
-    (click run " rejections")
+    (click run " corrections")
     (stage "It said: The tests run one by one."
            "It is off the board, and the correction is kept: what was said, by whom, and what is wrong")
     (click run "[ Exact terms ]")

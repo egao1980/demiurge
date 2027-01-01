@@ -18,8 +18,8 @@
 (defparameter *source* (merge-pathnames "incident/" (uiop:pathname-directory-pathname *load-truename*))
   "The space directory of the demo. It is copied, never opened.")
 
-(defparameter *cols* 96)
-(defparameter *rows* 20)
+(defparameter *cols* 108)
+(defparameter *rows* 24)
 
 ;;; The space --------------------------------------------------------------------------------
 
@@ -154,13 +154,13 @@ whose terminals to look at, and lines of text, either of them maybe none."
 
               (click ada " report")
               (shows ada "owner wrote it.")
-              (click ada "[ Change... ]")
-              (shows ada "What it should say")
-              (type-text ada "All is well.")
-              (shows ada "say: All is well.")
-              (click ada "[ Save ]")
+              (click ada "[ All commands ]")
+              (shows ada "Command:")
+              (type-text ada "write-entry \"report\" \"All is well.\"")
+              (shows ada "\"All is well.\"")
+              (terminal:tui-press (seat-tui ada) :enter)
               (shows ada "ada may not change report.")
-              (stage "Ada may not change the report, and is told who may. The policy of the space decides, as for every other wire"
+              (stage "Ada may not change the report, so its Change button is not there. She runs the command by its name all the same, and is told who may. The policy of the space decides, as for every other wire"
                      (list owner ada))
 
               (let ((second (attach "owner, a second terminal" url :token "owner-token")))

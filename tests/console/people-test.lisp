@@ -84,6 +84,17 @@
         (press run "Plain words")
         (ok (until run "\"Origin\"" :test #'not))))))
 
+(deftest the-corrections-are-called-corrections
+  (with-space (s)
+    (fill-board s)
+    (with-console (run s)
+      (testing "the section that keeps them has the word of the screen"
+        (ok (shows-p run "\"corrections\" | "))
+        (ng (shows-p run "\"rejections\" | ")))
+      (testing "and its own name in the exact terms"
+        (press run "Exact terms")
+        (ok (until run "\"rejections\" | "))))))
+
 (deftest what-changed-since-is-out-of-date
   (with-space (s)
     (fill-board s)

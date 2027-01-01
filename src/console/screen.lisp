@@ -16,6 +16,13 @@
 (defun corrections-p (entry)
   (and (string-equal (entry-name entry) *rejections*) (records-p (entry-value entry))))
 
+(defun shown-name (name &optional exact)
+  "The name of the item NAME on the screen. The section that keeps the corrections is
+called what the screen calls them; EXACT: every item by its own name."
+  (if (and (not exact) (stringp name) (string-equal name *rejections*))
+      "corrections"
+      name))
+
 (defparameter *says-width* 28
   "Characters of what an item says in the table of items, and *WHERE-WIDTH* of where it
 comes from: a table that is too wide for its place cuts the names of the items.")
@@ -59,7 +66,8 @@ that it is out of date, that a change to it was refused."
 the place of the words."
   (let ((snapshot (model-snapshot model)))
     (ui:table entries
-              (list* (canvas:column "Item" #'entry-name)
+              (list* (canvas:column "Item" (lambda (entry)
+                                             (shown-name (entry-name entry) (model-exact model))))
                      (canvas:column "Says" #'says-text)
                      (if (model-exact model)
                          (list (canvas:column "Origin"
@@ -83,8 +91,8 @@ the place of the words."
   (cond ((stringp part) (ui:text part :key key))
         ((eq :lesson (first part))
          (ui:button (part-text part) :key key :on-click (list 'show-lesson :id (second part))))
-        (t (ui:button (second part) :key key
-                      :on-click (append (entry-message model) (list (second part)))))))
+        (t (ui:button (shown-name (second part) (model-exact model)) :key key
+                                                                     :on-click (append (entry-message model) (list (second part)))))))
 
 (defparameter *detail-width* 46
   "Characters of a sentence on a row of the right side; *FEED-WIDTH* of the left. A row of
@@ -357,8 +365,9 @@ asked of it in one row, what changes it in the next."
                                              :on-click (list :pick command :entry name))
                                   (cmd:command-button command :arguments (list :entry name))))
               :key key :direction :horizontal)))
-      (ui:stack (list (row "ask" '(:how :why)) (row "change" '(:change :conclude :wrong)))
-                :key "actions"))))
+      (ui:stack (list (row "ask" '(:how :why)) (row "change" '(:change :conclude))
+                      (row "wrong" '(:wrong)))
+                :key "actions" :gap :none))))
 
 (defun entry-nodes (model snapshot name)
   (let ((entry (find-entry snapshot name))
@@ -395,7 +404,7 @@ asked of it in one row, what changes it in the next."
          (list (ui:text "Pick an item to read it, to ask how we know it, or to change it."
                         :key "none"))
          (append
-          (list (ui:heading (detail-title kind name) :key "title"))
+          (list (ui:heading (detail-title kind (shown-name name (model-exact model))) :key "title"))
           (when (eq kind :show)
             (append (entry-nodes model snapshot name)
                     (loop for line in (proposal-lines snapshot name)
@@ -468,8 +477,10 @@ asked of it in one row, what changes it in the next."
              :content (tab-content model snapshot))))
 
 (defun head-text (snapshot member)
-  (format nil "~a~@[: ~a~]   You are ~a."
-          (snapshot-name snapshot) (snapshot-description snapshot) member))
+  "What the space is for and who looks at it. The name of the space is the title of the
+window, so it is said here only when the space does not say what it is for."
+  (format nil "~a   You are ~a."
+          (or (snapshot-description snapshot) (snapshot-name snapshot)) member))
 
 (defmethod ui:ui-view ((console console) model)
   (let ((snapshot (model-snapshot model))
