@@ -129,8 +129,11 @@ other machines, over [ui-wire](https://github.com/egao1980/ui-wire) on a WebSock
 ;; => "ws://127.0.0.1:8081/apps/incident/console/owner"
 ```
 
-A second terminal, in another Lisp (systems `ui-backend-tui/wire`, `ui-wire/ws`,
-`tui-backend-tty`). Ctrl+q leaves, the run goes on:
+A second terminal, in another Lisp (systems `demiurge/console`, `ui-backend-tui/wire`,
+`ui-wire/ws`, `tui-backend-tty`, and the backends for JSON and crypto). It opens no space.
+It loads `demiurge/console` because the messages of the buttons name its commands: without
+that system the terminal stays empty, without an error (egao1980/ui-wire#50). For another
+app load the system of its program. Ctrl+q leaves, the run goes on:
 
 ```lisp
 (ui-backend-tui/wire:run-ui-tui-view
