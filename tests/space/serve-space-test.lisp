@@ -254,6 +254,30 @@ content, and true for an error result."
                                               "workspace" w))
                            :test #'string=))))))))
 
+(deftest a-justification-does-not-name-a-hidden-section
+  "An entry a member may read can rest on one it may not. The manifest is left
+out: every member reads it, and it has the names of the declared sections."
+  (with-served-space (s server)
+    (let ((start (gethash "cursor" (call-as "owner" server "op" "watch" "timeout" 0 "after" 0)))
+          (w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
+      (space:space-write s "owner" :secrets/k "hidden words")
+      (space:space-write s "owner" :collab/tasks '("review") :support '(:secrets/k))
+      (ok (equal "secrets/k"
+                 (getf (first (getf (space:entry-justification s :collab/tasks) :support)) :entry))
+          "the instance knows")
+      (ok (equal '("collab/tasks")
+                 (event-keys (call-as "claude-win" server "op" "watch" "timeout" 0 "after" start))))
+      (dolist (call `(("list" "space" ,(space:space-name s))
+                      ("read" "key" "collab/tasks")
+                      ("read" "key" "collab/tasks" "workspace" ,w)
+                      ("read" "key" "space/authors")
+                      ("history" "key" "collab/tasks")
+                      ("history" "key" "space/authors")
+                      ("watch" "timeout" 0 "after" ,start)))
+        (let ((text (apply #'content-text "claude-win" server "op" call)))
+          (ok (not (or (search "secrets" text) (search "hidden" text)))
+              (format nil "~{~a~^ ~}" call)))))))
+
 ;;; Watch and history
 
 (deftest watch-waits-for-a-change

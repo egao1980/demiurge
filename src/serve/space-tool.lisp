@@ -131,13 +131,15 @@ is the same for a space that is not there and for one MEMBER is no member of."
   "May MEMBER read this section without asking anybody?"
   (eq :permit (%effect space member :read key-name)))
 
-(defun %with-approvals (server space function)
+(defun call-with-server-approvals (server space function)
+  "SPACE:CALL-WITH-APPROVALS for a request that SERVER answers: with its
+timeout, and withdrawn when the client cancels."
   (space:call-with-approvals space function
                              :timeout (%server-approval-timeout server)
                              :cancelled-p #'mcp:mcp-request-cancelled-p))
 
 (defun %require (server space member action resource &optional arguments)
-  (%with-approvals server space
+  (call-with-server-approvals server space
                    (lambda ()
                      (space:require-space-permission space member action resource
                                                      :arguments arguments))))
@@ -229,7 +231,7 @@ or all of them."
                           :permit)))))
                (update (board changes)
                  (handler-case
-                     (%with-approvals
+                     (call-with-server-approvals
                       server space
                       (lambda ()
                         (if (and (string= op "write") (not fork-p))
@@ -470,7 +472,7 @@ MEMBER does not know of."
          (workspace (%fork-workspace (%find-fork server space member name))))
     (handler-case
         (progn
-          (%with-approvals
+          (call-with-server-approvals
            server space
            (lambda ()
              (space:require-space-permission space member :merge "workspace")
@@ -563,11 +565,11 @@ first: a write of the value that is there is no change, and wakes no expert."
   (let ((board (space:space-board space)))
     (when (and (bb:section-bound-p board key)
                (equal prompt (bb:read-section board key)))
-      (%with-approvals server space
+      (call-with-server-approvals server space
                        (lambda ()
                          (space:with-space-member (space member)
                            (bb:remove-section board key)))))
-    (%with-approvals server space
+    (call-with-server-approvals server space
                      (lambda () (space:space-write space member key prompt)))))
 
 (defun %ask-op (server space member arguments)

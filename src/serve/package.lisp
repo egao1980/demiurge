@@ -65,6 +65,7 @@
    #:space-server-spaces
    #:server-member
    #:server-authenticates-p
+   #:call-with-server-approvals
    #:make-space-tool
    #:call-space-tool
    #:section-uri

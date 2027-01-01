@@ -1,0 +1,79 @@
+   Space lanes at http://127.0.0.1:<port>/mcp, tools space and collab
+
+1. Two lanes say what they work on
+   GET /health => demiurge <version>
+   mac$ collab-mcp call announce lane=parser host=mac repo=json-lib 'item=number parsing'
+     => exit 0
+   win$ collab-mcp call announce lane=writer host=win repo=json-lib 'item=pretty printer'
+     => exit 0
+   mac$ collab-mcp call reserve repo=json-lib version=1.4.0 lane=parser
+     => exit 0
+
+2. The owner sees the same records
+   | lanes
+   |   parser on mac, json-lib: number parsing
+   |   writer on win, json-lib: pretty printer
+   | reserved
+   |   json-lib 1.4.0 by parser
+   | messages
+   |   -
+   | tasks
+   |   -
+
+3. A version that is taken
+   win$ collab-mcp call reserve repo=json-lib version=1.4.0 lane=writer
+     => exit 4 version-held: Version 1.4.0 of json-lib is held by lane "parser".
+   win$ collab-mcp call reserve repo=json-lib version=1.5.0 lane=writer
+     => exit 0
+
+4. A question and its answer
+   mac$ collab-mcp call post author=parser topic=lane:writer kind=question 'text=Does the printer write 1e3 or 1000?'
+     => exit 0
+   curl, for the prompt of win: collab: 1 unread for lane writer, 1 open question (op inbox)
+   win$ collab-mcp call post author=writer reply-to:=1 'text=1000, up to ten digits.'
+     => exit 0
+
+5. A task for the other machine
+   mac$ collab-mcp call task-post asker=parser 'what=Run the tests on Windows'
+     => exit 0
+   win$ collab-mcp call task-take lane=writer host=win id:=1
+     => exit 0
+   win$ collab-mcp call task-result lane=writer id:=1 outcome=pass 'log=212 tests'
+     => exit 0
+   | lanes
+   |   parser on mac, json-lib: number parsing
+   |   writer on win, json-lib: pretty printer
+   | reserved
+   |   json-lib 1.4.0 by parser
+   |   json-lib 1.5.0 by writer
+   | messages
+   |   #1 question from parser: Does the printer write 1e3 or 1000?
+   |   #2 answer from writer: 1000, up to ten digits.
+   |   #3 notice from writer: Task 1: pass.
+   | tasks
+   |   #1 done, asked by parser, taken by writer: Run the tests on Windows
+
+6. What the rules of the space refuse
+   win$ collab-mcp call delete-reservation repo=json-lib version=1.4.0
+     => exit 4 forbidden: "claude-win" may not call "collab/delete-reservation" in space "lanes".
+   An agent deletes a message: a person decides. The owner says no.
+   win$ collab-mcp call delete-message cursor:=1
+     => exit 4 forbidden: The request of "claude-win" to call "collab/delete-message" in space "lanes" was not approved (approval 1: denied). Note: Questions stay.
+   The owner writes the section by hand:
+     => Deciding rule: collab/board-is-read-only (forbid) on resource "collab/board".
+
+7. After a restart
+   | lanes
+   |   parser on mac, json-lib: number parsing
+   |   writer on win, json-lib: pretty printer
+   | reserved
+   |   json-lib 1.4.0 by parser
+   |   json-lib 1.5.0 by writer
+   | messages
+   |   #1 question from parser: Does the printer write 1e3 or 1000?
+   |   #2 answer from writer: 1000, up to ten digits.
+   |   #3 notice from writer: Task 1: pass.
+   | tasks
+   |   #1 done, asked by parser, taken by writer: Run the tests on Windows
+
+Done.

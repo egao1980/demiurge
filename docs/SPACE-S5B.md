@@ -99,4 +99,4 @@ compaction.
 - The history of an entry's justifications: S2 reads the journal.
 - The tool calls an entry came from: [S5g](SPACE-S5G.md) records the calls, and
   nothing links them to a section yet.
-- The ops `why` and `how`: #45, and the console: #49.
+- The ops `why` and `how`: #78, and the console: #49.
