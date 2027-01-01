@@ -101,7 +101,10 @@
       (ok (eq :accepted (lesson-state s 1)))
       (press run "Let the helpers work")
       (until run "The helpers worked.")
-      (ok (equal '((:version "2.0")) (space:space-read s "owner" :clashes)))
+      (testing "the rule works, once the helpers had their turn on their own threads"
+        (ok (loop repeat 1000
+                  thereis (equal '((:version "2.0")) (space:space-read s "owner" :clashes))
+                  do (sleep 0.01))))
       (press run "Withdraw...")
       (submit-form run :reason "Lanes are gone.")
       (ok (until run "withdrawn by owner: Lanes are gone."))

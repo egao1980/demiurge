@@ -261,9 +261,11 @@ error."
 
 (defstruct seat name view tui)
 
-(defun attach (desk member &key (cols 150) (rows 50))
-  "The terminal of MEMBER, attached to the console over the wire. It is tall: the board of
-the desk has forty entries."
+(defparameter *rows* 66 "The height of a terminal of the desk.")
+
+(defun attach (desk member &key (cols 150) (rows *rows*))
+  "The terminal of MEMBER, attached to the console over the wire. It is tall: Home has what
+happened last above the items, and the desk has forty of those."
   (let ((view (wire:make-wire-view :class :text :reports t
                                    :token (car (rassoc member *tokens* :test #'string=)))))
     (make-seat :name member :view view
@@ -319,7 +321,7 @@ the desk has forty entries."
   "What the console of the owner shows in a terminal of this process, with no wire between:
 its lines, once one of them has TEXT."
   (let ((run (ui:make-ui-run (console:make-console (desk-space desk) "owner")
-                             (uit:make-ui-tui-backend :cols 150 :rows 50 :clock :virtual))))
+                             (uit:make-ui-tui-backend :cols 150 :rows *rows* :clock :virtual))))
     (ui:ui-run-start run)
     (unwind-protect
          (loop repeat 1000
