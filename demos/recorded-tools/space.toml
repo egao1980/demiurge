@@ -1,0 +1,30 @@
+# The demo space: an owner and a worker call tools through the space. No model
+# is configured anywhere.
+
+[space]
+name = "recorded-tools"
+description = "Every tool call is on the record."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "worker"
+kind = "agent"
+roles = ["agent"]
+
+[[tool]]
+catalogue = "text"
+
+[[tool]]
+catalogue = "ci"
+grants = ["run-tests"]
+
+[[tool]]
+catalogue = "chat"
+grants = ["post"]
+
+[policy]
+rules = "rules/space.policy"

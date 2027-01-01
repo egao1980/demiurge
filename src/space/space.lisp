@@ -63,6 +63,10 @@
    (board :initform nil :accessor %space-board)
    (connection :initform nil :accessor %space-connection)
    (started :initform '() :accessor %space-started)
+   (tool-log :initform nil :accessor %space-tool-log
+             :documentation "The recorded tool calls of the board it was read for.")
+   (tool-replay :initform nil :accessor %space-tool-replay
+                :documentation "The replay under way, or NIL.")
    ;; Authors of raw board writes the gate let through, newest first, as
    ;; (section-name . member-name), until they are written to the board. The
    ;; gate runs with the board's lock held and may not write the board.

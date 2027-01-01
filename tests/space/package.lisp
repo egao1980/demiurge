@@ -5,5 +5,7 @@
   (:local-nicknames (#:space #:demiurge/space)
                     (#:policy #:policy-protocol)
                     (#:bb #:blackboard-protocol)
+                    (#:cap #:capability-protocol)
+                    (#:bt2 #:bordeaux-threads-2)
                     (#:llm #:llm-protocol)
                     (#:agent #:ai-agent-protocol)))

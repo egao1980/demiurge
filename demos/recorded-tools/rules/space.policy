@@ -1,0 +1,5 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id agents-count :action call :resource "text/*" :when (role agent))
+  (permit :id agents-test :action call :resource "ci/*" :when (role agent))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

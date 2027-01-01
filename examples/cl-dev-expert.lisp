@@ -9,10 +9,13 @@
 (cap:defcapability :lisp-dev
     "Common Lisp workspace tools (lookup, corpus search, gated tests)."
   (:operation lookup-symbol ((name t)) :returns t
+   :effect-class :reads
    :doc "Describe a Lisp symbol by name.")
   (:operation search-corpus ((query t)) :returns t
+   :effect-class :reads
    :doc "Search the expert's document corpus.")
   (:operation run-tests ((system t)) :returns t
+   :effect-class :runs
    :doc "Run ASDF test-op for SYSTEM. Requires a granted :compute capability."))
 
 (cap:defcatalogue :cl-dev

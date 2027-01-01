@@ -90,12 +90,35 @@ of an anonymous space; otherwise its own name, which has no role."
                  (policy-protocol:decision-effect
                   (demiurge/space:space-request space member :call tool-name)))))))
 
+(defun %recorded-tool (space member tool)
+  "The function tool TOOL with each call made by MEMBER through the named space
+SPACE: asked at the gate, recorded, and replayed (docs/SPACE-S5G.md)."
+  (let ((name (llm:llm-tool-name tool))
+        (handler (agent:function-tool-handler tool))
+        (effects (and (typep tool 'operation-tool) (%operation-tool-effects tool))))
+    (agent:make-function-tool
+     :name name
+     :description (llm:llm-tool-description tool)
+     :parameters (llm:llm-tool-parameters tool)
+     :approval-required-p (agent:function-tool-approval-required-p tool)
+     :permission-resources (agent:function-tool-permission-resources tool)
+     :handler (lambda (arguments)
+                (values (demiurge/space:space-call-tool
+                         space member name arguments
+                         (lambda (request-id)
+                           (declare (ignore request-id))
+                           (funcall handler arguments))
+                         :effects effects))))))
+
 (defun %offered-tools (ks blackboard tools)
   "TOOLS narrowed to what KS is offered on BLACKBOARD: what its own tool
 grants name and what the gate of the board's space permits its member to call.
-A tool source is wrapped, so its tools pass the same test."
+A tool source is wrapped, so its tools pass the same test. In a named space the
+calls of a function tool are recorded; those of an asynchronous tool and of a
+tool source are not."
   (let* ((space (demiurge/space:board-space blackboard))
-         (member (and space (%space-member-for space blackboard ks))))
+         (member (and space (%space-member-for space blackboard ks)))
+         (record-p (and space (not (demiurge/space:space-anonymous-p space)))))
     (flet ((offered-p (tool)
              (%tool-offered-p ks space member (llm:llm-tool-name tool))))
       (if (and (null space) (eq :unrestricted (agent-ks-tool-grants ks)))
@@ -108,7 +131,9 @@ A tool source is wrapped, so its tools pass the same test."
                              (declare (ignore context))
                              (offered-p tool)))
                 else if (offered-p tool)
-                       collect tool)))))
+                       collect (if (and record-p (not (agent:function-tool-async-p tool)))
+                                   (%recorded-tool space member tool)
+                                   tool))))))
 
 ;;; START-EXPERT / STOP-EXPERT for kind :AGENT
 
