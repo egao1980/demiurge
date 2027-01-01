@@ -300,6 +300,8 @@ Of the logic family, Datalog (`logic-protocol`), layered policy (`policy-protoco
 
 Workers (W0 to W8) are designed in [WORKERS.md](WORKERS.md), 2027-01-01 (#132): the service process keeps the board, the journal and the gate; the code of an expert may compute in a worker image that the service starts and calls. The split of the board from the service was considered and turned down there.
 
+Drafts (#161 to #166) are designed in [DRAFTS.md](DRAFTS.md) (#157): a sandboxed copy of a space in which a member and the experts work, accepted as one update.
+
 Follow-ups split off the finished slices, each its own queue item:
 
 - Served space: why, how and reads as of an event (#78); typed questions as MCP elicitation (#79); query and stale entries (#87); list and abandon proposals (#93); a CLI command that serves a space by name, with a lock on its journal (#82); `watch` and `history` read the whole journal on each call (#146).
