@@ -18,6 +18,13 @@ likely a string without its quotes."
                                   (not (logic-protocol:logic-variable-p term))))
                            (rest literal))))
 
+(defun %logic-text (condition)
+  "The report of CONDITION on one line, with the symbols of a rules file as the
+file has them."
+  (let ((*package* (find-package '#:demiurge/space/rules))
+        (*print-pretty* nil))
+    (princ-to-string condition)))
+
 (defun %parse-rule (form)
   "(RULE [NAME] HEAD :- LITERAL...) as a rule of logic-protocol. Without NAME it
 has that of the relation it derives."
@@ -35,19 +42,20 @@ has that of the relation it derives."
 
 (defun %read-rules (file manifest)
   "The rules in FILE."
-  (flet ((refused (condition)
-           (error 'space-manifest-error
-                  :path manifest
-                  :message (format nil "the rules file ~a does not load" file)
-                  :cause condition)))
-    (unless (uiop:file-exists-p file)
-      (%manifest-error manifest "the rules file ~a does not exist" file))
-    (let ((forms (handler-case
-                     (uiop:with-safe-io-syntax (:package '#:demiurge/space/rules)
-                       (uiop:read-file-forms file))
-                   (error (condition) (refused condition)))))
-      (handler-case (mapcar #'%parse-rule forms)
-        (logic-protocol:logic-error (condition) (refused condition))))))
+  (unless (uiop:file-exists-p file)
+    (%manifest-error manifest "the rules file ~a does not exist" file))
+  (let ((forms (handler-case
+                   (uiop:with-safe-io-syntax (:package '#:demiurge/space/rules)
+                     (uiop:read-file-forms file))
+                 (error (condition)
+                   (error 'space-manifest-error
+                          :path manifest
+                          :message (format nil "the rules file ~a does not load" file)
+                          :cause condition)))))
+    (handler-case (mapcar #'%parse-rule forms)
+      (logic-protocol:logic-error (condition)
+        (%manifest-error manifest "the rules file ~a does not load: ~a"
+                         file (%logic-text condition))))))
 
 (defun %rules-program (rules file manifest watched derived)
   "The program of RULES, which were read from FILE, with no facts yet. WATCHED and
@@ -78,7 +86,7 @@ DERIVED are the sections it reads and keeps."
                   (%lower (section-relation section)) (%lower (section-key section)))))
       (handler-case (logic-protocol:make-program :rules rules)
         (logic-protocol:logic-error (condition)
-          (refuse "~a" condition))))))
+          (refuse "~a" (%logic-text condition)))))))
 
 (defun %check-rules-experts (experts sections directory path)
   "Check the experts of kind rules and give each its program."
