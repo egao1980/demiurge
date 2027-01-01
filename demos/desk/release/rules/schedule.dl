@@ -1,0 +1,5 @@
+;; Each job with a verdict has one slot, and a slot has one job.
+(rule one-slot (choice 1 1 (each (:at ?job ?slot) (:slot ?slot))) :- (:verdict ?job ?action))
+(rule one-at-a-time :- (:at ?a ?slot) (:at ?b ?slot) (< ?a ?b))
+;; What only needs another try comes after what has to be fixed.
+(rule fixes-first :- (:verdict ?a "fix") (:verdict ?b "retry") (:at ?a ?s) (:at ?b ?r) (> ?s ?r))

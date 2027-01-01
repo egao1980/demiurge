@@ -86,7 +86,7 @@ name = "triage"   kind = "rules"   rules = "rules/triage.dl"   watch = ["collab/
 name = "cl-dev"   kind = "agent"   bundle = "cl-dev-expert@0.4"  harness = "native"
 
 [[harness]]                     # how agents are driven
-name = "native"       kind = "ai-agent"
+name = "native"       kind = "native"
 [[harness]]
 name = "claude-code"  kind = "acp"   command = ["claude", "--acp"]
 
@@ -260,7 +260,7 @@ Today `collab-mcp` is its own server with its own SQLite file. The target: the i
 
 ## 9. Slices
 
-Each slice is a queue item; the queue ranks them, this list gives the dependencies and, as of 2027-01-01, where each stands. The queue and the issues are the authority on status; each finished slice has its own contract (`docs/SPACE-<slice>.md`) and a demo under `demos/`.
+Each slice is a queue item; the queue ranks them, this list gives the dependencies and, as of 2027-01-01, where each stands. The queue and the issues are the authority on status; each finished slice has its own contract (`docs/SPACE-<slice>.md`) and a demo under `demos/`. All of them work on one space in [demos/desk](../demos/desk/README.md), which is also the suite `demiurge/integration/tests` (#124).
 
 | Slice | Issue | What | Needs | Status |
 |---|---|---|---|---|

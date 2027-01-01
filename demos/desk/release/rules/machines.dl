@@ -1,0 +1,12 @@
+;; The cheapest machines that run all tests.
+(rule hours (:variable "hours" ?m)              :- (:machine ?m ?price ?speed ?free))
+(rule not-negative (:row "not-negative" ?m :>= 0) :- (:machine ?m ?price ?speed ?free))
+(rule (:term "not-negative" ?m "hours" ?m 1)    :- (:machine ?m ?price ?speed ?free))
+(rule free (:row "free" ?m :<= ?free)           :- (:machine ?m ?price ?speed ?free))
+(rule (:term "free" ?m "hours" ?m 1)            :- (:machine ?m ?price ?speed ?free))
+(rule all-tests (:row "all" "tests" :>= ?n)     :- (:tests ?n))
+(rule (:term "all" "tests" "hours" ?m ?speed)   :- (:tests ?n) (:machine ?m ?price ?speed ?free))
+(rule price (:minimize "hours" ?m ?price)       :- (:machine ?m ?price ?speed ?free))
+
+(rule rent (:rent ?m ?hours) :- (:value "hours" ?m ?hours) (> ?hours 0))
+(rule cost (:cost ?total)    :- (:total ?total))

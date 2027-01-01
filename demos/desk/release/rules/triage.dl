@@ -1,0 +1,3 @@
+;; What to do with a job that failed. Nobody thought of memory yet.
+(rule retry (:verdict ?job "retry") :- (:report ?job ?platform "failed" "timeout"))
+(rule fix   (:verdict ?job "fix")   :- (:report ?job ?platform "failed" "test"))

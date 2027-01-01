@@ -60,8 +60,10 @@
                                  :rules (policy-protocol:policy-rules policy))))
 
 (defun space-policy (space)
-  "The layered policy of SPACE: instance, operator, then the accepted policies."
-  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+  "The layered policy of SPACE: instance, operator, then the accepted policies.
+A write on the board asks for it with the lock of the board held, so it has a lock of its
+own, under which nothing else is locked."
+  (bordeaux-threads-2:with-lock-held ((%space-policy-lock space))
     (or (%space-policy space)
         (setf (%space-policy space)
               (apply #'policy-protocol:make-layered-policy
@@ -72,7 +74,7 @@
 (defun accept-policy (space policy)
   "Add POLICY as the innermost layer of SPACE. Returns SPACE."
   (check-type policy policy-protocol:policy)
-  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+  (bordeaux-threads-2:with-lock-held ((%space-policy-lock space))
     (setf (%space-accepted-policies space)
           (append (%space-accepted-policies space) (list policy))
           (%space-policy space) nil))
