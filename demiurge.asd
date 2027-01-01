@@ -105,7 +105,8 @@
                (:file "echo-expert" :pathname "../examples/echo-expert")
                (:file "decision-expert" :pathname "../examples/decision-expert")
                (:file "cl-dev-expert" :pathname "../examples/cl-dev-expert"))
-  :in-order-to ((test-op (test-op "demiurge/tests"))))
+  :in-order-to ((test-op (test-op "demiurge/space/tests")
+                         (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
   :version "0.5.0"
