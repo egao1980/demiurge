@@ -1,0 +1,50 @@
+# The demo space: what to do with a failed build. An agent teaches an expert over MCP, and
+# the owner decides in the console.
+
+[space]
+name = "builds"
+description = "What to do with a failed build."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude"
+kind = "agent"
+roles = ["agent"]
+
+[[member]]
+name = "scribe"
+kind = "agent"
+roles = ["scribe"]
+
+[[section]]
+key = "incidents"
+relation = "incident"
+fields = ["build", "kind"]
+
+[[section]]
+key = "verdicts"
+relation = "verdict"
+fields = ["build", "action"]
+
+# The corrections are kept here.
+[[section]]
+key = "rejections"
+
+# The space takes lessons: the console has a tab for them.
+[[section]]
+key = "space/lesson"
+
+[[expert]]
+name = "triage"
+kind = "rules"
+roles = ["worker"]
+rules = "rules/triage.dl"
+watch = ["incidents"]
+sections = ["verdicts"]
+
+[policy]
+rules = "rules/space.policy"

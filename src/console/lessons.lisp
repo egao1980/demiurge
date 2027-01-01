@@ -77,7 +77,8 @@
                  (ui:text (format nil "A ~(~a~) for ~a, proposed by ~a~@[ in place of ~a~]."
                                   kind expert by replaces)
                           :key "what")
-                 (ui:code-block text :key "text")
+                 ;; not a code block: a long line of one is cut, and who accepts it reads all of it
+                 (ui:text text :key "text")
                  (ui:text (format nil "~@[~a ~]Made from ~{~a~^, ~}." reason cases)
                           :key "cases"))
            (trial-nodes trial)

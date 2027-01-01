@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.27.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.28.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -124,9 +124,11 @@ constraint it breaks. Slice S12: [docs/SPACE-S12.md](docs/SPACE-S12.md), demo:
 A space **learns through review**: a correction and a resolved impasse are cases, and a
 rule or a skill made from them is tried on all the cases by `demiurge/improve` before
 somebody the policy trusts accepts it. Slice S11: [docs/SPACE-S11.md](docs/SPACE-S11.md),
-demo: [demos/learning](demos/learning/README.md).
+demo: [demos/learning](demos/learning/README.md). Agents do it over the tool `space`, and
+a person tries, accepts and rejects lessons in the console; demo with a film:
+[demos/lessons](demos/lessons/README.md).
 `demiurge/serve` **serves** open spaces over HTTP or stdio: the MCP tool `space`
-(read, write, update, watch, history, fork, merge, approvals, answer, ask) and
+(read, write, update, watch, history, fork, merge, approvals, answer, ask, lessons) and
 the sections as MCP resources. A bearer token decides which member asks; without
 tokens only loopback is served. A request the policy asks about waits for a
 person. Slice S2: [docs/SPACE-S2.md](docs/SPACE-S2.md), demo:

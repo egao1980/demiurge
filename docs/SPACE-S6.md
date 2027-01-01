@@ -26,6 +26,7 @@ that rests on one the member may not read says so, without the name.
 | Board | every entry: origin, author, value, and whether it is an assumption, stale or has a proposal. A declared section with no value is there, empty |
 | Control | what waits, the last choice, the experts, the open impasses, the control sections |
 | Requests | the open approvals, with Approve and Deny |
+| Lessons | the lessons with their trials, and Try, Accept, Reject and Retire; the tab counts those that wait. Only with a section `space/lesson` that the member may read. Since 0.28.0 ([S11](SPACE-S11.md#in-the-console)) |
 | Members | the members, and whose view is connected to this console |
 
 The four origins look different, without colour too: `● entered`, `ƒ computed`,
@@ -49,11 +50,13 @@ Declared once with `command-protocol`: they are the buttons, the palette
 | `why-ran expert` | why the control board chose the expert |
 | `write-entry entry value` | |
 | `conclude-entry entry support value` | writes, and names the entries it rests on, with spaces between them |
-| `reject-entry entry reason` | below |
+| `reject-entry entry reason [expect]` | below |
 | `approve-request id`, `deny-request id [note]` | |
 | `run-experts` | `run-space`. Not available while the scheduler of the board runs |
+| `show-lesson id`, `try-lesson id` | the lesson; its trial |
+| `accept-lesson id`, `reject-lesson id reason`, `retire-lesson id reason` | |
 
-The last four are for a person. "How" and "why" are MYCIN's questions. They are
+Rejecting an entry and answering a request are for a person. "How" and "why" are MYCIN's questions. They are
 answered from the justifications on the board; no model is asked.
 
 A value is text for a section with the schema `string` or `markdown`, and one
@@ -208,6 +211,13 @@ ends after thirty days, with `unpair-member`, or with the service. Views with a 
 
 The rules and skills proposed from these cases, and their trial by
 `demiurge/improve`, are [S11](SPACE-S11.md).
+
+`expect` says what should be there: `(:is value)`, `(:not value)`, `(:has entry)`,
+`(:lacks entry)`, or a list of them. With it an entry that is missing can be corrected too.
+Left out, it means "not this".
+
+`demiurge/console` loads `demiurge/improve` for the trials, also in the Lisp of a remote
+terminal.
 
 ## Conditions
 
