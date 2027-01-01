@@ -157,7 +157,7 @@ Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
                   :assumption (eq :asserted origin)
                   :level (and section (section-level section))
                   :from (reasons (getf metadata :from))
-                  :support (reasons (getf metadata :support)))))))))
+                  :support (reasons (getf metadata :support)) :because (getf metadata :because))))))))
 
 (defun entry-origin (space key)
   "Where the entry KEY of SPACE comes from: :DERIVED, :COMPUTED, :ASSERTED or
@@ -176,3 +176,38 @@ version of KEY they rest on (ENTRY-JUSTIFICATION says which)."
                          (assoc name (getf metadata :support) :test #'string=))
                   collect dependent)
           #'string<)))
+
+;;; What lost its support
+
+(defparameter *stale-rules*
+  '((logic-protocol:rule (:stale ?entry)
+                         :- (:rests ?entry ?on ?event) (not (:holds ?on ?event)))
+    (logic-protocol:rule (:stale ?entry)
+                         :- (:rests ?entry ?on ?event) (:stale ?on)))
+  "(:RESTS entry on event): ENTRY was made from, or is supported by, what the event
+EVENT wrote in ON. (:HOLDS entry event): the section has that version now.")
+
+(defun stale-entries (space &key author)
+  "The names of the sections of SPACE whose entry rests, by what it was derived
+from or by its support, on an entry that was written again or is gone, or on a
+stale one, sorted. Those AUTHOR (a member or a name) wrote, when given: what it
+has to look at again. A derived entry is stale until its expert has run.
+
+Like SECTION-AUTHOR it asks no gate. An anonymous space has no events and no
+stale entries."
+  (let ((facts '())
+        (authors '()))
+    (dolist (key (blackboard-protocol:list-sections (%require-open space)))
+      (let ((name (%lower key)))
+        (multiple-value-bind (metadata event) (%entry-metadata space name)
+          (push (cons name (getf metadata :author)) authors)
+          (when event
+            (push (list :holds name event) facts)
+            (loop for (on then) in (append (getf metadata :from) (getf metadata :support))
+                  when then
+                    do (push (list :rests name on then) facts))))))
+    (loop with program = (logic-protocol:make-program :rules *stale-rules* :facts facts)
+          for (nil name) in (logic-protocol:program-facts program :relation :stale)
+          when (or (null author)
+                   (equal (%member-name author) (cdr (assoc name authors :test #'string=))))
+            collect name)))

@@ -189,3 +189,8 @@
    #:run-tool)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
+
+(defpackage #:demiurge/space/rules
+  (:use)
+  (:import-from #:cl #:t #:nil)
+  (:documentation "The package a rules file is read in (docs/SPACE-S5C.md)."))

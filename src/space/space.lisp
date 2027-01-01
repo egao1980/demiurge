@@ -13,9 +13,13 @@
   ((key :initarg :key :reader section-key)
    (schema :initarg :schema :initform "any" :reader section-schema)
    (merge :initarg :merge :initform "overwrite" :reader section-merge)
-   (level :initarg :level :initform nil :reader section-level))
+   (level :initarg :level :initform nil :reader section-level)
+   (relation :initarg :relation :initform nil :reader section-relation)
+   (fields :initarg :fields :initform '() :reader section-fields))
   (:documentation "A declared [[section]]: keyword key, schema name, merge rule
-name, and its level of abstraction (a name such as \"hypothesis\") or NIL."))
+name, and its level of abstraction (a name such as \"hypothesis\") or NIL. Its
+entries are facts of RELATION, a keyword, when it has one: a record of FIELDS
+(keywords) each, or a constant when there are none."))
 
 (defclass space-expert ()
   ((name :initarg :name :reader expert-entry-name)
@@ -25,7 +29,10 @@ name, and its level of abstraction (a name such as \"hypothesis\") or NIL."))
    (function :initarg :function :initform nil :reader expert-entry-function)
    ;; kind function: the section it keeps, given or :EXPERT.<NAME>/RESULT
    (section :initarg :section :initform nil :reader expert-entry-section)
+   ;; kind rules: the sections it keeps, its rules file, and the program in it
+   (sections :initarg :sections :initform '() :reader expert-entry-sections)
    (rules :initarg :rules :initform nil :reader expert-entry-rules)
+   (program :initform nil :accessor %expert-program)
    (bundle :initarg :bundle :initform nil :reader expert-entry-bundle)
    (harness :initarg :harness :initform nil :reader expert-entry-harness))
   (:documentation "An [[expert]] entry. KIND picks the START-EXPERT method."))
@@ -121,17 +128,21 @@ name, and its level of abstraction (a name such as \"hypothesis\") or NIL."))
           :key (lambda (section) (%lower (section-key section)))
           :test #'string=)))
 
-(defun %function-experts (experts)
-  (remove :function experts :key #'expert-entry-kind :test-not #'eq))
+(defun %derived-keys (expert)
+  "The keys of the sections EXPERT keeps; none when its kind derives nothing."
+  (case (expert-entry-kind expert)
+    (:function (list (expert-entry-section expert)))
+    (:rules (expert-entry-sections expert))))
 
 (defun section-derived-by (space key)
-  "The name of the expert of kind function that keeps the section KEY (a keyword
-or a string) of SPACE, or NIL: a section with such an expert is a derived
-section, computed from others, and no other member may write it."
+  "The name of the expert of kind function or rules that keeps the section KEY (a
+keyword or a string) of SPACE, or NIL: a section with such an expert is a
+derived section, made from others, and no other member may write it."
   (let* ((name (%lower key))
-         (expert (find name (%function-experts (space-experts space))
-                       :key (lambda (expert) (%lower (expert-entry-section expert)))
-                       :test #'string=)))
+         (expert (find-if (lambda (expert)
+                            (member name (%derived-keys expert)
+                                    :key #'%lower :test #'string=))
+                          (space-experts space))))
     (and expert (expert-entry-name expert))))
 
 ;;; Loaded spaces, by name.

@@ -23,7 +23,7 @@
 Second value: its directory."
   (ensure-fixture-names)
   (ensure-functions)
-  (let* ((name (unique "rules"))
+  (let* ((name (unique "s5c"))
          (dir (make-space-dir root name
                               (apply #'concatenate 'string (fixture-manifest name) entries)
                               "rules/space.policy" *deriver-policy*
@@ -194,6 +194,21 @@ Second value: its directory."
                  (mapcar (lambda (reason) (getf reason :rules))
                          (getf (space:entry-justification s :warnings) :because)))
           "a rule with no name has that of its relation"))))
+
+(deftest from-has-what-a-not-over-a-conclusion-rests-on
+  (with-space-root (root)
+    (with-open-space (s (rules-space root
+                                     (lines "(rule taken (:taken ?x) :- (:lane ?x))"
+                                            "(rule free (:free ?x) :- (:task ?x) (not (:taken ?x)))")
+                                     (section-entry "tasks" "relation = \"task\"")
+                                     (section-entry "lanes" "relation = \"lane\"")
+                                     (section-entry "free" "relation = \"free\"")
+                                     (rules-entry "e" '("tasks" "lanes") '("free"))))
+      (space:space-write s "owner" :tasks '("a" "b"))
+      (space:space-write s "owner" :lanes '("b"))
+      (settle s)
+      (ok (equal '("a") (board-value s :free)))
+      (ok (equal '(("tasks" t) ("lanes" t)) (reasons s :free :from))))))
 
 (deftest the-same-conclusion-from-new-facts-is-not-written-again
   (with-space-root (root)
@@ -377,7 +392,7 @@ expert from as to bs, unless ENTRIES are given."
      ("(rule (:b ?x) :- (:a ?x))" nil)
      ("(rule (:b ?x) :- (:a ?x)" "test.dl")
      ("(rule (:b #.(error \"ran\")) :- (:a ?x))" "test.dl")
-     ("(:b 1)" "rule")
+     ("(:b 1)" "does not load")
      ("(rule (:b ?y) :- (:a ?x))" "test.dl")
      ("(rule (:b ?x) :- (:a ?x) (not (:b ?x)))" "test.dl")
      ("(rule (:b ?x) :- (:a ?x) (:c ?x))" "\"c\"")
