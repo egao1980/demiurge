@@ -1,0 +1,47 @@
+# The demo space: the collab records of two lanes, and the person who watches.
+
+[space]
+name = "lanes"
+description = "Who works on what, on which machine."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-mac"
+kind = "agent"
+roles = ["agent"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+# Writes the five sections below, and nobody else does.
+[[member]]
+name = "collab"
+kind = "service"
+roles = ["collab"]
+
+[[tool]]
+catalogue = "collab"
+
+[[section]]
+key = "collab/hosts"
+
+[[section]]
+key = "collab/lanes"
+
+[[section]]
+key = "collab/reservations"
+
+[[section]]
+key = "collab/board"
+
+[[section]]
+key = "collab/tasks"
+
+[policy]
+rules = "rules/space.policy"

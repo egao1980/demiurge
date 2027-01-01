@@ -10,6 +10,4 @@
                     (#:llm #:llm-protocol)
                     (#:agent #:ai-agent-protocol)
                     (#:serve #:demiurge/serve)
-                    (#:mcp #:mcp-protocol)
-                    (#:cap #:capability-protocol)
-                    (#:bt2 #:bordeaux-threads-2)))
+                    (#:mcp #:mcp-protocol)))

@@ -227,6 +227,8 @@ The first app is the **console**: sections with their authors, the agenda, membe
 
 ## 8. collab as a client of an instance
 
+Step A is built: [SPACE-S3.md](SPACE-S3.md).
+
 Today `collab-mcp` is its own server with its own SQLite file. The target: the instance serves the `collab` tool for a space, the records are sections of that space, and `collab-mcp call`, `scripts/collab.*` and the nudge are clients that need only a URL.
 
 `collab-protocol` stays the contract. Its generic functions take a store; its conformance suite (100 shared cases) is the test of any store. That is the seam.

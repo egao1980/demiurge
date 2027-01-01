@@ -1,0 +1,12 @@
+(defpackage #:demiurge/collab/tests
+  (:use #:cl #:rove)
+  (:local-nicknames (#:bb #:blackboard-protocol)
+                    (#:bt2 #:bordeaux-threads-2)
+                    (#:c #:collab-protocol)
+                    (#:collab #:demiurge/collab)
+                    (#:json #:json-protocol)
+                    (#:mcp #:mcp-protocol)
+                    (#:serve #:demiurge/serve)
+                    (#:space #:demiurge/space)
+                    (#:sql #:collab-backend-sql))
+  (:export #:run-suites))
