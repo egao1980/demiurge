@@ -84,12 +84,17 @@
     (string-left-trim '(#\/) (subseq uri (length "workspace://")))))
 
 (defun %escapes-tree-p (rel)
-  "Lexical jail: absolute, drive letter, or `..` components."
+  "Lexical jail: rooted (leading slash or backslash, UNC included), drive
+   letter, or `..` components. A leading slash is refused on every platform:
+   on Windows pathlib does not call `/etc/passwd` absolute (no drive)."
   (let* ((raw (substitute #\/ #\\ (string (or rel ""))))
-         (p (pathlib:path raw)))
-    (or (pathlib:absolute-p p)
-        (member ".." (pathlib:parts p) :test #'string=)
-        (and (>= (length raw) 2) (char= (char raw 1) #\:)))))
+         (p (pathlib:path raw))
+         (rooted-p (and (plusp (length raw)) (char= (char raw 0) #\/)))
+         (drive-p (and (>= (length raw) 2) (char= (char raw 1) #\:))))
+    (or rooted-p
+        drive-p
+        (pathlib:absolute-p p)
+        (member ".." (pathlib:parts p) :test #'string=))))
 
 (defun resolve-tree-path (root rel)
   "Jail REL under ROOT with pathlib:under. Signals RESEARCH-ERROR on escape.

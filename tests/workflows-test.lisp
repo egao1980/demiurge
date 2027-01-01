@@ -391,6 +391,18 @@
     (ok (signals (read-research-tree-file root "foo/../../etc/passwd")
                  'research-error))))
 
+(deftest research-tree-jail-rejects-rooted-and-drive-forms
+  "The same paths are refused on every platform (#57): rooted with either
+   slash, UNC, and drive forms, relative to the drive or not."
+  (with-tmp-dir (root)
+    (%write-tree-file root "ok.md" "inside")
+    (dolist (rel '("/ok.md" "\\ok.md" "\\etc\\passwd"
+                   "//server/share/x" "\\\\server\\share\\x"
+                   "C:ok.md" "C:/ok.md" "C:\\ok.md"))
+      (ok (signals (read-research-tree-file root rel) 'research-error)
+          (format nil "refused: ~a" rel)))
+    (ok (search "inside" (read-research-tree-file root "ok.md")))))
+
 (deftest research-workspace-mcp-over-tree
   "workspace:// is jailed, listed, readable, and ingested onto the board."
   (with-tmp-dir (root)
