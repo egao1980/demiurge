@@ -34,6 +34,8 @@ Demo with its transcript: [demos/checked](../demos/checked/README.md).
 
 ## A checker
 
+- A `[[checker]]` names a registered function, as here, or a constraint program or an
+  optimization problem in a rules file ([S12](SPACE-S12.md)).
 - A function of the value and of the sections it watches. True accepts. `NIL`
   refuses, and the second value is the **counterexample**, for the author.
 - It is deterministic code: a rule set (`policy-protocol`, `logic-protocol`), a

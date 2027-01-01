@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.18.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.21.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -114,6 +114,13 @@ name the rule and the facts, and are retracted after that; `space:stale-entries`
 lists what rested on them. `space:space-query` asks the same facts by pattern.
 Slice S5c: [docs/SPACE-S5C.md](docs/SPACE-S5C.md), demo:
 [demos/rules](demos/rules/README.md).
+Experts of the kinds `constraints` and `optimize` **solve**: a schedule, an
+assignment or the cheapest mix, from a rules file over the facts of sections. Their
+sections hold one answer, which names the rules and facts it rests on, or the reasons
+there is none. Whether an inexact solver's answer is good enough is decided by rules.
+A checker can name the same file, and an agent's proposal is refused with the
+constraint it breaks. Slice S12: [docs/SPACE-S12.md](docs/SPACE-S12.md), demo:
+[demos/solvers](demos/solvers/README.md).
 `demiurge/serve` **serves** open spaces over HTTP or stdio: the MCP tool `space`
 (read, write, update, watch, history, fork, merge, approvals, answer, ask) and
 the sections as MCP resources. A bearer token decides which member asks; without

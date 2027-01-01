@@ -161,6 +161,8 @@ The rule of the design: **what can be decided or done without a model is, and th
 |---|---|---|
 | `rules` | Datalog over section facts (`logic-protocol`). Derived facts are written to its result sections. | yes |
 | `function` | A named Lisp function over the watched sections. | yes |
+| `constraints` | A constraint program over section facts, solved by SAT ([SPACE-S12.md](SPACE-S12.md)). One solution, or why there is none. | yes |
+| `optimize` | An optimization problem that rules derive from section facts; rules decide whether the answer is good enough. | with an exact backend |
 | `decision` | Today's `decision-ks`. | given its inputs |
 | `agent` | Today's `agent-ks`, through a harness (section 6). | no |
 | `member` | A person or an external harness that takes work the board offers it. | no |
@@ -281,10 +283,10 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
 | S10 | #55 | tasks with bids and a rule that awards (section 11) | S7 | open |
 | S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11) | S5e | open |
-| S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT or ASP over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | open |
+| S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |
 | later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | | |
 
-Of the logic family, Datalog (`logic-protocol`) and layered policy (`policy-protocol`) are in use after S5: the gate, `rules` experts and the control board. SAT, ASP and optimization arrive with S12; until then a solver is reachable only through a registered function (S5a) or a registered checker (S5f).
+Of the logic family, Datalog (`logic-protocol`), layered policy (`policy-protocol`), SAT (`sat-protocol`, through `logic-protocol/choices`) and optimization (`optimize-protocol`) are in use: the gate, `rules`, `constraints` and `optimize` experts, the control board, and checkers. The ASP and Prolog backends of `logic-protocol` do not exist yet.
 
 Follow-ups split off the finished slices, each its own queue item:
 

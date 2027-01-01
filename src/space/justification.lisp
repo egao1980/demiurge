@@ -9,14 +9,19 @@
 
 (defgeneric expert-kind-origin (kind)
   (:documentation "The origin of what an expert of KIND writes: :DERIVED (by
-rules), :COMPUTED (by a function) or :ASSERTED (by a model). A kind with no
-method asserts: nothing vouches for what it writes.")
+rules, or by a solver from the rules of a problem), :COMPUTED (by a function) or
+:ASSERTED (by a model). A kind with no method asserts: nothing vouches for what
+it writes.")
   (:method (kind)
     (declare (ignore kind))
     :asserted)
   (:method ((kind (eql :function)))
     :computed)
   (:method ((kind (eql :rules)))
+    :derived)
+  (:method ((kind (eql :constraints)))
+    :derived)
+  (:method ((kind (eql :optimize)))
     :derived))
 
 (defun %member-origin (space name)
@@ -152,7 +157,14 @@ plist, or NIL when there is no such section now:
   :LEVEL       the level of the declared section, or NIL
   :FROM        what it was derived or computed from
   :SUPPORT     what its author named as support
+  :BECAUSE     the rules and facts of each conclusion in it
   :CHECKS      the checkers that accepted it, in the order they ran
+
+and, only when there is one:
+
+  :PROGRAM     the rules file an expert of kind constraints or optimize solved
+  :ANSWER      what its solver said, a plist with :STATUS
+  :IMPASSE     the record of the impasse it came from
 
 :FROM and :SUPPORT are lists of (:ENTRY name :EVENT number :CURRENT boolean):
 the version that was read, and whether the section still has that version.
@@ -177,8 +189,10 @@ Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
                  :support (%shown-references space (getf metadata :support))
                  :because (getf metadata :because)
                  :checks (%shown-checks space checks)
-                 (let ((impasse (getf metadata :impasse)))
-                   (and impasse (list :impasse impasse)))))))))
+                 (loop for key in '(:program :answer :impasse)
+                                        for value = (getf metadata key)
+                                        when value
+                                          append (list key value))))))))
 
 (defun entry-origin (space key)
   "Where the entry KEY of SPACE comes from: :DERIVED, :COMPUTED, :ASSERTED or

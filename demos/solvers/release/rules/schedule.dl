@@ -1,0 +1,6 @@
+;; Each task has one slot.
+(rule one-slot (choice 1 1 (each (:at ?task ?slot) (:slot ?slot))) :- (:task ?task ?who))
+
+;; What may not hold together.
+(rule one-at-a-time :- (:at ?a ?slot) (:at ?b ?slot) (:task ?a ?who) (:task ?b ?who) (< ?a ?b))
+(rule in-order      :- (:before ?a ?b) (:at ?a ?s) (:at ?b ?r) (>= ?s ?r))

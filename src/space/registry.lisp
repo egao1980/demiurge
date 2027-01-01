@@ -88,6 +88,26 @@ Returns NAME."
   (bordeaux-threads-2:with-lock-held (*names-lock*)
     (values (gethash name *section-checkers*))))
 
+(defvar *optimize-backends* (make-hash-table :test #'equal)
+  "Backend name -> function of no arguments that makes an optimize-protocol
+backend.")
+
+(defun register-optimize-backend (name function)
+  "Register FUNCTION under NAME (a string) for the backend key of the experts of kind
+optimize. It is called with no arguments before each solve and returns a backend of
+optimize-protocol, so two experts share none. Registering a name again replaces the
+function. Returns NAME."
+  (check-type name string)
+  (check-type function (or function symbol))
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (setf (gethash name *optimize-backends*) function))
+  name)
+
+(defun find-optimize-backend (name)
+  "The function registered under NAME with REGISTER-OPTIMIZE-BACKEND, or NIL."
+  (bordeaux-threads-2:with-lock-held (*names-lock*)
+    (values (gethash name *optimize-backends*))))
+
 (defun %merge-overwrite (old new)
   (declare (ignore old))
   new)

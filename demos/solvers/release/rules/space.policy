@@ -1,0 +1,8 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id agents-propose :action write :resource "proposal" :when (role agent))
+  ;; the sections an expert keeps, and why there is no answer
+  (permit :id solvers :action write :when (role solver))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

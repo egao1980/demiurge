@@ -117,14 +117,16 @@ aggregates too."
                         (max 1 (length (section-fields section))))))
 
 (defun %relation-mismatch (atoms arities)
-  "Why ATOMS do not fit the relations of ARITIES, a text, or NIL."
+  "Why ATOMS do not fit the relations of ARITIES, a text, or NIL. An arity is a
+number, or a list of those a relation may have."
   (loop for (relation . arguments) in atoms
-        for arity = (cdr (assoc relation arities))
-        do (cond ((null arity)
+        for allowed = (uiop:ensure-list (cdr (assoc relation arities)))
+        do (cond ((null allowed)
                   (return (format nil "nothing has the relation ~s" (%lower relation))))
-                 ((/= arity (length arguments))
-                  (return (format nil "the relation ~s has ~d argument~:p, not ~d"
-                                  (%lower relation) arity (length arguments)))))))
+                 ((not (member (length arguments) allowed))
+                  (return (format nil "the relation ~s has ~{~d~^ or ~} argument~p, not ~d"
+                                  (%lower relation) allowed (first (last allowed))
+                                  (length arguments)))))))
 
 ;;; Retrieval by pattern
 

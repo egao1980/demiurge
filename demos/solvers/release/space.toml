@@ -1,0 +1,98 @@
+# The demo space: a schedule from a constraint program, and machines from an
+# optimization problem. No Lisp is written for either.
+
+[space]
+name = "release"
+description = "Who does what when, and on which machines do the tests run?"
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "tasks"
+relation = "task"
+fields = ["name", "who"]
+
+[[section]]
+key = "slots"
+relation = "slot"
+
+[[section]]
+key = "order"
+relation = "before"
+fields = ["first", "then"]
+
+# --- a schedule
+
+[[section]]
+key = "schedule"
+relation = "at"
+fields = ["task", "slot"]
+
+[[section]]
+key = "schedule/conflict"
+
+[[expert]]
+name = "planner"
+kind = "constraints"
+roles = ["solver"]
+rules = "rules/schedule.dl"
+watch = ["tasks", "slots", "order"]
+sections = ["schedule"]
+reason = "schedule/conflict"          # why there is none
+
+# An agent may propose another one. The same rules decide.
+[[section]]
+key = "proposal"
+relation = "at"
+fields = ["task", "slot"]
+checkers = ["fits"]
+
+[[checker]]
+name = "fits"
+constraints = "rules/schedule.dl"
+watch = ["tasks", "slots", "order"]
+
+# --- machines
+
+[[section]]
+key = "machines"
+relation = "machine"
+fields = ["name", "price", "speed", "hours"]
+
+[[section]]
+key = "tests"
+relation = "tests"
+
+[[section]]
+key = "budget"
+relation = "budget"
+
+[[section]]
+key = "rent"
+relation = "rent"
+fields = ["machine", "hours"]
+
+[[section]]
+key = "cost"
+relation = "cost"
+
+[[expert]]
+name = "buyer"
+kind = "optimize"
+roles = ["solver"]
+rules = "rules/machines.dl"
+accept = "rules/good-enough.dl"       # what the answer is for
+backend = "highs"                     # registered by run.lisp; computes in floats
+watch = ["machines", "tests", "budget"]
+sections = ["rent", "cost"]
+
+[policy]
+rules = "rules/space.policy"

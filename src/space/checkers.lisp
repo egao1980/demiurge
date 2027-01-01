@@ -131,10 +131,17 @@ goes when one is accepted. Like ENTRY-JUSTIFICATION it asks no gate."
 
 ;;; Checking
 
-(defun %run-checker (checker value versions)
-  "The verdict of CHECKER on VALUE, as it is kept: (:CHECKER name :VERDICT verdict
-:FROM references), a refusal with its :COUNTEREXAMPLE. Second value: the error,
-when the checker failed. A checker that cannot answer does not accept."
+(defun %ask-checker (space section checker value inputs)
+  "Does CHECKER accept VALUE for SECTION, with INPUTS, the values of what it watches?
+Second value: the counterexample, when it does not."
+  (if (checker-function checker)
+      (apply (find-section-checker (checker-function checker)) value inputs)
+      (%check-proposal space section checker value inputs)))
+
+(defun %run-checker (space section checker value versions)
+  "The verdict of CHECKER on VALUE for SECTION, as it is kept: (:CHECKER name :VERDICT
+verdict :FROM references), a refusal with its :COUNTEREXAMPLE. Second value: the
+error, when the checker failed. A checker that cannot answer does not accept."
   (let* ((inputs (mapcar (lambda (key) (assoc key versions)) (checker-watch checker)))
          (missing (find-if-not #'fourth inputs)))
     (labels ((verdict (verdict &rest rest)
@@ -150,20 +157,19 @@ when the checker failed. A checker that cannot answer does not accept."
                           (%lower (first missing))))
           (handler-case
               (multiple-value-bind (accepted counterexample)
-                  (apply (find-section-checker (checker-function checker))
-                         value (mapcar #'second inputs))
+                  (%ask-checker space section checker value (mapcar #'second inputs))
                 (if accepted
                     (verdict :accepted)
                     (refuse counterexample)))
             (error (c)
               (values (refuse (format nil "the checker failed: ~a" c)) c)))))))
 
-(defun %run-checkers (checkers value versions)
-  "The verdicts of CHECKERS on VALUE, up to the first refusal. Second value: that
-refusal, or NIL. Third: the error, when that checker failed."
+(defun %run-checkers (space section checkers value versions)
+  "The verdicts of CHECKERS on VALUE for SECTION, up to the first refusal. Second
+value: that refusal, or NIL. Third: the error, when that checker failed."
   (let ((checks '()))
     (dolist (checker checkers (nreverse checks))
-      (multiple-value-bind (check cause) (%run-checker checker value versions)
+      (multiple-value-bind (check cause) (%run-checker space section checker value versions)
         (push check checks)
         (when (eq :refused (getf check :verdict))
           (return (values (nreverse checks) check cause)))))))
@@ -216,7 +222,7 @@ and leaves the proposal on the board."
                  (setf workspace (%fork-proposal space board author name)))
                (%note-proposal space workspace author name proposed :pending '())
                (multiple-value-bind (checks refusal cause)
-                   (%run-checkers checkers proposed versions)
+                   (%run-checkers space section checkers proposed versions)
                  (when refusal
                    (%note-refusal space workspace author name proposed checks)
                    (error 'section-check-failed

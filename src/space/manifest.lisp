@@ -23,7 +23,10 @@
       ("checkers" (list string) nil)))
     ("checker" :many
      (("name" string t :min-length 1)
-      ("function" string t :min-length 1)
+      ("function" string nil :min-length 1)
+      ("constraints" string nil :min-length 1)
+      ("problem" string nil :min-length 1)
+      ("accept" string nil :min-length 1)
       ("watch" (list string) nil)))
     ("expert" :many
      (("name" string t :min-length 1)
@@ -34,6 +37,10 @@
       ("section" string nil)
       ("sections" (list string) nil)
       ("rules" string nil)
+      ("reason" string nil :min-length 1)
+      ("accept" string nil :min-length 1)
+      ("backend" string nil :min-length 1)
+      ("budget" integer nil)
       ("on-handoff" boolean nil)
       ("on-impasse" boolean nil)
       ("bundle" string nil)
@@ -150,10 +157,25 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                               :fields (mapcar #'%keyword (getf entry :fields))
                                               :checkers (getf entry :checkers))))
 
-(defun %make-checkers (entries)
+(defun %make-checkers (entries path)
   (loop for entry in entries
+        for given = (loop for key in '(:function :constraints :problem)
+                          when (getf entry key)
+                            collect (%lower key))
+        do (when (null given)
+             (%manifest-error path "checker ~s needs one of the keys ~s, ~s and ~s"
+                              (getf entry :name) "function" "constraints" "problem"))
+           (when (rest given)
+             (%manifest-error path "checker ~s can have only one of the keys ~{~s~^, ~}"
+                              (getf entry :name) given))
+           (when (and (getf entry :accept) (getf entry :function))
+             (%manifest-error path "checker ~s: the key ~s goes with ~s"
+                              (getf entry :name) "accept" "problem"))
         collect (make-instance 'space-checker :name (getf entry :name)
                                               :function (getf entry :function)
+                                              :constraints (getf entry :constraints)
+                                              :problem (getf entry :problem)
+                                              :accept (getf entry :accept)
                                               :watch (mapcar #'%keyword (getf entry :watch)))))
 
 (defun %check-relations (sections path)
@@ -175,12 +197,18 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                    name (%lower (section-key other)) (%lower relation)
                                    "fields")))))
 
+(defun %reason-key (name)
+  "The key of the section in which the expert NAME says why there is no answer, when the
+manifest names none."
+  (%keyword (format nil "expert.~a/reason" name)))
+
 (defun %make-experts (entries)
   (loop for entry in entries
         for name = (getf entry :name)
         for kind = (%keyword (getf entry :kind))
         for section = (or (getf entry :section)
                           (and (eq kind :function) (format nil "expert.~a/result" name)))
+        for reason = (getf entry :reason)
         collect (make-instance 'space-expert
                                :name name
                                :kind kind
@@ -190,6 +218,12 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                :section (and section (%keyword section))
                                :sections (mapcar #'%keyword (getf entry :sections))
                                :rules (getf entry :rules)
+                               :reason (cond (reason (%keyword reason))
+                                             ((member kind '(:constraints :optimize))
+                                              (%reason-key name)))
+                               :accept (getf entry :accept)
+                               :backend (getf entry :backend)
+                               :budget (getf entry :budget)
                                :on-handoff (getf entry :on-handoff)
                                :on-impasse (getf entry :on-impasse)
                                :bundle (getf entry :bundle)
@@ -288,13 +322,14 @@ function, something to watch, and a section no other expert derives."
               (%manifest-error path "expert ~s derives the section ~s, which has no [[section]] entry"
                                name (%lower key))))))))))
 
-(defun %check-checkers (checkers sections experts path)
-  "Each checker has a registered function; a section names checkers that are
-there and do not read the section itself, and no derived section has any: a
-function's value needs no check."
+(defun %check-checkers (checkers sections experts directory path)
+  "Each checker has a registered function or a program that can be used; a section
+names checkers that are there and do not read the section itself, and no derived
+section has any: a function's value needs no check."
   (%check-unique (mapcar #'checker-name checkers) "the checker name" path)
   (dolist (checker checkers)
-    (unless (find-section-checker (checker-function checker))
+    (when (and (checker-function checker)
+               (null (find-section-checker (checker-function checker))))
       (%manifest-error path "checker ~s: no checker function is registered as ~s"
                        (checker-name checker) (checker-function checker))))
   (dolist (section sections)
@@ -309,7 +344,10 @@ function's value needs no check."
                                   (%lower key) name))
                 ((member key (checker-watch checker))
                  (%manifest-error path "checker ~s cannot watch ~s, a section it checks"
-                                  name (%lower key)))))))))
+                                  name (%lower key))))))))
+  (dolist (checker checkers)
+    (unless (checker-function checker)
+      (%check-program-checker checker sections directory path))))
 
 (defun %decode-manifest (file)
   (handler-case
@@ -345,7 +383,7 @@ that name loaded earlier is replaced, and closed first if it is open."
            (members (%make-members (cdr (assoc "member" tables :test #'string=))))
            (sections (%make-sections (cdr (assoc "section" tables :test #'string=)) file))
            (experts (%make-experts (cdr (assoc "expert" tables :test #'string=))))
-           (checkers (%make-checkers (cdr (assoc "checker" tables :test #'string=))))
+           (checkers (%make-checkers (cdr (assoc "checker" tables :test #'string=)) file))
            (harnesses (%make-harnesses (cdr (assoc "harness" tables :test #'string=))))
            (rules (getf (cdr (assoc "policy" tables :test #'string=)) :rules)))
       (%check-unique (append (mapcar #'member-name members)
@@ -357,9 +395,10 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%check-relations sections file)
       (%check-function-experts experts sections file)
       (%check-rules-experts experts sections directory file)
+      (%check-solver-experts experts sections directory file)
       (%check-control-experts experts sections file)
       (%check-derivations experts file)
-      (%check-checkers checkers sections experts file)
+      (%check-checkers checkers sections experts directory file)
       (%check-harness-references
        (append (mapcar (lambda (m) (cons (member-name m) (member-harness m))) members)
                (mapcar (lambda (e) (cons (expert-entry-name e) (expert-entry-harness e)))
