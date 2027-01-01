@@ -227,7 +227,7 @@ The first app is the **console**: sections with their authors, the agenda, membe
 
 ## 8. collab as a client of an instance
 
-Step A is built: [SPACE-S3.md](SPACE-S3.md).
+Step A is built: [SPACE-S3.md](SPACE-S3.md). Step B is built: [SPACE-S7.md](SPACE-S7.md).
 
 Today `collab-mcp` is its own server with its own SQLite file. The target: the instance serves the `collab` tool for a space, the records are sections of that space, and `collab-mcp call`, `scripts/collab.*` and the nudge are clients that need only a URL.
 
@@ -276,7 +276,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S5f | #64 | propose and verify: checkers on sections | S5b | done, 0.13.0 |
 | S5g | #65 | recorded tool calls and replay of pure tools | S5a | done, 0.7.0 |
 | S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, the rest is S11 |
-| S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | open, unblocked |
+| S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog is not in it |
 | S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
 | S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
 | S10 | #55 | tasks with bids and a rule that awards (section 11) | S7 | open |

@@ -7,6 +7,7 @@
                     (#:json #:json-protocol)
                     (#:mcp #:mcp-protocol)
                     (#:serve #:demiurge/serve)
+                    (#:server #:demiurge/collab-server)
                     (#:space #:demiurge/space)
                     (#:sql #:collab-backend-sql))
   (:export #:run-suites))
