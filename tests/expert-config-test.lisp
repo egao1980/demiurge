@@ -90,12 +90,22 @@ transports = [\"stdio\"]
       (ok (expert-domain-p domain))
       (ok (equal (getf options :host) "localhost"))
       (ok (eql (getf options :port) 9123))
-      (ok (equal (getf options :transports) '("stdio")))))
-  (ok (signals (parse-expert-config "[expert]
+      (ok (equal (getf options :transports) '("stdio"))))))
+
+(deftest improve-schedule-is-refused
+  "Nothing runs it: a key that is read and dropped would be a promise."
+  (flet ((load-with (schedule)
+           (with-clean-registry
+             (load-expert-config
+              (%write-tmp-toml (format nil "[expert]
 name = \"scheduled\"
 [improve]
-schedule = \"daily\"
-") 'expert-config-error)))
+schedule = \"~a\"
+" schedule))))))
+    (ok (search "improve.schedule"
+                (handler-case (progn (load-with "daily") "")
+                  (expert-config-error (condition) (princ-to-string condition)))))
+    (ok (expert-domain-p (load-with "")) "an empty one is as none")))
 
 (deftest expert-config-bad-name-type
   (ok (signals (load-expert-config

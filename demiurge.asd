@@ -455,6 +455,7 @@
                (:file "bundle-test")
                (:file "expert-config-test")
                (:file "cli-test")
+               (:file "optional-systems-test")
                (:file "corporate-test")
                (:file "decision-ks-test")
                (:file "decision-demo-test")
