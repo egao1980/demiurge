@@ -368,16 +368,23 @@ it ran."
 
 (defvar *s5g-runs* nil "The operations that ran, newest first.")
 
+(defvar *s5g-runs-lock* (bordeaux-threads-2:make-lock :name "s5g runs"))
+
+(defun note-s5g-run (operation)
+  "The tools of one model answer run at once, each on its own thread."
+  (bordeaux-threads-2:with-lock-held (*s5g-runs-lock*)
+    (push operation *s5g-runs*)))
+
 (defmethod s5g-square ((cap s5g-lab-capability) n &key)
-  (push :square *s5g-runs*)
+  (note-s5g-run :square)
   (* n n))
 
 (defmethod s5g-dice ((cap s5g-lab-capability) sides &key)
-  (push :dice *s5g-runs*)
+  (note-s5g-run :dice)
   (+ sides (length *s5g-runs*)))
 
 (defmethod s5g-plain ((cap s5g-lab-capability) n &key)
-  (push :plain *s5g-runs*)
+  (note-s5g-run :plain)
   n)
 
 (defun calling-backend (calls &optional (before (constantly nil)))
