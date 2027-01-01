@@ -1,0 +1,80 @@
+   Space studio at http://127.0.0.1:<port>/mcp, tools space and collab
+
+1. A task asks for bids
+   owner writes farm/prices: 4 for film in 300 s
+   mac$ collab-mcp call task-call asker=editor what=film 'needs:={"cores":{"at-least":8}}' 'by:=["cost","ready"]' within:=60
+     => exit 0
+   win$ collab-mcp call task-take lane=quick 'offers:={"cores":32}'
+     => exit 0
+        task: null, it is not for the first taker
+
+2. Two agents and an expert bid
+   The expert farm derived farm/bids: ((:task 1 :cost 4 :within 300 :host "farm-1"))
+   win$ collab-mcp call task-bid id:=1 lane=laptop 'offers:={"cores":4}' cost:=1 within:=900
+     => exit 0
+   mac$ collab-mcp call task-bid id:=1 lane=studio-mac 'offers:={"cores":12}' cost:=4 within:=600
+     => exit 0
+   | task 1 is bidding
+   |   farm: cost 4, ready in 300 s, offers os linux, cores 64
+   |   laptop: cost 1, ready in 900 s, offers cores 4
+   |   studio-mac: cost 4, ready in 600 s, offers cores 12
+
+3. The rule awards
+   mac$ collab-mcp call task-award id:=1 lane=editor
+     => exit 0
+   | task 1 is taken by farm
+   |   farm: cost 4, ready in 300 s, offers os linux, cores 64
+   |   laptop: cost 1, ready in 900 s, offers cores 4
+   |   studio-mac: cost 4, ready in 600 s, offers cores 12
+   win$ collab-mcp call task-why id:=1 lane=laptop
+     => exit 0
+        cores needs {"at-least":8}, offered 4
+   mac$ collab-mcp call task-why id:=1 lane=studio-mac
+     => exit 0
+        the bid of farm is better on ready
+
+4. A bid follows its reasons
+   mac$ collab-mcp call task-call asker=editor what=still 'by:=["cost"]' within:=60
+     => exit 0
+   owner writes farm/prices: 4 for film in 300 s; 2 for still in 20 s
+   | task 2 is bidding
+   |   farm: cost 2, ready in 20 s, offers os linux, cores 64
+   owner writes farm/prices: 4 for film in 300 s; 3 for still in 20 s
+   | task 2 is bidding
+   |   farm: cost 3, ready in 20 s, offers os linux, cores 64
+   owner writes farm/prices: 4 for film in 300 s
+   | task 2 is bidding
+
+5. Too early, and not for taking
+   win$ collab-mcp call task-bid id:=2 lane=laptop cost:=1
+     => exit 0
+   win$ collab-mcp call task-award id:=2 lane=laptop
+     => exit 4 bids-open: Task 2 still takes bids: only its asker "editor" may ask for the award before 1060.
+   Task 2 asks for bids: place one and wait for the award.
+   restart take-next-task
+   => task 3, "rename the files"
+
+6. The winner gives it back
+   | task 1 is bidding
+   |   laptop: cost 1, ready in 900 s, offers cores 4
+   |   studio-mac: cost 4, ready in 600 s, offers cores 12
+   The deadline is over: every lane may ask, and who asks wins nothing by it.
+   win$ collab-mcp call task-award id:=1 lane=laptop
+     => exit 0
+   | task 1 is taken by studio-mac
+   |   laptop: cost 1, ready in 900 s, offers cores 4
+   |   studio-mac: cost 4, ready in 600 s, offers cores 12
+
+7. Closed and opened again
+   | task 1 is taken by studio-mac
+   |   laptop: cost 1, ready in 900 s, offers cores 4
+   |   studio-mac: cost 4, ready in 600 s, offers cores 12
+   | task 2 is bidding
+   |   laptop: cost 1
+   mac$ collab-mcp call task-post asker=editor what=upload
+     => exit 0
+   win$ collab-mcp call task-take lane=quick
+     => exit 0
+        task 4, upload, goes to the first taker: quick
+
+Done.

@@ -1,0 +1,4 @@
+;; The farm bids for every task that asks for bids and that it has a price for.
+(rule priced (:bid ?task ?cost ?seconds "farm-1")
+      :- (:task ?task :bidding ?what)
+         (:price ?what ?cost ?seconds))

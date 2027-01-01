@@ -124,7 +124,7 @@ Import of 1242 records 0.4 s. Open after 1400 ops 160 ms, compacted 20 ms.
 
 - Moving the shared server of a workspace over: its owner decides. On a LAN that
   includes tokens for the clients.
-- What a task needs as a Datalog rule in place of `fits-p`.
+- What a task needs as a Datalog rule in place of plain equality: since [S10](SPACE-S10.md).
 - A command that serves any space by name: #82.
 
 ## 8. Tests
