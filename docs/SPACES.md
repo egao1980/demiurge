@@ -1,0 +1,286 @@
+# Demiurge spaces: design
+
+**Status:** design of record, 2027-01-01. Architecture review of [#27](https://github.com/egao1980/demiurge/issues/27). Nothing in this document is built unless a section says so.
+
+Demiurge becomes a **personal blackboard expert system**. One Demiurge instance runs on a person's machine and holds their **spaces**. A space is a blackboard that the person and their agents work on together. Experts watch it and act, deterministic tools do the repeatable work, AI harnesses plug in as members, and UIs show the same state to everyone. `collab` becomes a client of such an instance.
+
+The terms used below:
+
+- **Instance**: one running Demiurge process. It owns the boards of its spaces. Nothing else writes them.
+- **Space**: a named, journaled blackboard plus a manifest.
+- **Member**: a principal that may act in a space: a person, an agent, a harness, or a service.
+- **Expert**: a knowledge source installed in a space. It watches sections and acts.
+- **Harness**: the loop that drives an LLM agent (native `ai-agent-protocol`, or an external one such as Claude Code or Codex).
+- **Tool**: a capability operation with declared effects. Deterministic unless it says otherwise.
+- **App**: a `ui-protocol` program whose model is a projection of sections.
+
+---
+
+## 1. Review of 0.4.5
+
+What the review of the code and of the stack found. Each defect has an issue (section 9).
+
+**Keep**
+
+- The KSAR loop on `blackboard-protocol`, `agent-ks`, `decision-ks`, per-activation durable steps, effect receipts.
+- `expert.toml` → manifest → domain, and the hash-verified bundle.
+- Request session keys and the chronicle.
+- `demiurge/ingest`, `/improve`, `/workflows`, `/observe` as they are. They become things a space can use, not the product's shape.
+
+**Wrong for a shared space**
+
+| Finding | Where | Consequence |
+|---|---|---|
+| No persistent board when serving. `ask-expert`, the AG-UI runner and the A2A handler make a fresh board per call. | `src/serve/` | There is nothing to share. This is the central change. |
+| The agent loop is one hardwired call to `run-ai-agent`. | `src/agent-ks.lisp` | No other harness can take part. |
+| Authorization fails open: no role grants configured means the full catalogue. | `catalogue-for-request` | A space must fail closed. |
+| `tool-grants` are validated, then the KS gets the whole catalogue. | `%ks-from-definition` | Grants must restrict. |
+| Checks cover capability operations only. Sections, `ask_expert`, feedback and workspace tools are unchecked. | serve, corporate profile | One gate for every request (section 4). |
+| `[serve]` and `improve.schedule` are parsed and dropped. KS `kind` is ignored. | `expert-config.lisp`, `install.lisp` | A manifest key with no reader is a defect. |
+| About 50 `find-symbol` sites and 12 runtime `asdf:load-system` calls. | all subsystems | Against the public-interface rule. Each becomes a declared dependency or an optional system. |
+| No use of `policy-protocol` or `logic-protocol`. Rules are bespoke code. | corporate profile, capability interceptors | Rules move to the logic family. |
+| Human approval is a restart inside a workflow, not board state. No remote way to answer. | `await-approval` | Approvals become sections any member's UI can answer. |
+| Sections are flat keywords with no convention. | everywhere | Namespaced keys (section 3). |
+
+**Out of the personal product.** The corporate profile (OIDC, LDAP, tenants, Postgres; 1315 lines, a third of the core) moves to its own system, `demiurge/corporate`, unchanged. It stays tested and published. The core no longer depends on `cl-stack-oauth2`, `cl-stack-jwt` or `ldap-protocol`. Its tenant and role code is replaced in the core by members and policies.
+
+**What the stack has now that 0.4.5 predates**
+
+| Need | Use | State |
+|---|---|---|
+| Allow / ask / forbid with layers | `policy-protocol` 0.9 (`make-layered-policy`: inner layers only tighten) | published |
+| Facts and rules | `logic-protocol` 0.10 + Datalog backend | published |
+| UI with agents as participants | `ui-protocol` 0.29: an agent is a view with an agent principal; `:agent-access`, `ui-act`, approvals only a person can answer | published |
+| Commands | `command-protocol` 0.1.2: effects, `:enabled-when` policies | published; the tool adapter (K1) is not |
+| Remote UI | `ui-wire` 0.16: WebSocket, pairing, credentials | published |
+| External harness | `acp-protocol` + `acp-backend-stdio`: `connect-acp-stdio` starts an agent child | published |
+| Tool effects | `agent-tools` permission resources, `lisp-mcp` `form-resources` | published |
+| Running and confining | `compute-protocol`, `supervisor-protocol` scopes, `repl-protocol` | published; Windows confinement is later work |
+| Diff and history | `diff-protocol` three-way; `revision-protocol` refs, merge base, composite commits | published |
+| Decision points as conditions | agent-policy brief, P0–P4 | **not built** |
+
+---
+
+## 2. A space, as data
+
+A space is a level above `expert-domain`. A domain is one expert package; a space holds any number of them next to members, tools and apps.
+
+```toml
+[space]
+name = "cl-stack"
+description = "Work on the cl-stack repositories"
+
+[[member]]                      # who may act
+name = "owner"      kind = "person"   roles = ["owner"]
+[[member]]
+name = "claude-win" kind = "harness"  roles = ["agent"]  harness = "claude-code"
+
+[[section]]                     # declared shared state
+key = "collab/tasks"   schema = "collab-task-table"   merge = "union"
+[[section]]
+key = "plan"           schema = "markdown"            merge = "three-way"
+
+[[expert]]                      # who reacts
+name = "triage"   kind = "rules"   rules = "rules/triage.dl"   watch = ["collab/tasks"]
+[[expert]]
+name = "cl-dev"   kind = "agent"   bundle = "cl-dev-expert@0.4"  harness = "native"
+
+[[harness]]                     # how agents are driven
+name = "native"       kind = "ai-agent"
+[[harness]]
+name = "claude-code"  kind = "acp"   command = ["claude", "--acp"]
+
+[[tool]]                        # what may be called
+catalogue = "collab"
+[[tool]]
+catalogue = "lisp"    grants = ["read", "compile"]
+
+[[app]]
+name = "console"   program = "demiurge/console"
+
+[policy]
+rules = "rules/space.dl"        # operator rules, Datalog
+```
+
+- The manifest is plain data (`schema-protocol` checked, TOML or sexp). Every key has a reader; an unknown key is an error, as today.
+- `(load-space path)` → a `space`; `(open-space name)` replays its journal and starts its experts; `(close-space space)` stops them. `(find-space name)`, `(list-spaces)`.
+- A space lives in `<data-dir>/spaces/<name>/`: `space.toml`, `rules/`, the journal, snapshots.
+- An `expert-domain` installs into a space as one `[[expert]]` of kind `agent` with its bundle. `run-expert` on a bare domain keeps working: it makes an anonymous one-member space. That is the compatibility path for the existing tests and demos.
+
+---
+
+## 3. The board
+
+**One process owns a board.** The board is in memory in the instance; the journal makes it durable. Every other party is a client over a wire (section 7). Two processes never open one journal.
+
+**Keys.** Keywords with a namespace before the first `/`: `:collab/tasks`, `:expert.cl-dev/result`, `:member.owner/inbox`, `:approval/17`. `:space/*` is the instance's own (manifest, members, agenda, errors). A section not declared in the manifest can be written only inside an expert's own namespace.
+
+**Sections are typed.** A declared section has a schema and a merge rule (`overwrite`, `union`, `three-way` through `diff-protocol`, or a named function). A write that fails the schema is refused with `section-schema-error`.
+
+**Every write has an author.** The journal event carries the member, the request id and, for a tool result, the tool, its arguments and a content hash. Provenance is read from the journal, not stored twice.
+
+**Needed in `blackboard-protocol` and `blackboard-journal` first** (they are the owners; Demiurge does not work around them):
+
+1. `update-sections`: read-modify-write of several sections under the board lock, watchers fired once after it. Today `write-section` is atomic for one section and `merge-workspace` writes key by key.
+2. The journal appends inside that lock and records one ordered event per update. Today the append happens after the lock is released, so two writers can journal in another order than memory, and a crash between the two loses a write.
+3. Snapshots: replay from the newest snapshot plus the tail. Today every append counts the whole history.
+4. A write hook on the board (`section-write` interceptor), so the gate of section 4 sees section writes. Today interceptors see `invoke-operation` only.
+
+**History.** The journal is the linear history. A `fork-workspace` is a branch; merging it is one `update-sections`. Mapping a space to `revision-protocol` (named refs, `commit-composite` over sections, files and conversation) is a later slice: nothing in the first slices needs more than the journal and workspaces.
+
+**Several people editing one section.** Section-level: a write carries the version it was based on; a stale write is merged by the section's rule or refused (`section-stale`, restarts `merge`, `overwrite`, `abandon`). No CRDT. `ui-protocol` already has the same three stale rules for views.
+
+---
+
+## 4. Members and the gate
+
+A request is anything a member asks of a space: read a section, write one, call a tool, start an expert, answer an approval, change the manifest.
+
+```lisp
+(space-request space member action resource &key arguments)   ; → permit, ask or forbid, with the reason
+```
+
+- One function decides, for every wire and for in-process experts alike. It evaluates a `layered-policy`: instance defaults, then the space's operator rules, then policies the space has accepted from agents. Inner layers only tighten.
+- **Fail closed.** No rule permits: forbidden. A member with no role can read `:space/manifest` and nothing else.
+- **Ask** writes an `:approval/<n>` section (who, what, why, the rule that asked) and the request waits. A person answers it from any app, or from MCP with `space.answer`; an agent cannot answer for a person. An unanswered ask is a denial after its deadline.
+- Facts the rules see: member, kind, roles, the action, the resource and its permission resources (`tool-permission-resources`, `form-resources`), the section's namespace, the expert on whose behalf a harness acts.
+- `policy-explain` gives the reason shown to the member. A refusal is the condition `space-forbidden` with the explanation.
+- Names are claims until a wire authenticates them. Loopback with no token gives the member `local`; the LAN needs a token or a `ui-wire` pairing. The manifest says which members a wire may admit.
+
+The agent-policy brief (decision points as conditions with a `use-decision` restart, milestone P4) fits on top: a run inside a space has the space's policies and then its members as the handlers. It is not built and the first slices do not wait for it.
+
+---
+
+## 5. Experts and deterministic tools
+
+The rule of the design: **what can be decided or done without a model is, and the board shows which was which.**
+
+**Expert kinds**
+
+| Kind | What runs | Deterministic |
+|---|---|---|
+| `rules` | Datalog over section facts (`logic-protocol`). Derived facts are written to its result sections. | yes |
+| `function` | A named Lisp function over the watched sections. | yes |
+| `decision` | Today's `decision-ks`. | given its inputs |
+| `agent` | Today's `agent-ks`, through a harness (section 6). | no |
+| `member` | A person or an external harness that takes work the board offers it. | no |
+
+**Control.** Today an expert fires when its watched keys are present. That stays as the mechanism. On top, a space may have a `rules` expert as its controller: it reads the board's facts and writes `:space/agenda` entries naming which expert should act next and why. An agent expert can require such an entry as its precondition. Selection is then declared, explained (`explain`) and replayable, and a model is asked only when the rules say so.
+
+**Tools**
+
+- A tool is a capability operation. Its definition declares its effects (`:pure`, `:reads`, `:writes`, `:network`, `:runs`) and its permission resources. A `[[tool]]` entry with `grants` restricts an expert or member to those.
+- One definition serves agents, MCP clients and UIs: the same operation is a `command-protocol` command in an app (adapter K1 in `command-protocol`, to be built there).
+- A tool call through a space is recorded: request, author, arguments, result hash. A `:pure` tool with the same arguments is answered from the record on replay.
+- The first catalogues: `collab` (section 8), `lisp` (lisp-mcp's tools), `files` and `shell` (`agent-tools`, confined through `compute-protocol`), `queue` (the GitHub queue scripts as operations).
+
+---
+
+## 6. Harnesses as plugins
+
+The cut is today's single call site. A harness is an object; `agent-ks` holds one.
+
+```lisp
+(defgeneric run-harness-turn (harness space expert request &key on-event))
+;; REQUEST: prompt, session key, tools (already granted), budget.
+;; → a turn result: text, tool calls made, usage. Events go to ON-EVENT as they happen.
+(defgeneric harness-capabilities (harness))   ; steering, interrupt, resume, approvals
+(defgeneric interrupt-harness-turn (harness turn))
+```
+
+| Harness | Over | Notes |
+|---|---|---|
+| `native` | `ai-agent-protocol:run-ai-agent` | today's behaviour, moved behind the function |
+| `acp` | `acp-protocol` client, `connect-acp-stdio` | starts any agent that speaks ACP as a child. Its permission requests go to the gate; its file and terminal requests go to the space's tools. |
+| `code` | `cl-stack-code` SDK (`make-client`, `client-turn`) | plan and preview modes map to approvals |
+
+Two of these exist in the stack today, so the generic function has its second user from the start.
+
+An external harness that nobody started (a Claude Code session that connects to the instance's MCP endpoint) is not a harness object. It is a **member** of kind `harness`: it reads and writes sections and calls tools through the gate like any client, and it can take work offered to it. That is how this workspace's coding agents take part.
+
+Every turn is a span (`demiurge.harness.turn`) and a journal event, whichever harness ran it.
+
+---
+
+## 7. Wires and apps
+
+The instance serves one endpoint per wire for all its spaces. Every request goes through the gate.
+
+**MCP** (streamable HTTP and stdio). Section tools are new; `blackboard-wire` projects capability operations only.
+
+| Tool | Does |
+|---|---|
+| `space` | one tool, argument `op`, like `collab`: `list`, `manifest`, `read`, `write`, `update`, `watch` (long poll from a cursor), `history`, `fork`, `merge`, `approvals`, `answer`, `ask` (post a request for an expert) |
+| each granted catalogue | as today, one tool per operation, or one tool per catalogue with `op` where the catalogue says so (`collab`) |
+
+Sections are also MCP resources (`space://<space>/<key>`) with subscriptions. The section tools and the board proxy belong in `blackboard-wire` (its owner), used by Demiurge.
+
+**ACP, A2A, AG-UI.** ACP for harness children (section 6). A2A: a space is an agent to other spaces and tools; that is the interconnection model, with section subscriptions over it later. AG-UI stays for existing web clients.
+
+**Apps.** An app is a `ui-protocol` program. Its model is a projection of sections; a section change arrives as a subscription message; its commands are the space's tools. An agent is one more view of the same program, with its own principal and `:agent-access` level, so an agent can be shown what the person sees and act where the policy lets it.
+
+The first app is the **console**: sections with their authors, the agenda, members and presence, open approvals, the collab board and queue. It runs in the terminal (`ui-backend-tui`) and in a window or browser (`ui-backend-webview`), and remotely over `ui-wire`. Needs one new piece in Demiurge: the section-to-subscription binding.
+
+---
+
+## 8. collab as a client of an instance
+
+Today `collab-mcp` is its own server with its own SQLite file. The target: the instance serves the `collab` tool for a space, the records are sections of that space, and `collab-mcp call`, `scripts/collab.*` and the nudge are clients that need only a URL.
+
+`collab-protocol` stays the contract. Its generic functions take a store; its conformance suite (100 shared cases) is the test of any store. That is the seam.
+
+**Step A: the instance serves the tool, SQL stays.**
+
+- `collab-mcp` exports `make-collab-tool (store)` and moves the tool and the text renderings (`inbox-text` and the others) to a system without the HTTP server, SQL and CLI dependencies. `start-server` uses it. No behaviour change.
+- Demiurge mounts that tool for a space, over the existing `sql-store` and the existing file. The tool name, arguments, results and texts are the same, so every agent and script keeps working with `COLLAB_URL` pointed at the instance.
+- The instance projects the records onto the board read-only (`:collab/hosts`, `:collab/lanes`, `:collab/reservations`, `:collab/board`, `:collab/tasks`), refreshed after each write. Experts and the console can watch them.
+- The instance answers what the launchers check: `GET /health`, and a bare `tools/call` without `initialize` (the nudge does that).
+- Writes go through the gate. That gives collab the write policy its brief lists as next.
+
+**Step B: the records are sections.** After `update-sections`, ordered journaling and snapshots exist.
+
+- `space-store`, a `collab-store` in `demiurge/collab`. Each op is one `update-sections`, so `mark-published` (reservation, mark, message, counter), `report-result`, `release-lane` and a non-peek `read-inbox` stay atomic, and `take-task` is exactly-once because one process owns the board.
+- It passes the conformance suite, plus cases for replay after a restart, concurrent take and reserve, and a crash in the middle of an op.
+- `wait-messages` waits on a condition variable outside the agenda; a long poll must not hold a KSAR slot.
+- A one-time import from `collab.sqlite` keeps cursors, task ids and read marks.
+- Needs matching moves to Datalog (`fits-p` as a rule), as the collab brief plans.
+
+**What collab gains.** Rules and experts can react to its records: a `rules` expert that warns when two lanes reserve clashing versions, a triage expert that proposes a taker for a task, the console showing lanes and the board live. The server still never runs a task. An expert or member takes one through the same `task-take`, under the gate.
+
+**What stays out.** GitHub claims remain the authority for who works on what. A board message is information, never an instruction, whoever it says it is from.
+
+---
+
+## 9. Slices
+
+Each slice is a queue item; the queue ranks them, this list only gives the dependencies.
+
+| Slice | Repo | What | Needs |
+|---|---|---|---|
+| B1 | blackboard-protocol | `update-sections`, section-write interceptor | |
+| B2 | blackboard-journal | append under the lock, one event per update, snapshots | B1 |
+| C1 | collab-mcp | `make-collab-tool`, tool system without server dependencies | |
+| S1 | demiurge | `demiurge/space`: manifest, `load-space` / `open-space`, persistent board, members, the gate on `policy-protocol`, fail closed; `run-expert` on an anonymous space | B1 for the write hook |
+| S2 | demiurge | MCP `space` tool and section resources (in `blackboard-wire`), approvals as sections | S1 |
+| S3 | demiurge | `demiurge/collab` step A: mount the tool, read-only projection, `/health` | S1, C1 |
+| S4 | demiurge | harness protocol; `native` and `acp` | S1 |
+| S5 | demiurge | expert kinds `rules` and `function`; the controller | S1 |
+| S6 | demiurge | the console app | S2 |
+| S7 | demiurge, cl-workspace | collab step B: `space-store`, import, launchers become clients | B2, S3 |
+| S8 | demiurge | corporate profile to `demiurge/corporate`; soft dependencies removed | |
+| later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | |
+
+The first useful state is S1 + S2 + S3: one instance, one space, this workspace's agents and scripts talking to it for collab, the person watching the same sections.
+
+---
+
+## 10. The questions of #27
+
+1. **What is a space, as data?** A journaled board plus a manifest (members, sections, experts, harnesses, tools, apps, policy). A level above `expert-domain`.
+2. **Interconnection.** Spaces are A2A agents of each other. Section subscriptions ride on that later. Not in the first slices.
+3. **History and merge.** The journal is the history, workspaces are branches, merge is per section by its declared rule (`three-way` through `diff-protocol` for documents and code). `revision-protocol` refs later.
+4. **Real-time collaboration.** Section-level versions with stale rules. No CRDT.
+5. **Apps.** `ui-protocol` programs over section projections, declared in the manifest. Agents are views.
+6. **Packaging.** The existing bundle grows from an expert to a space. Later.
+7. **Hosting.** Local-first, one instance per person, clients on the LAN. No hosted service, no sync between instances in this design.
+8. **Trust.** One gate for every request, layered policies, fail closed, approvals as sections only a person can answer, audit from the journal.

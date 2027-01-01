@@ -2,6 +2,8 @@
 
 Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems ([#197](https://github.com/egao1980/cl-stack/issues/197)): an `expert-domain` is a catalogue + KS set + steering skills + RAG corpora + eval suites. `defexpert` is thin sugar over `make-instance`. Control stays on the `blackboard-protocol` KSAR agenda.
 
+**Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
+
 | System | Role |
 |--------|------|
 | `demiurge` (`stack-demiurge`) 0.3.6 | `expert-domain`, `defexpert`, `agent-ks`, controller, personal + corporate profiles |
