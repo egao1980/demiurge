@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.10.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.12.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -103,6 +103,12 @@ what it rests on: the inputs it was computed from, and the entries its author
 named as support. `space:entry-justification` reads that, and
 `space:entry-dependents` what rests on an entry. Slice S5b:
 [docs/SPACE-S5B.md](docs/SPACE-S5B.md), demo: [demos/why](demos/why/README.md).
+An expert of kind `rules` runs a Datalog program over the **facts** of the
+sections it watches. Its conclusions are there as long as the facts give them,
+name the rule and the facts, and are retracted after that; `space:stale-entries`
+lists what rested on them. `space:space-query` asks the same facts by pattern.
+Slice S5c: [docs/SPACE-S5C.md](docs/SPACE-S5C.md), demo:
+[demos/rules](demos/rules/README.md).
 `demiurge/serve` **serves** open spaces over HTTP or stdio: the MCP tool `space`
 (read, write, update, watch, history, fork, merge, approvals, answer, ask) and
 the sections as MCP resources. A bearer token decides which member asks; without

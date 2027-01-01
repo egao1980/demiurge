@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -28,17 +28,19 @@
                (:file "registry")
                (:file "space")
                (:file "policy")
+               (:file "facts")
                (:file "manifest")
                (:file "experts")
                (:file "justification")
                (:file "function-expert")
+               (:file "rules-expert")
                (:file "board")
                (:file "approvals")
                (:file "tool-calls"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -118,7 +120,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -134,7 +136,7 @@
                (:file "cycle")))
 
 (defsystem "demiurge/observe"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -149,7 +151,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -184,7 +186,7 @@
                (:file "space-server")))
 
 (defsystem "demiurge/collab"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -205,7 +207,7 @@
                (:file "collab")))
 
 (defsystem "demiurge/ingest"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -225,7 +227,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -252,7 +254,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -280,7 +282,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.10.0"
+  :version "0.12.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -376,6 +378,7 @@
                (:file "function-expert-test")
                (:file "reopen-test")
                (:file "justification-test")
+               (:file "rules-expert-test")
                (:file "tool-call-test")
                (:file "approvals-test")
                (:file "serve-space-test")

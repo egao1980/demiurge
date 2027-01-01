@@ -106,8 +106,8 @@ inputs that gave it now."
                (declare (ignore ksar))
                (blackboard-protocol:ks-execute ks board)))))
 
-(defun %note-removals (ks board)
-  "Activate KS when one of its inputs is removed from BOARD; a watcher fires for
+(defun %note-removals (ks board watch)
+  "Activate KS when a section of WATCH is removed from BOARD; a watcher fires for
 writes only. The interceptor runs before the change is committed, with the
 board's lock held: the activation reads the board after it."
   (blackboard-protocol:add-section-write-interceptor
@@ -118,7 +118,7 @@ board's lock held: the activation reads the board after it."
                                     (and (eq :remove (blackboard-protocol:section-change-kind
                                                       change))
                                          (member (blackboard-protocol:section-change-key change)
-                                                 (function-ks-watch ks))))
+                                                 watch)))
                                   changes))))
        (when removal
          (%enqueue-derivation ks board
@@ -132,7 +132,7 @@ board's lock held: the activation reads the board after it."
                                         :watch (expert-entry-watch expert)
                                         :result-key (expert-entry-section expert))))
     (blackboard-protocol:register-ks board ks :requires (function-ks-watch ks))
-    (%note-removals ks board)
+    (%note-removals ks board (function-ks-watch ks))
     expert))
 
 (defmethod stop-expert (space expert (kind (eql :function)))
@@ -144,13 +144,18 @@ board's lock held: the activation reads the board after it."
     expert))
 
 (defun %recompute-derived (space)
-  "Activate the started function experts of SPACE that have something to derive
-or to withdraw. Opening replays sections and not activations, and a derived
-section may be behind: the space was closed before its expert ran, or its
-function is another one now."
+  "Activate the started experts of SPACE that have something to derive or to
+withdraw. Opening replays sections and not activations, and a derived section
+may be behind: the space was closed before its expert ran, or its function or
+its rules are others now."
   (let ((board (space-board space)))
-    (dolist (expert (%function-experts (reverse (%space-started space))))
-      (let ((ks (blackboard-protocol:get-ks board (expert-entry-name expert))))
-        (when (or (blackboard-protocol:section-bound-p board (function-ks-result-key ks))
-                  (nth-value 1 (%inputs ks board)))
-          (%enqueue-derivation ks board))))))
+    (flet ((bound-p (key)
+             (blackboard-protocol:section-bound-p board key)))
+      (dolist (expert (reverse (%space-started space)))
+        (when (and (%derived-keys expert)
+                   (or (some #'bound-p (%derived-keys expert))
+                       ;; a function needs all it watches, a rule may do with none
+                       (eq :rules (expert-entry-kind expert))
+                       (every #'bound-p (expert-entry-watch expert))))
+          (%enqueue-derivation (blackboard-protocol:get-ks board (expert-entry-name expert))
+                               board))))))

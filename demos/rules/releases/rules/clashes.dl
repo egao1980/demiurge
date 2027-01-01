@@ -1,0 +1,11 @@
+;; Two lanes hold one version of one system, and nobody published it yet.
+(rule one-lane-per-version (:clash ?system ?version ?a ?b)
+      :- (:reservation ?system ?version ?a)
+         (:reservation ?system ?version ?b)
+         (< ?a ?b)
+         (not (:published ?system ?version)))
+
+;; A lane still holds a version that is out.
+(rule version-is-out (:late ?system ?version ?lane)
+      :- (:reservation ?system ?version ?lane)
+         (:published ?system ?version))

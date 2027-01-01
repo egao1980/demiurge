@@ -49,6 +49,7 @@ there:
 | `:level` | the `level` of the declared section, or nil |
 | `:from` | the entries it was computed or derived from; the expert is the author |
 | `:support` | the entries its author named |
+| `:because` | of an entry derived by rules: the rules and facts of each conclusion ([S5c](SPACE-S5C.md)) |
 
 `:from` and `:support` are lists of `(:entry name :event number :current
 boolean)`: the version that was read, and whether the section still has it.
@@ -92,7 +93,7 @@ compaction.
 
 ## Not here
 
-- Retraction when support goes, and marking what was built on it: S5c.
+- Retraction when support goes, and what was built on it: [S5c](SPACE-S5C.md).
 - `:support` on a write made straight on the board: such an entry has an author
   and an origin.
 - The sections an agent expert read before it wrote: S4 records its context.

@@ -53,13 +53,16 @@ checked and kept on the space object; nothing is parsed and dropped.
 | | `schema` | `section-schema` | registered name, default `"any"` | checked on every write |
 | | `merge` | `section-merge` | registered name, default `"overwrite"` | applied on every write |
 | | `level` | `section-level` | string or nil | shown in `:space/manifest` and the justification ([S5b](SPACE-S5B.md)) |
+| | `relation` | `section-relation` | keyword or nil | its entries are facts of it ([S5c](SPACE-S5C.md)) |
+| | `fields` | `section-fields` | list of keywords | the arguments of a fact ([S5c](SPACE-S5C.md)) |
 | `[[expert]]` | `name` (required) | `expert-entry-name` | string | member name of the expert |
 | | `kind` (required) | `expert-entry-kind` | keyword | picks the `start-expert` method |
 | | `roles` | `expert-entry-roles` | list of strings | roles of the expert as a member |
-| | `watch` | `expert-entry-watch` | list of keywords | kind `function`: its arguments ([S5a](SPACE-S5A.md)); else kept (S5) |
+| | `watch` | `expert-entry-watch` | list of keywords | kind `function`: its arguments ([S5a](SPACE-S5A.md)); kind `rules`: its facts ([S5c](SPACE-S5C.md)); else kept (S5) |
 | | `function` | `expert-entry-function` | registered name | kind `function` ([S5a](SPACE-S5A.md)) |
 | | `section` | `expert-entry-section` | key of a `[[section]]` | kind `function`: the section it derives ([S5a](SPACE-S5A.md)) |
-| | `rules` | `expert-entry-rules` | string | kept (S5) |
+| | `rules` | `expert-entry-rules` | path relative to the space directory | kind `rules`: its rules file ([S5c](SPACE-S5C.md)) |
+| | `sections` | `expert-entry-sections` | keys of `[[section]]`s | kind `rules`: the sections it derives ([S5c](SPACE-S5C.md)) |
 | | `bundle` | `expert-entry-bundle` | string `"name@version"` | kind `agent`: the name finds the expert-domain |
 | | `harness` | `expert-entry-harness` | name of a `[[harness]]` | checked, kept (S4) |
 | `[[harness]]` | `name` (required) | `harness-entry-name` | string | kept (S4) |
@@ -406,7 +409,7 @@ gate at each tool call of an expert, ask on a tool call.
 - A sexp manifest: TOML is enough for S1.
 - Restoring the agenda on open: only sections and workspaces are replayed.
 - Persisting accepted policies: they live as long as the space object.
-- Starting harnesses: S4. Expert kinds `rules`, a controller: S5 (`function` is there: [S5a](SPACE-S5A.md)). Running apps: S6.
+- Starting harnesses: S4. A controller: S5d (the expert kinds `function` and `rules` are there: [S5a](SPACE-S5A.md), [S5c](SPACE-S5C.md)). Running apps: S6.
 - Checking the bundle version: kept, not compared.
 - A background scheduler: `run-space` drains the agenda.
 - Operator rules as a raw Datalog `.dl` file: see Departures.

@@ -24,15 +24,22 @@
          "key = \"collab/tasks\""
          "schema = \"s1-string-list\""
          "merge = \"union\""
+         "relation = \"task\""
          ""
          "[[section]]"
          "key = \"plan\""
+         "relation = \"plan\""
+         ""
+         "[[section]]"
+         "key = \"todo\""
+         "relation = \"todo\""
          ""
          "[[expert]]"
          "name = \"triage\""
          "kind = \"rules\""
          "rules = \"rules/triage.dl\""
          "watch = [\"collab/tasks\", \"plan\"]"
+         "sections = [\"todo\"]"
          "roles = [\"agent\"]"
          ""
          "[[expert]]"
@@ -67,7 +74,8 @@
 (defun load-full (root name)
   (ensure-fixture-names)
   (let ((dir (make-space-dir root name (full-manifest name)
-                             "rules/space.policy" *operator-policy*)))
+                             "rules/space.policy" *operator-policy*
+                             "rules/triage.dl" "(rule (:todo ?task) :- (:task ?task))")))
     (values (space:load-space dir) dir)))
 
 (deftest load-space-reads-the-space-table
@@ -108,11 +116,11 @@
   (with-space-root (root)
     (let* ((s (load-full root (unique "sections")))
            (sections (space:space-sections s)))
-      (ok (equal '(:collab/tasks :plan) (mapcar #'space:section-key sections))
+      (ok (equal '(:collab/tasks :plan :todo) (mapcar #'space:section-key sections))
           "a key is a keyword; the namespace is the part before the first /")
-      (ok (equal '("s1-string-list" "any") (mapcar #'space:section-schema sections))
+      (ok (equal '("s1-string-list" "any" "any") (mapcar #'space:section-schema sections))
           "the schema defaults to any")
-      (ok (equal '("union" "overwrite") (mapcar #'space:section-merge sections))
+      (ok (equal '("union" "overwrite" "overwrite") (mapcar #'space:section-merge sections))
           "the merge rule defaults to overwrite")
       (ok (eq (first sections) (space:find-section s :collab/tasks)))
       (ok (null (space:find-section s :scratch))))))

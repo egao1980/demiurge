@@ -1,0 +1,64 @@
+   Space releases: Who publishes which version.
+
+1. Two lanes reserve one version
+   reservations =
+      (:system "demiurge" :version "0.9.0" :lane "mac")
+      (:system "demiurge" :version "0.9.0" :lane "win")
+      (:system "demiurge" :version "1.0.0" :lane "linux")
+   clashes =
+      (:system "demiurge" :version "0.9.0" :first "mac" :second "win")
+
+2. Why does it say that?
+   clashes: derived by clash-finder from reservations
+      ("clash" "demiurge" "0.9.0" "mac" "win")
+         by the rule one-lane-per-version
+         from ("reservation" "demiurge" "0.9.0" "mac") ("reservation" "demiurge" "0.9.0" "win")
+
+3. A query: who holds a version nobody else wants?
+   (and (:reservation ?system ?version ?lane) (not (:clash ?system ?version "mac" "win")))
+   => ?system = "demiurge" ?version = "1.0.0" ?lane = "linux"
+   a relation that is not there: nothing has the relation "reserved"
+
+4. The agent advises, and a lane releases
+   claude-win has to look at: nothing
+   win released 0.9.0
+   clashes = nothing
+   advice =
+      "win takes 0.9.1"
+   claude-win has to look at: advice
+
+5. The support is gone
+   => invalid-support: "clashes" cannot support "advice": it is not on the board.
+   restart continue: written without it
+   advice =
+      "no advice needed"
+   claude-win has to look at: nothing
+
+6. An entry that is no fact
+   clashes =
+      (:system "demiurge" :version "0.9.0" :first "mac" :second "win")
+   the lanes of one entry are a list now
+   clashes = nothing
+   => section-projection-error: ("mac" "win") in section "reservations" is no fact of the relation "reservation".
+   two entries again
+   clashes =
+      (:system "demiurge" :version "0.9.0" :first "mac" :second "win")
+
+7. 0.9.0 is published, and the space closed before the expert ran
+   opened
+   clashes =
+      (:system "demiurge" :version "0.9.0" :first "mac" :second "win")
+   after the expert ran
+   clashes = nothing
+   late =
+      (:system "demiurge" :version "0.9.0" :lane "mac")
+      (:system "demiurge" :version "0.9.0" :lane "win")
+   late: derived by clash-finder from reservations, published
+      ("late" "demiurge" "0.9.0" "mac")
+         by the rule version-is-out
+         from ("published" "demiurge" "0.9.0") ("reservation" "demiurge" "0.9.0" "mac")
+      ("late" "demiurge" "0.9.0" "win")
+         by the rule version-is-out
+         from ("published" "demiurge" "0.9.0") ("reservation" "demiurge" "0.9.0" "win")
+
+Done.

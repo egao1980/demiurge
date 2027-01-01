@@ -120,11 +120,17 @@ expert already did is not done again."
                       when (section-level section)
                         collect (list :section (%lower (section-key section))
                                       :level (section-level section)))
-        :derived (mapcar (lambda (expert)
-                           (list :section (%lower (expert-entry-section expert))
-                                 :by (expert-entry-name expert)
-                                 :from (mapcar #'%lower (expert-entry-watch expert))))
-                         (%function-experts (space-experts space)))))
+        :relations (loop for section in (space-sections space)
+                         when (section-relation section)
+                           collect (list :section (%lower (section-key section))
+                                         :relation (%lower (section-relation section))
+                                         :fields (mapcar #'%lower (section-fields section))))
+        :derived (loop for expert in (space-experts space)
+                       append (loop for key in (%derived-keys expert)
+                                    collect (list :section (%lower key)
+                                                  :by (expert-entry-name expert)
+                                                  :from (mapcar #'%lower
+                                                                (expert-entry-watch expert)))))))
 
 ;;; Open and close
 

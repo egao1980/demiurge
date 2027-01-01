@@ -94,5 +94,5 @@ make an agent of it and is now an error.
 ## Not here
 
 - What a derived entry was computed from: [S5b](SPACE-S5B.md). Retraction and
-  Datalog experts: S5c.
+  Datalog experts: [S5c](SPACE-S5C.md).
 - Recomputing in a forked workspace: an expert runs on the root board only.

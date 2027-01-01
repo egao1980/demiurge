@@ -131,6 +131,25 @@ answer by the deadline) or :WITHDRAWN (the request went away, the space closed).
                      (invalid-support-entry c) (invalid-support-key c)
                      (equal (invalid-support-entry c) (invalid-support-key c))))))
 
+(define-condition section-projection-error (space-error)
+  ((key :initarg :key :reader section-projection-error-key)
+   (value :initarg :value :reader section-projection-error-value)
+   (relation :initarg :relation :reader %section-projection-error-relation))
+  (:documentation "A section holds what its [[section]] entry cannot make a fact of.")
+  (:report (lambda (c s)
+             (format s "~s in section ~s is no fact of the relation ~s."
+                     (section-projection-error-value c)
+                     (section-projection-error-key c)
+                     (%section-projection-error-relation c)))))
+
+(define-condition invalid-space-query (space-error)
+  ((pattern :initarg :pattern :reader invalid-space-query-pattern)
+   (reason :initarg :reason :reader invalid-space-query-reason))
+  (:report (lambda (c s)
+             (format s "The query ~s does not fit the space: ~a."
+                     (invalid-space-query-pattern c)
+                     (invalid-space-query-reason c)))))
+
 (define-condition tool-call-not-recorded (space-error)
   ((tool :initarg :tool :reader tool-call-not-recorded-tool)
    (call :initarg :call :initform nil :reader tool-call-not-recorded-call))
