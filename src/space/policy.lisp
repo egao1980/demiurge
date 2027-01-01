@@ -1,0 +1,164 @@
+(in-package #:demiurge/space)
+
+;;; The gate. The space builds facts about a request and asks one layered
+;;; policy-protocol policy: instance, operator, then the accepted policies.
+;;; Which rule wins is the policy's business; there is no precedence here.
+
+(defparameter *instance-policy*
+  (policy-protocol:parse-policy
+   '(defpolicy "instance" ()
+     (permit :id "manifest-readable" :action "read" :resource (:exact "space/manifest"))
+     (permit :id "owner" :when (role "owner"))
+     (permit :id "member-with-role" :when (has-role))
+     (forbid :id "instance-namespace" :action "write" :when (namespace "space"))
+     (forbid :id "undeclared-section" :action "write"
+      :when (and (section) (not (declared)) (not (own-namespace))))
+     (forbid :id "tool-not-granted" :action "call" :when (not (granted)))
+     (default (forbid :id "no-role"))))
+  "The envelope of every space. Its forbids hold for the owner too.")
+
+(defparameter *default-operator-policy*
+  (policy-protocol:parse-policy
+   '(defpolicy "operator" ()
+     (permit :id "owner" :when (role "owner"))
+     (permit :id "manifest-readable" :action "read" :resource (:exact "space/manifest"))
+     (default (forbid :id "no-operator-rule"))))
+  "The operator layer of a space with no [policy] table: the space is the owner's.")
+
+(defun %load-operator-policy (file manifest)
+  "The policy in FILE as the operator layer: named operator, with a default."
+  (unless (uiop:file-exists-p file)
+    (%manifest-error manifest "the operator rules file ~a does not exist" file))
+  (let ((policy (handler-case (policy-protocol:load-policy file)
+                  (policy-protocol:policy-error (condition)
+                    (error 'space-manifest-error
+                           :path manifest
+                           :message (format nil "the operator rules file ~a does not load"
+                                            file)
+                           :cause condition)))))
+    (unless (policy-protocol:policy-default policy)
+      (%manifest-error manifest
+                       "the operator rules file ~a has no default, so it does not fail closed"
+                       file))
+    (policy-protocol:make-policy :name "operator"
+                                 :combining (policy-protocol:policy-combining policy)
+                                 :default (policy-protocol:policy-defaults policy)
+                                 :rules (policy-protocol:policy-rules policy))))
+
+(defun space-policy (space)
+  "The layered policy of SPACE: instance, operator, then the accepted policies."
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (or (%space-policy space)
+        (setf (%space-policy space)
+              (apply #'policy-protocol:make-layered-policy
+                     *instance-policy*
+                     (%space-operator-policy space)
+                     (%space-accepted-policies space))))))
+
+(defun accept-policy (space policy)
+  "Add POLICY as the innermost layer of SPACE. Returns SPACE."
+  (check-type policy policy-protocol:policy)
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (setf (%space-accepted-policies space)
+          (append (%space-accepted-policies space) (list policy))
+          (%space-policy space) nil))
+  space)
+
+;;; Facts (docs/SPACE-S1.md, section 5)
+
+(defun %member-name (member)
+  (if (typep member 'space-member) (member-name member) (string member)))
+
+(defun %member-object (space member)
+  (if (typep member 'space-member) member (find-member space member)))
+
+(defun %own-namespace (member)
+  "The namespace MEMBER writes undeclared keys in: member.<name> or expert.<name>."
+  (format nil "~:[member~;expert~].~a"
+          (eq :expert (member-kind member))
+          (string-downcase (member-name member))))
+
+(defun %tool-granted-p (space tool)
+  "Does a [[tool]] entry name the catalogue of TOOL (<catalogue>/<operation>)
+and grant its operation?"
+  (let* ((slash (position #\/ tool))
+         (catalogue (subseq tool 0 slash))
+         (operation (and slash (subseq tool (1+ slash)))))
+    (some (lambda (entry)
+            (and (string-equal catalogue (tool-entry-catalogue entry))
+                 (or (eq :all (tool-entry-grants entry))
+                     (and operation
+                          (member operation (tool-entry-grants entry)
+                                  :test #'string-equal)))))
+          (space-tools space))))
+
+(defun %member-facts (space member)
+  (let ((object (%member-object space member)))
+    (list* (list "member" (%member-name member))
+           (list "kind" (if object (%lower (member-kind object)) "unknown"))
+           (append (and object (member-roles object) (list (list "has-role")))
+                   (and object
+                        (loop for role in (member-roles object)
+                              collect (list "role" role)))))))
+
+(defun %section-facts (space member resource)
+  (let ((namespace (%key-namespace resource))
+        (object (%member-object space member)))
+    (append (list (list "section"))
+            (and namespace (list (list "namespace" namespace)))
+            (and (or (space-anonymous-p space) (find-section space resource))
+                 (list (list "declared")))
+            (and object namespace
+                 (string= namespace (%own-namespace object))
+                 (list (list "own-namespace"))))))
+
+(defun %tool-facts (space resource)
+  (append (list (list "tool"))
+          (and (or (space-anonymous-p space) (%tool-granted-p space resource))
+               (list (list "granted")))))
+
+(defun %request-facts (space member action resource)
+  "The facts the policy sees for MEMBER doing ACTION on RESOURCE (lowercase
+strings)."
+  (append (%member-facts space member)
+          (cond ((member action '("read" "write") :test #'string=)
+                 (%section-facts space member resource))
+                ((string= action "call")
+                 (%tool-facts space resource)))))
+
+;;; The gate
+
+(defun space-request (space member action resource &key arguments)
+  "Decide whether MEMBER (a member or a name) may do ACTION on RESOURCE in
+SPACE. Returns the policy-protocol decision and signals nothing. ARGUMENTS is
+accepted; no rule of S1 looks at it."
+  (declare (ignore arguments))
+  (let ((action (%lower action))
+        (resource (%lower resource)))
+    (policy-protocol:evaluate-policy
+     (space-policy space)
+     (policy-protocol:make-policy-request
+      :action action
+      :resources (list resource)
+      :context (%request-facts space member action resource)))))
+
+(defun require-space-permission (space member action resource &key arguments)
+  "SPACE-REQUEST, enforced. A permit returns the decision. A forbid signals
+SPACE-FORBIDDEN. An ask signals SPACE-APPROVAL-REQUIRED with the restart
+APPROVE, which returns the ask decision."
+  (let ((decision (space-request space member action resource :arguments arguments)))
+    (flet ((refusal (type)
+             (make-condition type
+                             :space space
+                             :member (%member-name member)
+                             :action (%lower action)
+                             :resource (%lower resource)
+                             :decision decision
+                             :explanation (policy-protocol:policy-explain decision))))
+      (case (policy-protocol:decision-effect decision)
+        (:permit decision)
+        (:ask (restart-case (error (refusal 'space-approval-required))
+                (approve ()
+                  :report "Approve the request and go on."
+                  decision)))
+        (t (error (refusal 'space-forbidden)))))))

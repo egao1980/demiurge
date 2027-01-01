@@ -10,6 +10,10 @@
    (memory :initarg :memory :accessor agent-ks-memory :initform nil)
    (steering :initarg :steering :accessor agent-ks-steering :initform nil)
    (catalogue :initarg :catalogue :accessor agent-ks-catalogue :initform nil)
+   ;; :UNRESTRICTED, or the names the KS is granted: it is offered only the
+   ;; tools one of them names (TOOL-GRANT-MATCHES-P)
+   (tool-grants :initarg :tool-grants :accessor agent-ks-tool-grants
+                :initform :unrestricted)
    (mcp-peer :initarg :mcp-peer :accessor agent-ks-mcp-peer :initform nil)
    (durability :initarg :durability :accessor agent-ks-durability :initform nil)
    (chronicle :initarg :chronicle :accessor agent-ks-chronicle :initform nil)))
@@ -20,9 +24,10 @@
 (defun make-agent-ks (&key name agent (watch '(:prompt))
                         (prompt-key :prompt) (result-key :result)
                         memory steering catalogue mcp-peer durability
-                        chronicle
+                        chronicle (tool-grants :unrestricted)
                         (priority 0) (version "0.1.0"))
   (check-type agent agent:ai-agent)
+  (check-type tool-grants (or (eql :unrestricted) list))
   (make-instance 'agent-ks
                  :name name
                  :agent agent
@@ -32,6 +37,7 @@
                  :memory memory
                  :steering (and steering (steer:coerce-steering steering))
                  :catalogue catalogue
+                 :tool-grants tool-grants
                  :mcp-peer mcp-peer
                  :durability durability
                  :chronicle chronicle
@@ -230,15 +236,19 @@
   (let* ((agent (agent-ks-agent ks))
          (prompt (bb:read-section blackboard (agent-ks-prompt-key ks)))
          (steering (%ensure-agent-steering ks agent))
-         (domain (%domain-for-board blackboard))
+         ;; the domain of the space expert that owns KS, else the board's
+         (domain (or (nth-value 1 (%ks-owner blackboard ks))
+                     (%domain-for-board blackboard)))
          (catalogue (or *trial-restricted-catalogue*
                         (catalogue-for-request domain)
                         (agent-ks-catalogue ks)))
-         (tools (collect-agent-ks-tools
-                 ks
-                 :catalogue catalogue
-                 :steering steering
-                 :mcp-peer (agent-ks-mcp-peer ks))))
+         (tools (%offered-tools
+                 ks blackboard
+                 (collect-agent-ks-tools
+                  ks
+                  :catalogue catalogue
+                  :steering steering
+                  :mcp-peer (agent-ks-mcp-peer ks)))))
     (%ensure-agent-memory ks agent)
     (let* ((session (current-request-session-key))
            (agent-prompt (%prepare-prompt-with-memory ks blackboard prompt session))
@@ -251,8 +261,8 @@
       (%chronicle-run ks blackboard run session)
       (%record-session-exchange ks prompt run session)
       (bb:write-section blackboard
-                       (agent-ks-result-key ks)
-                       (or (agent:agent-run-text run) run))
+                        (agent-ks-result-key ks)
+                        (or (agent:agent-run-text run) run))
       run)))
 
 (defmethod bb:ks-execute ((ks agent-ks) blackboard)

@@ -269,7 +269,9 @@
    #:parse-postgres-dsn
    #:postgres-claimable-lease-sql
    #:claim-task-postgres
-   #:make-request-catalogue)
+   #:make-request-catalogue
+   #:agent-ks-tool-grants
+   #:tool-grant-matches-p)
   (:documentation
    "Expert-domain model + KSAR controller. Persistence is the task-protocol journal."))
 

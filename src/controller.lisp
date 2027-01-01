@@ -31,17 +31,22 @@
                              (%config-for domain)))))))
   ks)
 
-(defun register-expert-ks (blackboard domain)
-  "Register DOMAIN's KS set on BLACKBOARD. Watcher requires = KS-WATCH-KEYS.
+(defun %register-ks-on-board (blackboard ks domain)
+  "Register KS of DOMAIN on BLACKBOARD. Watcher requires = KS-WATCH-KEYS.
    Wrap the watcher so *CURRENT-KSAR* is bound for activation-scoped keys."
+  (%prepare-agent-ks ks domain)
+  (bb:register-ks blackboard ks :requires (ks-watch-keys ks))
+  (let ((watcher (bb:get-watcher blackboard (bb:ks-name ks))))
+    (when watcher
+      (setf (bb:watcher-handler watcher)
+            (%bind-current-ksar (bb:watcher-handler watcher)))))
+  ks)
+
+(defun register-expert-ks (blackboard domain)
+  "Register DOMAIN's KS set on BLACKBOARD (see %REGISTER-KS-ON-BOARD)."
   (setf (gethash (bb:find-root-bb blackboard) *board-domains*) domain)
   (dolist (ks (expert-ks-set domain))
-    (%prepare-agent-ks ks domain)
-    (bb:register-ks blackboard ks :requires (ks-watch-keys ks))
-    (let ((watcher (bb:get-watcher blackboard (bb:ks-name ks))))
-      (when watcher
-        (setf (bb:watcher-handler watcher)
-              (%bind-current-ksar (bb:watcher-handler watcher))))))
+    (%register-ks-on-board blackboard ks domain))
   blackboard)
 
 (defun make-controller (domain &key blackboard journal profile
@@ -139,13 +144,18 @@
 (defun run-expert (domain &key board trigger timeout stop-section
                             max-concurrency journal profile run-id)
   "Make a controller, register the KS set, write TRIGGER, drain the agenda.
-   Explicit RUN-ID resumes that execution identity; otherwise mint a fresh run."
-  (let ((controller (make-controller domain
-                                     :blackboard board
-                                     :stop-section (or stop-section :stop)
-                                     :max-concurrency max-concurrency
-                                     :journal journal
-                                     :profile profile
-                                     :run-id run-id)))
+   Explicit RUN-ID resumes that execution identity; otherwise mint a fresh run.
+   A board that belongs to no space gets an anonymous one-member space
+   (DEMIURGE/SPACE:BOARD-SPACE answers for it); its owner may do everything."
+  (let* ((controller (make-controller domain
+                                      :blackboard board
+                                      :stop-section (or stop-section :stop)
+                                      :max-concurrency max-concurrency
+                                      :journal journal
+                                      :profile profile
+                                      :run-id run-id))
+         (blackboard (controller-blackboard controller)))
+    (unless (demiurge/space:board-space blackboard)
+      (demiurge/space:make-anonymous-space :board blackboard))
     (run-controller controller :trigger trigger :timeout timeout :run-id run-id)
-    (controller-blackboard controller)))
+    blackboard))

@@ -204,6 +204,29 @@
                        (t (princ-to-string item)))))
       (t nil))))
 
+(defun %own-key-grant-p (item)
+  "Is ITEM the entry the world or compute key of a knowledge source adds to
+its grants (see %GRANTS-STRING), and not an entry of its tool-grants key?"
+  (and (consp item)
+       (keywordp (first item))
+       (= 4 (length item))
+       (or (and (equal "world" (getf item :op)) (getf item :world))
+           (and (equal "compute" (getf item :op)) (getf item :compute)))))
+
+(defun %restricting-grants (def)
+  "The names the tool-grants key of DEF gives: the knowledge source is offered
+only the tools they name. :UNRESTRICTED when DEF has no such key."
+  (let* ((raw (%read-sexp (bundle-ks-definition-tool-grants def) nil))
+         ;; the shapes %TOOL-GRANT-OPS reads: one grant, or a list of them
+         (items (if (and (listp raw) (not (keywordp (first raw))))
+                    raw
+                    (list raw)))
+         (names (loop for item in items
+                      for name in (%tool-grant-ops def)
+                      unless (or (null name) (%own-key-grant-p item))
+                        collect name)))
+    (or names :unrestricted)))
+
 (defun %declared-op-names (catalogue)
   (let ((names '()))
     (when (typep catalogue 'cap:capability-catalogue)
@@ -278,6 +301,7 @@
                :result-key (%keywordize
                             (bundle-ks-definition-result-key def))
                :catalogue catalogue
+               :tool-grants (%restricting-grants def)
                :mcp-peer (and (plusp (length mcp-url)) mcp-url))))
       (%maybe-versioned-ks ks (bundle-ks-definition-split-ratio def)))))
 
