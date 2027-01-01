@@ -10,7 +10,9 @@
      (permit :id "manifest-readable" :action "read" :resource (:exact "space/manifest"))
      (permit :id "owner" :when (role "owner"))
      (permit :id "member-with-role" :when (has-role))
-     (forbid :id "instance-namespace" :action "write" :when (namespace "space"))
+     (forbid :id "instance-namespace" :action "write"
+             :when (and (namespace "space") (not (control))))
+     (forbid :id "impasses-are-the-instances" :action "write" :resource (:exact "space/impasse"))
      ;; it names every section, the ones a member may not read too
      (forbid :id "authors-are-the-instances" :action "read" :resource (:exact "space/authors"))
      (forbid :id "approvals-are-the-instances" :action "write" :when (namespace "approval"))
@@ -111,11 +113,15 @@ and grant its operation?"
 (defun %section-facts (space member resource)
   (let ((namespace (%key-namespace resource))
         (object (%member-object space member))
+        (section (find-section space resource))
         (deriving (section-derived-by space resource)))
     (append (list (list "section"))
             (and namespace (list (list "namespace" namespace)))
-            (and (or (space-anonymous-p space) (find-section space resource))
+            (and (or (space-anonymous-p space) section)
                  (list (list "declared")))
+            ;; a manifest declares nothing else there
+            (and section (equal "space" namespace)
+                 (list (list "control")))
             ;; derived, for everybody but the expert that derives it
             (and deriving
                  (not (and object (string= deriving (member-name object))))

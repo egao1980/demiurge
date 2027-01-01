@@ -51,6 +51,7 @@ there:
 | `:support` | the entries its author named |
 | `:because` | of an entry derived by rules: the rules and facts of each conclusion ([S5c](SPACE-S5C.md)) |
 | `:checks` | the verdicts of its checkers ([S5f](SPACE-S5F.md)) |
+| `:impasse` | only of an entry that came from one: the record of the impasse ([S5e](SPACE-S5E.md)) |
 
 `:from` and `:support` are lists of `(:entry name :event number :current
 boolean)`: the version that was read, and whether the section still has it.

@@ -116,12 +116,15 @@ answer by the deadline) or :WITHDRAWN (the request went away, the space closed).
 (define-condition section-schema-error (space-error)
   ((key :initarg :key :reader section-schema-error-key)
    (value :initarg :value :reader section-schema-error-value)
-   (schema :initarg :schema :reader section-schema-error-schema))
+   (schema :initarg :schema :reader section-schema-error-schema)
+   ;; of a control section: what is wrong, a text
+   (reason :initarg :reason :initform nil :reader section-schema-error-reason))
   (:report (lambda (c s)
-             (format s "The value for section ~s does not match its schema ~s: ~s"
+             (format s "The value for section ~s does not match its schema ~s: ~s~@[: ~a~]"
                      (section-schema-error-key c)
                      (section-schema-error-schema c)
-                     (section-schema-error-value c)))))
+                     (section-schema-error-value c)
+                     (section-schema-error-reason c)))))
 
 (define-condition section-check-failed (space-error)
   ((key :initarg :key :reader section-check-failed-key)
@@ -153,6 +156,22 @@ KEY. CAUSE is the error when the checker itself failed.")
              (format s "What ~s writes to section ~s needs a check first: use SPACE-WRITE or WRITE-CHECKED-SECTION."
                      (section-check-required-member c)
                      (section-check-required-key c)))))
+
+(define-condition impasse-error (space-error)
+  ((id :initarg :id :reader impasse-error-id)
+   (reason :initarg :reason :reader impasse-error-reason))
+  (:report (lambda (c s)
+             (format s "Impasse ~a~@[ of ~a~]: ~a"
+                     (impasse-error-id c)
+                     (%space-label (space-error-space c))
+                     (impasse-error-reason c))))
+  (:documentation "What was asked of an impasse cannot be done."))
+
+(define-condition impasse-not-open (impasse-error) ()
+  (:documentation "It was answered, it is over, or there is none."))
+
+(define-condition impasse-attempt-repeated (impasse-error) ()
+  (:documentation "An attempt with the same changes failed before. The REASON says why."))
 
 (define-condition invalid-support (space-error)
   ((key :initarg :key :reader invalid-support-key)

@@ -57,29 +57,42 @@ has that of the relation it derives."
         (%manifest-error manifest "the rules file ~a does not load: ~a"
                          file (%logic-text condition))))))
 
+(defun %head-arities (rules)
+  "An alist from the relations RULES derive to their number of arguments."
+  (loop for rule in rules
+        for (relation . arguments) = (logic-protocol:rule-head rule)
+        collect (cons relation (length arguments))))
+
+(defun %rule-problem (rule arities given)
+  "Why RULE cannot be used, a text, or NIL. ARITIES has the relations there are, and
+GIVEN those a rule may not derive."
+  (let* ((name (logic-protocol:rule-name rule))
+         (head (logic-protocol:rule-head rule))
+         (relation (logic-protocol:atom-relation head))
+         (forms (cons head (logic-protocol:rule-body rule)))
+         (symbol (%plain-symbol (%literals forms)))
+         (mismatch (%relation-mismatch (%atoms forms) arities)))
+    (cond (symbol
+           (format nil "the rule ~s has the symbol ~(~a~); a constant is a string, a number or a keyword"
+                   name symbol))
+          ((member relation given)
+           (format nil "the rule ~s derives ~s, a relation it is given"
+                   name (%lower relation)))
+          (mismatch
+           (format nil "in the rule ~s ~a" name mismatch)))))
+
 (defun %rules-program (rules file manifest watched derived)
   "The program of RULES, which were read from FILE, with no facts yet. WATCHED and
 DERIVED are the sections it reads and keeps."
   (flet ((refuse (control &rest arguments)
            (%manifest-error manifest "the rules file ~a: ~?" file control arguments)))
-    (let* ((heads (mapcar #'logic-protocol:rule-head rules))
-           (arities (append (%arities watched) (%arities derived)
-                            (loop for (relation . arguments) in heads
-                                  collect (cons relation (length arguments))))))
+    (let* ((heads (%head-arities rules))
+           (arities (append (%arities watched) (%arities derived) heads))
+           (given (mapcar #'section-relation watched)))
       (dolist (rule rules)
-        (let* ((name (logic-protocol:rule-name rule))
-               (relation (logic-protocol:atom-relation (logic-protocol:rule-head rule)))
-               (forms (cons (logic-protocol:rule-head rule) (logic-protocol:rule-body rule)))
-               (symbol (%plain-symbol (%literals forms)))
-               (mismatch (%relation-mismatch (%atoms forms) arities)))
-          (when symbol
-            (refuse "the rule ~s has the symbol ~(~a~); a constant is a string, a number or a keyword"
-                    name symbol))
-          (when (find relation watched :key #'section-relation)
-            (refuse "the rule ~s derives ~s, a relation the expert watches"
-                    name (%lower relation)))
-          (when mismatch
-            (refuse "in the rule ~s ~a" name mismatch))))
+        (let ((problem (%rule-problem rule arities given)))
+          (when problem
+            (refuse "~a" problem))))
       (dolist (section derived)
         (unless (assoc (section-relation section) heads)
           (refuse "no rule derives ~s, the relation of the section ~s"

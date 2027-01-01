@@ -35,7 +35,7 @@ manifest does not have."
 (defvar *grounds* nil
   "(SECTION-NAME . PLIST): what the write of that section by this thread rests
 on, :FROM or :SUPPORT. It counts for that section alone, so a write made on the
-way does not get it.")
+way does not get it. With T as the name it counts for the whole update.")
 
 (defun %metadata (space name grounds)
   "The metadata of a write of the member NAME that rests on GROUNDS, a plist."
@@ -43,16 +43,19 @@ way does not get it.")
 
 (defun %write-metadata (space changes)
   "The metadata of the event of CHANGES, for the journal of SPACE: who this
-thread writes as, and the grounds it gave. NIL for the instance's own writes."
-  (let ((member (cdr (%writer space))))
-    (when member
-      (let ((change (first changes)))
-        (%metadata space (%member-name member)
-                   (and *grounds*
-                        (null (rest changes))
-                        (eq :write (blackboard-protocol:section-change-kind change))
-                        (string= (car *grounds*) (%change-name change))
-                        (cdr *grounds*)))))))
+thread writes as, and the grounds it gave. The instance's own writes have the
+grounds alone."
+  (let* ((member (cdr (%writer space)))
+         (change (first changes))
+         (grounds (and *grounds*
+                       (or (eq t (car *grounds*))
+                           (and (null (rest changes))
+                                (eq :write (blackboard-protocol:section-change-kind change))
+                                (string= (car *grounds*) (%change-name change))))
+                       (cdr *grounds*))))
+    (if member
+        (%metadata space (%member-name member) grounds)
+        grounds)))
 
 (defun %current-event (space name)
   "The number of the event that wrote or removed the section NAME last, or NIL."
@@ -164,16 +167,18 @@ Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
       (multiple-value-bind (metadata event) (%entry-metadata space name)
         (let ((origin (getf metadata :origin))
               (checks (getf metadata :checks)))
-          (list :entry name
-                :event event
-                :author (getf metadata :author)
-                :origin origin
-                :assumption (and (eq :asserted origin) (null checks))
-                :level (and section (section-level section))
-                :from (%shown-references space (getf metadata :from))
-                :support (%shown-references space (getf metadata :support))
-                :because (getf metadata :because)
-                :checks (%shown-checks space checks)))))))
+          (list* :entry name
+                 :event event
+                 :author (getf metadata :author)
+                 :origin origin
+                 :assumption (and (eq :asserted origin) (null checks))
+                 :level (and section (section-level section))
+                 :from (%shown-references space (getf metadata :from))
+                 :support (%shown-references space (getf metadata :support))
+                 :because (getf metadata :because)
+                 :checks (%shown-checks space checks)
+                 (let ((impasse (getf metadata :impasse)))
+                   (and impasse (list :impasse impasse)))))))))
 
 (defun entry-origin (space key)
   "Where the entry KEY of SPACE comes from: :DERIVED, :COMPUTED, :ASSERTED or
@@ -228,9 +233,11 @@ stale entries."
           (push (cons name (getf metadata :author)) authors)
           (when event
             (push (list :holds name event) facts)
-            (loop for (on then) in (%rests-on metadata)
-                  when then
-                    do (push (list :rests name on then) facts))))))
+            ;; the record of a choice says what was, and is not to be written again
+            (unless (or (eq :space/control/choice key) (%impasse-section-p name))
+              (loop for (on then) in (%rests-on metadata)
+                    when then
+                      do (push (list :rests name on then) facts)))))))
     (loop with program = (logic-protocol:make-program :rules *stale-rules* :facts facts)
           for (nil name) in (logic-protocol:program-facts program :relation :stale)
           when (or (null author)

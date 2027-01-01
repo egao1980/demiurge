@@ -1,0 +1,45 @@
+(defpackage #:demiurge/console
+  (:use #:cl)
+  (:local-nicknames (#:space #:demiurge/space)
+                    (#:bb #:blackboard-protocol)
+                    (#:policy #:policy-protocol)
+                    (#:command #:command-protocol)
+                    (#:sexp #:sexp-protocol)
+                    (#:canvas #:canvas-protocol)
+                    (#:ui #:ui-protocol)
+                    (#:cmd #:ui-protocol/commands)
+                    (#:bt2 #:bordeaux-threads-2))
+  (:import-from #:policy-protocol #:permit #:forbid)
+  (:export
+   ;; the program
+   #:console
+   #:make-console
+   #:console-space
+   #:console-member
+   #:run-console
+   #:close-console
+   ;; its commands
+   #:space-console
+   #:show-entry
+   #:how-entry
+   #:why-entry
+   #:why-ran
+   #:write-entry
+   #:conclude-entry
+   #:reject-entry
+   #:approve-request
+   #:deny-request
+   #:run-experts
+   ;; conditions
+   #:console-error
+   #:cannot-reject
+   #:cannot-reject-entry
+   #:cannot-reject-reason
+   #:unreadable-value
+   #:unreadable-value-text
+   #:unreadable-value-entry
+   #:not-a-member
+   #:not-a-member-name
+   #:not-a-member-space)
+  (:documentation
+   "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))

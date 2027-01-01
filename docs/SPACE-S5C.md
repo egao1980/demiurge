@@ -153,6 +153,6 @@ a circle, through experts of any kind.
 - A justification per conclusion that other entries can cite: the unit is the
   section.
 - Sharing one set of facts between the experts of a space: each keeps its own.
-- Choosing what runs next from the rules: S5d.
+- Choosing what runs next from the rules: [S5d](SPACE-S5D.md).
 
 Demo: [demos/rules](../demos/rules/README.md).

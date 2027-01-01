@@ -42,12 +42,14 @@ rules = \"space.policy\"
   (permit :id owner :when (role owner))
   (permit :id agents-read :action read :when (role agent))
   (permit :id agents-write :action write :resource \"collab/*\" :when (role agent))
+  (permit :id agents-write-records :action write :resource \"member.collab/*\" :when (role agent))
   (permit :id agents-merge :action \"merge\" :when (role agent))
   (permit :id agents-fork :action \"fork\" :when (role agent))
   (ask :id ask-delete :action call :resource \"collab/delete-message\" :when (role agent))
   (permit :id agents-collab :action call :resource \"collab/*\" :when (role agent))
   (permit :id guests-look :action call :resource \"collab/list\" :when (role guest))
   (permit :id mirror :action write :resource \"collab/*\" :when (role collab))
+  (permit :id records :action write :resource \"member.collab/*\" :when (role collab))
   (default (forbid :id no-operator-rule)))
 ")
 
@@ -155,8 +157,68 @@ JSON data, and its exit status."
     (collab:mount-collab space store)
     store))
 
+(defun sections-store (&key (clock #'get-universal-time) (lease 300))
+  "A store whose records are sections of a space of its own."
+  (let* ((dir (fresh-directory))
+         (space (make-space dir))
+         (store (collab:make-space-store space :clock clock :lease lease)))
+    (push (lambda ()
+            (space:close-space space)
+            (uiop:delete-directory-tree dir :validate t))
+          *cleanups*)
+    (collab:mount-collab space store)
+    store))
+
+(defun call-with-space-store (function)
+  (let* ((dir (fresh-directory))
+         (space (make-space dir)))
+    (unwind-protect (funcall function space (collab:make-space-store space))
+      (space:close-space space)
+      (uiop:delete-directory-tree dir :validate t :if-does-not-exist :ignore))))
+
+(defmacro with-space-store ((space store) &body body)
+  "An open space and the store on its board."
+  `(call-with-space-store (lambda (,space ,store) (declare (ignorable ,space ,store)) ,@body)))
+
+(defun same-rows-p (a b)
+  (and (= (length a) (length b))
+       (null (set-exclusive-or a b :test #'equal))))
+
+(defun reopened (space)
+  "The store of SPACE after it was closed and opened again."
+  (space:close-space space)
+  (space:open-space space)
+  (collab:make-space-store space))
+
+(defun records-in-copy (space)
+  "The records in the journal file of SPACE as it is on disk now: what a process
+that starts after a crash would replay."
+  (let* ((dir (fresh-directory))
+         (board (bb:make-blackboard))
+         (task (blackboard-journal:board-journal-task (space:space-board space))))
+    (dolist (file (uiop:directory-files (space:space-directory space) "journal*.*"))
+      (uiop:copy-file file (merge-pathnames (file-namestring file) dir)))
+    (let ((connection (sql-protocol:connect
+                       :driver :sqlite3
+                       :database-name (uiop:native-namestring
+                                       (merge-pathnames "journal.sqlite" dir)))))
+      (unwind-protect
+           (blackboard-journal:replay-blackboard
+            (task-backend-sql:make-sql-task-journal :connection connection)
+            :blackboard board :task-id (task-protocol:durable-task-id task) :agenda nil)
+        (sql-protocol:disconnect connection)
+        (uiop:delete-directory-tree dir :validate t)))
+    (loop for key in (bb:list-sections board)
+          when (uiop:string-prefix-p "MEMBER.COLLAB/" (string key))
+            collect (bb:read-section board key))))
+
 (defun run-suites (system)
+  "The store cases of collab-protocol on a store that a space shows and on one
+whose records are its sections, then the cases of SYSTEM."
   (unwind-protect
-       (collab-protocol/conformance:run-conformance #'mounted-store :systems (list system))
+       (let ((shown (collab-protocol/conformance:run-conformance #'mounted-store)))
+         (and (collab-protocol/conformance:run-conformance #'sections-store
+                                                           :systems (list system))
+              shown))
     (mapc #'funcall *cleanups*)
     (setf *cleanups* '())))

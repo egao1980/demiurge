@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.13.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.18.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -124,7 +124,11 @@ person. Slice S2: [docs/SPACE-S2.md](docs/SPACE-S2.md), demo:
 call it as before; the gate decides each op, and the hosts, lanes, reservations,
 messages and tasks are sections that members can read and experts can watch.
 Slice S3: [docs/SPACE-S3.md](docs/SPACE-S3.md), demo:
-[demos/collab](demos/collab/README.md).
+[demos/collab](demos/collab/README.md). With `collab:make-space-store` the records
+**are** sections, one journal event for each op, and `demiurge/collab-server` is a
+program that serves such a space and takes over the file of a `collab-mcp` server.
+Slice S7: [docs/SPACE-S7.md](docs/SPACE-S7.md), demo:
+[demos/collab-server](demos/collab-server/README.md).
 
 A tool call made through a space is **recorded**: request id, author, tool,
 arguments, declared effects, result and its hash (`space-tool-calls`). Inside
@@ -138,6 +142,36 @@ proposal until every checker accepts it. A refusal goes back to the author with
 the counterexample (`section-check-failed`, restarts `revise` and `abandon`), and
 an accepted entry says what checked it. Slice S5f:
 [docs/SPACE-S5F.md](docs/SPACE-S5F.md), demo: [demos/checked](demos/checked/README.md).
+
+When several experts wait, the **control board** decides which one is next:
+rules over the sections `space/control/strategy`, `focus`, `handoff` and
+`rating`, which a person or an expert writes under the gate. `space:why-ran`
+says why an expert ran when it did. An agent expert can wait for a handoff
+(`on-handoff`). Slice S5d: [docs/SPACE-S5D.md](docs/SPACE-S5D.md), demo:
+[demos/control](demos/control/README.md).
+
+What the experts cannot settle is an **impasse**: a tie, a goal nothing gives, or a
+refused proposal nobody revised. With a section `space/impasse` in the manifest the
+space writes down what was wanted, what was tried and why nothing applies. It is
+worked in a workspace of its own (`space:impasse-board`), and
+`space:resolve-impasse` merges the result through the gate and the checkers. An
+expert with `on-impasse` runs only then. Slice S5e:
+[docs/SPACE-S5E.md](docs/SPACE-S5E.md), demo:
+[demos/impasse](demos/impasse/README.md).
+
+The **console** is a space on the screen: the entries with their four origins,
+the control board, the requests that wait for an answer, the members. It is a
+`ui-protocol` program, so it runs in a terminal and on the other backends. `How?`
+and `Why?` explain an entry from the board. An entry on the screen is an object:
+a click fills the argument a command waits for, and an agent names the same one.
+What an agent does in it passes the gate as its own member. Slice S6:
+[docs/SPACE-S6.md](docs/SPACE-S6.md), demo with a film:
+[demos/console](demos/console/README.md).
+
+```lisp
+(asdf:load-system "demiurge/console/terminal")
+(demiurge/console/terminal:run-terminal-console s "owner")
+```
 
 ## License
 

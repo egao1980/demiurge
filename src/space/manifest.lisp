@@ -34,6 +34,8 @@
       ("section" string nil)
       ("sections" (list string) nil)
       ("rules" string nil)
+      ("on-handoff" boolean nil)
+      ("on-impasse" boolean nil)
       ("bundle" string nil)
       ("harness" string nil)))
     ("harness" :many
@@ -127,12 +129,13 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                :harness (getf entry :harness))))
 
 (defun %make-sections (entries path)
-  (loop for entry in entries
+  (loop for given in entries
+        for entry = (%control-entry given path)
         for name = (string-downcase (getf entry :key))
         for schema = (getf entry :schema "any")
         for merge = (getf entry :merge "overwrite")
         for relation = (getf entry :relation)
-        do (when (member (%key-namespace name) '("space" "approval") :test #'equal)
+        do (when (equal "approval" (%key-namespace name))
              (%manifest-error path "section ~s: the ~a/ namespace is the instance's own"
                               name (%key-namespace name)))
            (unless (nth-value 1 (find-section-schema schema))
@@ -140,11 +143,12 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
            (unless (find-merge-rule merge)
              (%manifest-error path "section ~s: no merge rule is registered as ~s" name merge))
         collect (make-instance 'space-section :key (%keyword name)
-                                              :schema schema :merge merge
+                                              :schema schema
+                                              :merge merge
                                               :level (getf entry :level)
                                               :relation (and relation (%keyword relation))
-                                              :fields (mapcar #'%keyword
-                                                              (getf entry :fields)) :checkers (getf entry :checkers))))
+                                              :fields (mapcar #'%keyword (getf entry :fields))
+                                              :checkers (getf entry :checkers))))
 
 (defun %make-checkers (entries)
   (loop for entry in entries
@@ -186,6 +190,8 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                :section (and section (%keyword section))
                                :sections (mapcar #'%keyword (getf entry :sections))
                                :rules (getf entry :rules)
+                               :on-handoff (getf entry :on-handoff)
+                               :on-impasse (getf entry :on-impasse)
                                :bundle (getf entry :bundle)
                                :harness (getf entry :harness))))
 
@@ -351,6 +357,7 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%check-relations sections file)
       (%check-function-experts experts sections file)
       (%check-rules-experts experts sections directory file)
+      (%check-control-experts experts sections file)
       (%check-derivations experts file)
       (%check-checkers checkers sections experts file)
       (%check-harness-references

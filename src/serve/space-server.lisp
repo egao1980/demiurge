@@ -156,17 +156,19 @@ ALLOWED-HOSTS: names besides the loopback ones a request may use as Host."
 
 (defclass space-service ()
   ((server :initarg :server :reader space-service-server)
-   (http :initarg :http :reader %service-http)
+   (https :initarg :https :reader %service-https)
    (host :initarg :host :reader %service-host))
   (:documentation "Spaces served over HTTP (SERVE-SPACES)."))
 
 (defun space-service-port (service)
-  (http-server-protocol:server-port (%service-http service)))
+  (http-server-protocol:server-port (first (%service-https service))))
+
+(defun %url-host (host)
+  "HOST as a URL or a Host header names it: an IPv6 address in brackets."
+  (format nil "~:[~a~;[~a]~]" (find #\: host) host))
 
 (defun space-service-url (service)
-  (format nil "http://~:[~a~;[~a]~]:~d/mcp"
-          (find #\: (%service-host service))
-          (%service-host service)
+  (format nil "http://~a:~d/mcp" (%url-host (%service-host service))
           (space-service-port service)))
 
 (defun %check-tokens (spaces tokens)
@@ -178,7 +180,7 @@ ALLOWED-HOSTS: names besides the loopback ones a request may use as Host."
                     :message (format nil "a token is for ~s, who is no [[member]] of the spaces"
                                      member)))))
 
-(defun serve-spaces (spaces &key (host "127.0.0.1") (port 8080) tokens allowed-hosts
+(defun serve-spaces (spaces &key (host "127.0.0.1") hosts (port 8080) tokens allowed-hosts
                               (approval-timeout space:*approval-timeout*) (name "demiurge")
                               tools)
   "Serve SPACES (open spaces) over HTTP and let their experts work in the
@@ -187,34 +189,49 @@ background. Returns a SPACE-SERVICE; STOP-SERVING-SPACES ends it.
 TOKENS, an alist from a bearer token to the name of a [[member]], decides who
 asks. Without TOKENS everybody is the member \"local\", HOST has to be a
 loopback address, and nobody can answer an approval. PORT 0 picks a free one.
+HOSTS: more addresses to listen on, on the same port, as a LAN address next to
+the loopback one; the rule for HOST holds for each.
 TOOLS: functions from the SPACE-SERVER to a further MCP tool."
-  (let ((spaces (if (listp spaces) spaces (list spaces))))
+  (let ((spaces (if (listp spaces) spaces (list spaces)))
+        (addresses (remove-duplicates (cons host hosts) :test #'string-equal :from-end t)))
     (%check-tokens spaces tokens)
-    (unless (or tokens (and (loopback-address-p host) (not (eq :any allowed-hosts))))
+    (unless (or tokens (and (every #'loopback-address-p addresses)
+                            (not (eq :any allowed-hosts))))
       (error 'serve-error
              :message "without tokens spaces are served on a loopback address only"))
-    (let ((server (make-space-server spaces :member (if tokens nil "local") :name name
-                                            :approval-timeout approval-timeout))
-          (http nil))
+    (let* ((server (make-space-server spaces :member (if tokens nil "local") :name name
+                                             :approval-timeout approval-timeout))
+           (https '())
+           (service nil))
       (unwind-protect
            (progn
              (dolist (tool tools)
                (mcp:register-tool server (funcall tool server)))
-             (setf http (http-server-protocol:serve
-                         (make-space-app server :tokens tokens :allowed-hosts allowed-hosts)
-                         :host host :port port
-                         :backend (or http-server-protocol:*http-server-backend*
-                                      (http-server-backend-async:make-async-backend))))
+             (let ((app (make-space-app server :tokens tokens
+                                               :allowed-hosts (if (and hosts (listp allowed-hosts))
+                                                                  (append (mapcar #'%url-host addresses) allowed-hosts)
+                                                                  allowed-hosts))))
+               (dolist (address addresses)
+                 (push (http-server-protocol:serve
+                        app :host address :port port
+                        :backend (or http-server-protocol:*http-server-backend*
+                                     (http-server-backend-async:make-async-backend)))
+                       https)
+                 ;; a free port is the same one for all
+                 (setf port (http-server-protocol:server-port (first https)))))
              (dolist (space spaces)
-               (bb:start-scheduler (space:space-board space))))
-        (unless http
+               (bb:start-scheduler (space:space-board space)))
+             (setf service (make-instance 'space-service :server server :host host
+                                                         :https (reverse https))))
+        (unless service
+          (mapc #'http-server-protocol:stop https)
           (stop-space-server server)))
-      (make-instance 'space-service :server server :http http :host host))))
+      service)))
 
 (defun stop-serving-spaces (service)
   "Stop the HTTP server of SERVICE. The spaces stay open, and their experts go
 on until CLOSE-SPACE."
-  (http-server-protocol:stop (%service-http service))
+  (mapc #'http-server-protocol:stop (%service-https service))
   (stop-space-server (space-service-server service)))
 
 ;;; Stdio

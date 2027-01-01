@@ -166,7 +166,9 @@ expert already did is not done again."
   ;; already there.
   (let ((board (blackboard-protocol:make-blackboard))
         (opened nil))
-    (setf (%space-board space) board)
+    (setf (%space-board space) board
+          (%space-watcher-owners space) '()
+          (%space-chosen space) nil)
     (%note-board-space board space)
     (blackboard-protocol:add-section-write-interceptor
      board 'space-gate
@@ -183,7 +185,7 @@ expert already did is not done again."
            (dolist (expert (space-experts space))
              (restart-case
                  (progn
-                   (start-expert space expert (expert-entry-kind expert))
+                   (%start-expert space expert)
                    (push expert (%space-started space)))
                (skip-expert ()
                  :report (lambda (stream)
@@ -197,6 +199,8 @@ expert already did is not done again."
                                                   (%manifest-section space)))
              (%withdraw-left-approvals space board))
            (%recompute-derived space)
+           (%install-control space)
+           (%install-impasses space)
            (setf opened t))
       (unless opened
         (%teardown space)))))
@@ -270,11 +274,17 @@ every section counts as declared and every tool as granted."
                          (princ-to-string key)))))
 
 (defun %check-section-schema (space section key value)
-  "SECTION-SCHEMA-ERROR unless VALUE fits the schema of the declared SECTION."
-  (unless (schema-protocol:value-valid-p
-           (find-section-schema (section-schema section)) value)
-    (error 'section-schema-error :space space :key key :value value
-                                 :schema (section-schema section))))
+  "SECTION-SCHEMA-ERROR unless VALUE fits the schema of the declared SECTION, or is
+what a control section holds."
+  (flet ((refuse (schema reason)
+           (error 'section-schema-error :space space :key key :value value
+                                        :schema schema :reason reason)))
+    (unless (schema-protocol:value-valid-p
+             (find-section-schema (section-schema section)) value)
+      (refuse (section-schema section) nil))
+    (let ((reason (%control-mismatch section value)))
+      (when reason
+        (refuse (%lower (section-key section)) reason)))))
 
 (defun %change-arguments (change)
   "What an approval of CHANGE is given for."

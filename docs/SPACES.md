@@ -227,7 +227,7 @@ The first app is the **console**: sections with their authors, the agenda, membe
 
 ## 8. collab as a client of an instance
 
-Step A is built: [SPACE-S3.md](SPACE-S3.md).
+Step A is built: [SPACE-S3.md](SPACE-S3.md). Step B is built: [SPACE-S7.md](SPACE-S7.md).
 
 Today `collab-mcp` is its own server with its own SQLite file. The target: the instance serves the `collab` tool for a space, the records are sections of that space, and `collab-mcp call`, `scripts/collab.*` and the nudge are clients that need only a URL.
 
@@ -257,31 +257,44 @@ Today `collab-mcp` is its own server with its own SQLite file. The target: the i
 
 ## 9. Slices
 
-Each slice is a queue item; the queue ranks them, this list only gives the dependencies.
+Each slice is a queue item; the queue ranks them, this list gives the dependencies and, as of 2027-01-01, where each stands. The queue and the issues are the authority on status; each finished slice has its own contract (`docs/SPACE-<slice>.md`) and a demo under `demos/`.
 
-| Slice | Repo | What | Needs |
-|---|---|---|---|
-| B1 | blackboard-protocol | `update-sections`, section-write interceptor | |
-| B2 | blackboard-journal | append under the lock, one event per update, snapshots | B1 |
-| C1 | collab-mcp | `make-collab-tool`, tool system without server dependencies | |
-| S1 | demiurge | `demiurge/space`: manifest, `load-space` / `open-space`, persistent board, members, the gate on `policy-protocol`, fail closed; `run-expert` on an anonymous space | B1 for the write hook |
-| S2 | demiurge | MCP `space` tool and section resources (in `blackboard-wire`), approvals as sections | S1 |
-| S3 | demiurge | `demiurge/collab` step A: mount the tool, read-only projection, `/health` | S1, C1 |
-| S4 | demiurge | harness protocol; `native` and `acp` | S1 |
-| S5a | demiurge | `function` experts and derived sections; the expert kind is honoured | S1 |
-| S5b | demiurge | entry origin, justification and support links | S5a |
-| S5c | demiurge | `rules` experts: Datalog over section facts, with retraction | S5b |
-| S5d | demiurge | the control board: strategy, focus and rating as sections | S5c |
-| S5e | demiurge | impasses and subgoal workspaces | S5d |
-| S5f | demiurge | propose and verify: checkers on sections | S5b |
-| S5g | demiurge | recorded tool calls and replay of pure tools | S5a |
-| S6 | demiurge | the console app | S2 |
-| S7 | demiurge, cl-workspace | collab step B: `space-store`, import, launchers become clients | B2, S3 |
-| S8 | demiurge | corporate profile to `demiurge/corporate`; soft dependencies removed | |
-| S9 | demiurge | memory blocks and the reflection expert (section 11) | S5c |
-| S10 | collab-protocol, demiurge | tasks with bids and a rule that awards (section 11) | S7 |
-| S11 | demiurge | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11) | S5e |
-| later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | |
+| Slice | Issue | What | Needs | Status |
+|---|---|---|---|---|
+| B1 | blackboard-protocol#35 | `update-sections`, section-write interceptor | | done, blackboard-protocol 0.6.0 |
+| B2 | blackboard-journal#3, #5 | append under the lock, one event per update, snapshots, compaction | B1 | done, blackboard-journal 0.2.0 to 0.4.0; compaction on the SQL journal with task-backend-sql 0.4.0 |
+| C1 | collab-mcp#26 | `make-collab-tool`, the tool as its own system | | done, collab-mcp 0.7.0 |
+| S1 | #44 | `demiurge/space`: manifest, `load-space` / `open-space`, persistent board, members, the gate on `policy-protocol`, fail closed; `run-expert` on an anonymous space | B1 | done, 0.5.0; expert writes gated in 0.5.1 (#67); reopen loses no write in 0.6.1 (#72) |
+| S2 | #45 | MCP tool `space`, approvals as sections, gated tool calls, serving; section tools and the board proxy in `blackboard-wire` (blackboard-wire#4) | S1 | done, 0.9.0; blackboard-wire 0.2.0 |
+| S3 | #46 | `demiurge/collab` step A: the collab tool on a space | S1, C1 | done, 0.10.0 |
+| S4 | #47 | harness protocol; `native` and `acp` | S1 | in progress |
+| S5a | #59 | `function` experts and derived sections; the expert kind is honoured | S1 | done, 0.6.0 |
+| S5b | #60 | entry origin, justification and support links | S5a | done, 0.8.0 |
+| S5c | #61 | `rules` experts: Datalog over section facts, with retraction | S5b | done, 0.12.0 |
+| S5d | #62 | the control board: strategy, focus, handoff and rating as sections | S5c | done, 0.14.0; blackboard-protocol 0.8.0 |
+| S5e | #63 | impasses and subgoal workspaces | S5d | done, 0.15.0; blackboard-protocol 0.9.0 |
+| S5f | #64 | propose and verify: checkers on sections | S5b | done, 0.13.0 |
+| S5g | #65 | recorded tool calls and replay of pure tools | S5a | done, 0.7.0 |
+| S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, the rest is S11 |
+| S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog is not in it |
+| S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
+| S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
+| S10 | #55 | tasks with bids and a rule that awards (section 11) | S7 | open |
+| S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11) | S5e | open |
+| S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT or ASP over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | open |
+| later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | | |
+
+Of the logic family, Datalog (`logic-protocol`) and layered policy (`policy-protocol`) are in use after S5: the gate, `rules` experts and the control board. SAT, ASP and optimization arrive with S12; until then a solver is reachable only through a registered function (S5a) or a registered checker (S5f).
+
+Follow-ups split off the finished slices, each its own queue item:
+
+- Served space: why, how and reads as of an event (#78); typed questions as MCP elicitation (#79); query and stale entries (#87); list and abandon proposals (#93); a CLI command that serves a space by name, with a lock on its journal (#82).
+- Board: versions of sections, refuse a stale write (#80); `ask-expert`, the AG-UI runner and the A2A handler on the space's board, not a fresh one per call (#81).
+- Tools: record and replay MCP, skill and asynchronous tools, and give operations the request id (#75). Until then replay is safe for function tools only.
+- Checkers: ask an agent expert again with the counterexample (#92).
+- Smaller: the session name of an expert's run (#71); a revised knowledge source loses its tool grants (#69); `parse-expert-config` on a TOML string on Windows (#68); a collab test that never reaches the merge (#91).
+
+Stale entries are computed on request (`stale-entries`), not marked on the board. S5e did not need to watch them: after a write, once nothing else waits, the instance looks for impasses itself. Still open, for the owner: a goal that is present but stale counts as reached (`docs/SPACE-S5E.md`). Follow-ups of S5e: derived sections recomputed inside an impasse's workspace (#100); working an impasse over the MCP tool `space` (#101).
 
 The first useful state is S1 + S2 + S3: one instance, one space, this workspace's agents and scripts talking to it for collab, the person watching the same sections.
 
