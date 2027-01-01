@@ -116,12 +116,15 @@ answer by the deadline) or :WITHDRAWN (the request went away, the space closed).
 (define-condition section-schema-error (space-error)
   ((key :initarg :key :reader section-schema-error-key)
    (value :initarg :value :reader section-schema-error-value)
-   (schema :initarg :schema :reader section-schema-error-schema))
+   (schema :initarg :schema :reader section-schema-error-schema)
+   ;; of a control section: what is wrong, a text
+   (reason :initarg :reason :initform nil :reader section-schema-error-reason))
   (:report (lambda (c s)
-             (format s "The value for section ~s does not match its schema ~s: ~s"
+             (format s "The value for section ~s does not match its schema ~s: ~s~@[: ~a~]"
                      (section-schema-error-key c)
                      (section-schema-error-schema c)
-                     (section-schema-error-value c)))))
+                     (section-schema-error-value c)
+                     (section-schema-error-reason c)))))
 
 (define-condition section-check-failed (space-error)
   ((key :initarg :key :reader section-check-failed-key)

@@ -34,6 +34,7 @@
                (:file "justification")
                (:file "function-expert")
                (:file "rules-expert")
+               (:file "control")
                (:file "board")
                (:file "approvals")
                (:file "checkers")

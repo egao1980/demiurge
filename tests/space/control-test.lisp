@@ -224,6 +224,40 @@
         (ok (refusal (lambda () (space:space-write s "owner" key '("a"))))
             "the rest of space/ is the instance's")))))
 
+(deftest a-proposed-focus-does-not-steer
+  (with-space-root (root)
+    (ensure-fixture-names)
+    (ensure-control-functions)
+    (space:register-section-checker
+     "s5d-not-c" (lambda (focus)
+                   (if (member "c" focus :test #'equal) (values nil "c waits") t)))
+    (let* ((name (unique "steered"))
+           (head (1+ (position #\Newline *deriver-policy*)))
+           (dir (make-space-dir
+                 root name
+                 (concatenate 'string (fixture-manifest name) (section-entry "in")
+                              (section-entry "space/control/focus" "checkers = [\"not-c\"]")
+                              (lines "[[checker]]" "name = \"not-c\""
+                                     "function = \"s5d-not-c\"")
+                              (abc-entry "a" "in") (abc-entry "b" "in") (abc-entry "c" "in"))
+                 "rules/space.policy"
+                 (concatenate
+                  'string (subseq *deriver-policy* 0 head)
+                  (lines "  (permit :id agents-steer :action write :resource \"space/control/focus\" :when (role agent))")
+                  (subseq *deriver-policy* head)))))
+      (with-open-space (s (space:load-space dir))
+        (ok (handler-case (progn (space:space-write s "claude-win" :space/control/focus '("c"))
+                            nil)
+              (space:section-check-failed () t)))
+        (ok (= 1 (length (space:space-proposals s))) "it stays a proposal")
+        (ok (equal '("a" "b" "c") (order-after s 1)) "and decides nothing")
+        (ok (handler-case (progn (space:space-write s "claude-win" :space/control/focus "b")
+                            nil)
+              (space:section-schema-error () t))
+            "what is no focus is not even proposed")
+        (space:space-write s "claude-win" :space/control/focus '("b"))
+        (ok (equal '("b" "a" "c") (order-after s 2)) "an accepted one does")))))
+
 (deftest the-control-board-survives-a-reopen
   (with-space-root (root)
     (let ((s (abc-space root "strategy" "focus"))
