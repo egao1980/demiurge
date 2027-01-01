@@ -1,0 +1,87 @@
+   Space cl-stack at http://127.0.0.1:<port>/mcp, two tokens: owner and claude-win
+
+1. Two members on one board
+   owner      {"key":"plan","op":"write","value":"\"Ship slice S2.\""}
+             => {"ok":true}
+   claude-win {"key":"plan","op":"read"}
+             => {"key":"plan","value":"\"Ship slice S2.\""}
+   owner      {"key":"collab/tasks","op":"write","value":"(\"review\")"}
+             => {"ok":true}
+   claude-win {"key":"collab/tasks","op":"write","value":"(\"write the demo\")"}
+             => {"ok":true}
+   owner      {"key":"collab/tasks","op":"history"}
+             => {"events":[{"author":"owner","event":5,"key":"collab/tasks","op":"write","value":"(\"review\")"},{"author":"claude-win","event":6,"key":"collab/tasks","op":"write","value":"(\"review\" \"write the demo\")"}]}
+
+2. What the gate refuses, and that a request cannot name its member
+   claude-win {"key":"plan","op":"write","value":"\"Rewrite everything.\""}
+             => {"reason":"Decision: forbid.\nDeciding layer: operator.\nDeciding rule: plan-is-the-owners (forbid) on resource \"plan\".\nResource pattern: \"plan\".\nCondition: (not (role owner)).\nFeedback: Only the owner changes the plan. Add a task instead.\n","refused":[{"key":"plan","op":"write"}]}
+   claude-win {"key":"plan","member":"owner","op":"write","value":"\"Rewrite everything.\""}
+             => {"reason":"Decision: forbid.\nDeciding layer: operator.\nDeciding rule: plan-is-the-owners (forbid) on resource \"plan\".\nResource pattern: \"plan\".\nCondition: (not (role owner)).\nFeedback: Only the owner changes the plan. Add a task instead.\n","refused":[{"key":"plan","op":"write"}]}
+   claude-win {"key":"accounts","op":"read"}
+             => {"reason":"\"claude-win\" may not read \"accounts\" in space \"cl-stack\".\nDecision: forbid.\nDeciding layer: operator.\nDeciding rule: accounts-are-the-owners (forbid) on resource \"accounts\".\nResource pattern: \"accounts\".\nCondition: (not (role owner)).\n","refused":[{"key":"accounts","op":"read"}]}
+   claude-win {"op":"list","space":"cl-stack"}
+             => {"keys":["collab/tasks","plan","space/manifest"]}
+   owner      {"op":"list","space":"cl-stack"}
+             => {"keys":["accounts","collab/tasks","plan","space/manifest"]}
+
+3. A release needs a person: the agent's call waits
+   claude-win {"key":"release","op":"write","value":"\"0.7.0\""}   ...waits
+   owner      {"op":"approvals"}
+             => {"approvals":[{"action":"write","arguments":"(:WRITE \"0.7.0\")","id":1,"member":"claude-win","resource":"release","state":"open","why":"Decision: ask.\nDeciding layer: operator.\nDeciding rule: ask-before-release (ask) on resource \"release\".\nResource pattern: \"release\".\nCondition: (role agent).\nFeedback: A person approves every release.\n"}]}
+   claude-win {"answer":"approve","id":1,"op":"answer"}
+             => {"reason":"\"claude-win\" may not answer \"approval/1\" in space \"cl-stack\".\nDecision: forbid.\nDeciding layer: instance.\nDeciding rule: only-a-person-answers (forbid) on resource \"approval/1\".\nCondition: (not (kind person)).\n","refused":[{"op":"answer"}]}
+   claude-win {"key":"approval/1","op":"write","value":"(:state :approved :answered-by \"owner\")"}
+             => {"reason":"Decision: forbid.\nDeciding layer: instance.\nDeciding rule: approvals-are-the-instances (forbid) on resource \"approval/1\".\nCondition: (namespace approval).\n","refused":[{"key":"approval/1","op":"write"}]}
+   owner      {"answer":"approve","id":1,"op":"answer"}
+             => {"action":"write","answeredBy":"owner","arguments":"(:WRITE \"0.7.0\")","id":1,"member":"claude-win","resource":"release","state":"approved","why":"Decision: ask.\nDeciding layer: operator.\nDeciding rule: ask-before-release (ask) on resource \"release\".\nResource pattern: \"release\".\nCondition: (role agent).\nFeedback: A person approves every release.\n"}
+   claude-win   the answer to its call:
+             => {"ok":true}
+
+4. Another value is another request: the person says no
+   claude-win {"key":"release","op":"write","value":"\"0.8.0\""}   ...waits
+   owner      {"answer":"deny","id":2,"note":"One release a day.","op":"answer"}
+             => {"action":"write","answeredBy":"owner","arguments":"(:WRITE \"0.8.0\")","id":2,"member":"claude-win","note":"One release a day.","resource":"release","state":"denied","why":"Decision: ask.\nDeciding layer: operator.\nDeciding rule: ask-before-release (ask) on resource \"release\".\nResource pattern: \"release\".\nCondition: (role agent).\nFeedback: A person approves every release.\n"}
+   claude-win   the answer to its call:
+             => {"reason":"The request of \"claude-win\" to write \"release\" in space \"cl-stack\" was not approved (approval 2: denied). Note: One release a day.","refused":[{"key":"release","op":"write"}]}
+
+5. Nobody answers: refused at the deadline
+   claude-win {"key":"release","op":"write","value":"\"0.9.0\""}
+             => {"reason":"The request of \"claude-win\" to write \"release\" in space \"cl-stack\" was not approved (approval 3: expired).","refused":[{"key":"release","op":"write"}]}
+   owner      {"key":"release","op":"read"}
+             => {"key":"release","value":"\"0.7.0\""}
+
+6. A workspace: nothing is on the board until it is merged
+   claude-win {"key":"collab/tasks","op":"write","value":"(\"try another order\")","workspace":"<its workspace>"}
+             => {"ok":true}
+   owner      {"key":"collab/tasks","op":"read"}
+             => {"key":"collab/tasks","value":"(\"review\" \"write the demo\")"}
+   claude-win {"op":"merge","strategy":"union","workspace":"<its workspace>"}
+             => {"ok":true}
+   owner      {"key":"collab/tasks","op":"read"}
+             => {"key":"collab/tasks","value":"(\"review\" \"write the demo\" \"try another order\")"}
+
+7. Ask an expert; its answer is a section too
+   claude-win {"expert":"librarian","op":"ask","prompt":"Where is SERVE-SPACES?"}
+             => {"expert":"librarian","key":"result","value":"\"SERVE-SPACES is in demiurge/serve.\""}
+
+8. The same space as a board in the agent's own image
+   (bb:list-sections board)
+             => (:collab/tasks :plan :prompt :release :result :space/manifest)
+   (bb:read-section board :result)
+             => "SERVE-SPACES is in demiurge/serve."
+   (bb:write-section board :plan "Mine now.")
+             => section-write-refused
+
+9. The sections are MCP resources
+   space://cl-stack/collab/tasks
+   space://cl-stack/plan
+   space://cl-stack/prompt
+   space://cl-stack/release
+   space://cl-stack/result
+   space://cl-stack/space/manifest
+
+10. Without tokens a space is served on loopback only
+   (serve:serve-spaces s :host "0.0.0.0")
+             => serve-error: demiurge serve error: without tokens spaces are served on a loopback address only
+
+Done.

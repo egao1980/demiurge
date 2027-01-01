@@ -30,6 +30,13 @@
    #:space-forbidden-decision
    #:space-forbidden-explanation
    #:space-approval-required
+   #:space-forbidden-arguments
+   #:space-approval-denied
+   #:space-approval-denied-id
+   #:space-approval-denied-state
+   #:space-approval-denied-note
+   #:approval-not-open
+   #:approval-not-open-id
    #:section-schema-error
    #:section-schema-error-key
    #:section-schema-error-value
@@ -125,6 +132,10 @@
    #:call-with-space-member
    #:call-with-space-expert
    #:space-acting-member
+   #:call-with-approvals
+   #:*approval-timeout*
+   #:space-approvals
+   #:answer-approval
 
    ;; experts
    #:start-expert

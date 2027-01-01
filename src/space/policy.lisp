@@ -11,6 +11,12 @@
      (permit :id "owner" :when (role "owner"))
      (permit :id "member-with-role" :when (has-role))
      (forbid :id "instance-namespace" :action "write" :when (namespace "space"))
+     ;; it names every section, the ones a member may not read too
+     (forbid :id "authors-are-the-instances" :action "read" :resource (:exact "space/authors"))
+     (forbid :id "approvals-are-the-instances" :action "write" :when (namespace "approval"))
+     (forbid :id "approvals-are-for-persons" :action "read"
+             :when (and (namespace "approval") (not (kind "person"))))
+     (forbid :id "only-a-person-answers" :action "answer" :when (not (kind "person")))
      (forbid :id "derived-section" :action "write" :when (derived))
      (forbid :id "undeclared-section" :action "write"
              :when (and (section) (not (declared)) (not (own-namespace))))
@@ -151,7 +157,9 @@ accepted; no rule of S1 looks at it."
 (defun require-space-permission (space member action resource &key arguments)
   "SPACE-REQUEST, enforced. A permit returns the decision. A forbid signals
 SPACE-FORBIDDEN. An ask signals SPACE-APPROVAL-REQUIRED with the restart
-APPROVE, which returns the ask decision."
+APPROVE, which returns the ask decision; CALL-WITH-APPROVALS puts it to a
+person. ARGUMENTS is what an approval is given for: the value of a write, the
+arguments of a call."
   (let ((decision (space-request space member action resource :arguments arguments)))
     (flet ((refusal (type)
              (make-condition type
@@ -159,6 +167,7 @@ APPROVE, which returns the ask decision."
                              :member (%member-name member)
                              :action (%lower action)
                              :resource (%lower resource)
+                             :arguments arguments
                              :decision decision
                              :explanation (policy-protocol:policy-explain decision))))
       (case (policy-protocol:decision-effect decision)

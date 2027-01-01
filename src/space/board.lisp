@@ -142,6 +142,7 @@ expert already did is not done again."
           (setf (%space-started space) '()
                 (%space-connection space) nil
                 (%space-board space) nil)
+          (%withdraw-approvals space)
           (when board
             (%forget-board-space board)
             (blackboard-journal:disable-blackboard-journal board))
@@ -182,7 +183,8 @@ expert already did is not done again."
              (%attach-journal space board)
              (%as-instance (space)
                (blackboard-protocol:write-section board :space/manifest
-                                                  (%manifest-section space))))
+                                                  (%manifest-section space)))
+             (%withdraw-left-approvals space board))
            (%recompute-derived space)
            (setf opened t))
       (unless opened
@@ -263,6 +265,12 @@ every section counts as declared and every tool as granted."
     (error 'section-schema-error :space space :key key :value value
                                  :schema (section-schema section))))
 
+(defun %change-arguments (change)
+  "What an approval of CHANGE is given for."
+  (if (eq :write (blackboard-protocol:section-change-kind change))
+      (list :write (blackboard-protocol:section-change-value change))
+      (list :remove)))
+
 (defun %gate-changes (space changes)
   "Decide one update of the board of SPACE for who this thread writes as.
 Runs inside the write, with the board's lock held: it reads and writes no
@@ -277,7 +285,8 @@ records the author with the write (%WRITE-METADATA)."
     (unless (member (car writer) '(:instance :decided))
       (dolist (change changes)
         (let ((name (%change-name change)))
-          (require-space-permission space (or member *nobody*) :write name)
+          (require-space-permission space (or member *nobody*) :write name
+                                                               :arguments (%change-arguments change))
           (when (eq :write (blackboard-protocol:section-change-kind change))
             (let ((section (find-section space name)))
               (when section
@@ -306,7 +315,7 @@ not on the board signals INVALID-SUPPORT; CONTINUE writes without it."
   (let ((name (%lower key)))
     (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
       (let ((board (%require-open space)))
-        (require-space-permission space member :write name)
+        (require-space-permission space member :write name :arguments (list :write value))
         (let* ((keyword (%section-keyword name))
                (section (find-section space name))
                (stored (if section

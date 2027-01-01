@@ -256,10 +256,13 @@
            (agent-prompt (%prepare-prompt-with-memory ks blackboard prompt session))
            (run (call-with-event-loop
                  (lambda ()
-                   (%run-ai-agent agent agent-prompt
-                                  :tools tools
-                                  :session session
-                                  :durability (agent-ks-durability ks))))))
+                   (call-with-gated-agent
+                    ks blackboard
+                    (lambda ()
+                      (%run-ai-agent agent agent-prompt
+                                     :tools tools
+                                     :session session
+                                     :durability (agent-ks-durability ks))))))))
       (%chronicle-run ks blackboard run session)
       (%record-session-exchange ks prompt run session)
       (bb:write-section blackboard
