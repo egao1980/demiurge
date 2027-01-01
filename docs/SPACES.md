@@ -285,13 +285,24 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
 | S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.26.0; over the tool `space` and in the console in 0.28.0 (#116) |
 | S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |
+| W0 | #137 | an image launcher for a space, shared by worker images and the user's REPL image (#129) | | open |
+| W1 | #138 | where an expert runs: `[[worker]]`, `runs`, placement rules, the gate action ([WORKERS.md](WORKERS.md)) | S1 | open |
+| W2 | #139 | the worker image; the function of a `function` expert computed in it; same result either way | W0, W1 | open |
+| W3 | #140 | checkers in a worker, fail closed | W2 | open |
+| W4 | #141 | which code a worker ran, recorded and shown | W2 | open |
+| W5 | #142 | Lisp tool implementations in a worker | W2 | open |
+| W6 | #143 | solver runs in a worker | W2, W3 | open |
+| W7 | #144 | a native harness turn in a worker, as an ACP child | W2 | open |
+| W8 | #145 | the integration scenario (#124) both ways; default placement decided | W2, W3 | open |
 | later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | | |
 
 Of the logic family, Datalog (`logic-protocol`), layered policy (`policy-protocol`), SAT (`sat-protocol`, through `logic-protocol/choices`) and optimization (`optimize-protocol`) are in use: the gate, `rules`, `constraints` and `optimize` experts, the control board, and checkers. The ASP and Prolog backends of `logic-protocol` do not exist yet.
 
+Workers (W0 to W8) are designed in [WORKERS.md](WORKERS.md), 2027-01-01 (#132): the service process keeps the board, the journal and the gate; the code of an expert may compute in a worker image that the service starts and calls. The split of the board from the service was considered and turned down there.
+
 Follow-ups split off the finished slices, each its own queue item:
 
-- Served space: why, how and reads as of an event (#78); typed questions as MCP elicitation (#79); query and stale entries (#87); list and abandon proposals (#93); a CLI command that serves a space by name, with a lock on its journal (#82).
+- Served space: why, how and reads as of an event (#78); typed questions as MCP elicitation (#79); query and stale entries (#87); list and abandon proposals (#93); a CLI command that serves a space by name, with a lock on its journal (#82); `watch` and `history` read the whole journal on each call (#146).
 - Board: versions of sections, refuse a stale write (#80); `ask-expert`, the AG-UI runner and the A2A handler on the space's board, not a fresh one per call (#81).
 - Tools: record and replay MCP, skill and asynchronous tools, and give operations the request id (#75). Until then replay is safe for function tools only.
 - Checkers: ask an agent expert again with the counterexample (#92).
