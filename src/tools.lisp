@@ -18,13 +18,19 @@
     (t nil)))
 
 (defun %arguments-for-op (op arguments)
+  "The values for the parameters of OP, in order. ARGUMENTS is what the model
+sent: a JSON object, or its text."
   (cond
     ((or (null arguments)
          (equal arguments "")
          (equal arguments "{}"))
      nil)
     ((stringp arguments)
-     nil)
+     (let ((object (json-protocol:decode arguments)))
+       (unless (hash-table-p object)
+         (error "The arguments of ~a are not a JSON object."
+                (cap:capability-operation-name op)))
+       (%arguments-for-op op object)))
     (t
      (loop for param in (cap:capability-operation-params op)
            collect (%arg-get arguments (%param-name param))))))

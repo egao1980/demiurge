@@ -65,10 +65,11 @@ Another effect class counts as nothing declared.
 
 ## The call
 
-`(space-call-tool space member tool arguments function &key effects request-id)`
+`(space-call-tool space member tool arguments function &key effects request-id wait-for-approval)`
 
 1. The gate decides `(call tool)` for the member, in a replay too. A refusal is
-   `space-forbidden` and is not recorded.
+   `space-forbidden` and is not recorded. With `:wait-for-approval` an ask
+   waits for a person ([S2](SPACE-S2.md)).
 2. The record is asked, when there is a replay or the request id was seen.
 3. Else `function` runs with the request id, which a tool with an effect passes
    on as its idempotency key. The outcome is recorded, a failure too; the
@@ -104,8 +105,8 @@ tool, not only when it is offered: a policy accepted in between holds.
 ## Not here
 
 - The tools of a tool source (MCP, skills) and asynchronous function tools are
-  offered as before, checked when offered, and are neither recorded nor
-  replayed.
+  asked at the gate when called ([S2](SPACE-S2.md)), and are neither recorded
+  nor replayed.
 - The operation an expert calls does not get the request id: a capability
   operation has no place for it.
 - A call that was under way when the process died left no record. The same

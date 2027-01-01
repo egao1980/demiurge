@@ -65,6 +65,13 @@ name, and its level of abstraction (a name such as \"hypothesis\") or NIL."))
    (board :initform nil :accessor %space-board)
    (connection :initform nil :accessor %space-connection)
    (started :initform '() :accessor %space-started)
+   ;; asks waiting for a person's answer (approvals.lisp), newest first
+   (open-approvals :initform '() :accessor %space-open-approvals)
+   (approvals-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space approvals")
+                   :reader %space-approvals-lock)
+   (approvals-changed :initform (bordeaux-threads-2:make-condition-variable
+                                 :name "demiurge/space approvals")
+                      :reader %space-approvals-changed)
    (tool-log :initform nil :accessor %space-tool-log
              :documentation "The recorded tool calls of the board it was read for.")
    (tool-replay :initform nil :accessor %space-tool-replay

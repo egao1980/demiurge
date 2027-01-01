@@ -17,7 +17,11 @@
                     (#:mcp.http #:mcp-backend-streamable-http)
                     (#:a2a.rpc #:a2a-backend-jsonrpc)
                     (#:ag-ui.sse #:ag-ui-backend-sse)
-                    (#:bt #:bordeaux-threads))
+                    (#:bt #:bordeaux-threads)
+                    (#:bt2 #:bordeaux-threads-2)
+                    (#:space #:demiurge/space)
+                    (#:task #:task-protocol)
+                    (#:json #:json-protocol))
   (:export
    #:serve-error
    #:invalid-feedback
@@ -54,7 +58,24 @@
    #:serve-session-domain
    #:serve-session-app
    #:serve-session-mcp
-   #:serve-session-transports)
+   #:serve-session-transports
+   #:make-space-server
+   #:stop-space-server
+   #:space-server
+   #:space-server-spaces
+   #:server-member
+   #:server-authenticates-p
+   #:make-space-tool
+   #:call-space-tool
+   #:section-uri
+   #:make-space-app
+   #:serve-spaces
+   #:stop-serving-spaces
+   #:serve-spaces-stdio
+   #:space-service
+   #:space-service-server
+   #:space-service-port
+   #:space-service-url)
   (:documentation
    "Clack + wire adapters: MCP / A2A / AG-UI over an expert-domain."))
 

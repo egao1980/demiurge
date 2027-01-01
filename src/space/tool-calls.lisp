@@ -281,15 +281,16 @@ it, or NIL; :CONFLICT, and nothing is marked, when the id is not free for it."
   (bordeaux-threads-2:with-lock-held ((%log-lock log))
     (setf (%log-running log) (remove request-id (%log-running log) :test #'equal))))
 
-(defun space-call-tool (space member tool arguments function &key effects request-id)
+(defun space-call-tool (space member tool arguments function &key effects request-id wait-for-approval)
   "Call the tool TOOL of SPACE as MEMBER and record the call in the journal.
 
-The gate is asked first (action call), replay or not. FUNCTION runs the tool: it
-is called with the request id, which a tool with an effect can pass on as its
-idempotency key. ARGUMENTS is what the record shows and what makes two calls the
-same; it must be something the journal can keep. EFFECTS is what the tool
-declares: one of :PURE :READS :WRITES :NETWORK :RUNS or a list (TOOL-EFFECTS), NIL
-for nothing declared.
+The gate is asked first (action call), replay or not. An ask is refused; with
+WAIT-FOR-APPROVAL it waits for a person, who approves exactly this call
+(CALL-WITH-APPROVALS). FUNCTION runs the tool: it is called with the request id,
+which a tool with an effect can pass on as its idempotency key. ARGUMENTS is
+what the record shows and what makes two calls the same; it must be something
+the journal can keep. EFFECTS is what the tool declares: one of :PURE :READS
+:WRITES :NETWORK :RUNS or a list (TOOL-EFFECTS), NIL for nothing declared.
 
 A REQUEST-ID runs once: a second call with it is answered from the record. For
 another call, or while the first still runs, it signals TOOL-REQUEST-CONFLICT.
@@ -311,7 +312,11 @@ that is :PURE does). The restarts are RUN-TOOL and USE-VALUE."
            (request-id (or request-id (%fresh-request-id)))
            (facts (list :author author :tool tool :arguments arguments
                         :arguments-hash arguments-hash :effects effects)))
-      (require-space-permission space member :call tool :arguments arguments)
+      (flet ((gate ()
+               (require-space-permission space member :call tool :arguments arguments)))
+        (if wait-for-approval
+            (call-with-approvals space #'gate)
+            (gate)))
       (let ((call (%claim-request log replay request-id author tool arguments-hash
                                   pure-p)))
         (when (eq call :conflict)

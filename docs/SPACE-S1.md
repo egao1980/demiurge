@@ -390,22 +390,19 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 
 ## 9. Not in S1
 
-- Stale writes (`section-stale`, versions): needs a version on each section; S2 with the MCP tool.
+Done since, in [S2](SPACE-S2.md): members on a wire, approvals as sections, the
+gate at each tool call of an expert, ask on a tool call.
+
+- Stale writes (`section-stale`, versions): needs a version on each section (#80).
 - `three-way` merge: needs `diff-protocol` and a base version.
-- Authenticating a member name on the wire, the `local` member: S2, with the server.
-- A lock against two processes opening one journal: S2.
-- Approvals as board sections: S2.
+- A lock against two processes opening one journal: #82.
 - The merge rule on raw writes: the interceptor cannot change a value.
-- Checking a tool call again when the expert makes it: done for function tools
-  with [S5g](SPACE-S5G.md). Tools of an MCP or skill source are still checked
-  only when offered.
-- Provenance of a section past its author, origin and support
-  ([S5b](SPACE-S5B.md)): which request or tool call it came from. Tool calls
-  have their own record: [S5g](SPACE-S5G.md).
+- Provenance past the author, origin and support of [S5b](SPACE-S5B.md)
+  (request id, tool, arguments, hash): a tool call has it, [S5g](SPACE-S5G.md).
 - Rules over `arguments`, permission resources of tools: no S1 rule needs them.
 - "On whose behalf a harness acts" fact: S4.
 - Finding a space in `<data-dir>/spaces/<name>/` by name: `open-space` takes a
-  loaded space or its name; the data directory comes with the server, S2.
+  loaded space or its name; #82.
 - A sexp manifest: TOML is enough for S1.
 - Restoring the agenda on open: only sections and workspaces are replayed.
 - Persisting accepted policies: they live as long as the space object.
@@ -413,7 +410,6 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - Checking the bundle version: kept, not compared.
 - A background scheduler: `run-space` drains the agenda.
 - Operator rules as a raw Datalog `.dl` file: see Departures.
-- Ask on a tool call by an expert: the expert gets only permitted tools; S2.
 
 ## 10. Departures from SPACES.md
 

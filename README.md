@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.8.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.9.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -103,6 +103,16 @@ what it rests on: the inputs it was computed from, and the entries its author
 named as support. `space:entry-justification` reads that, and
 `space:entry-dependents` what rests on an entry. Slice S5b:
 [docs/SPACE-S5B.md](docs/SPACE-S5B.md), demo: [demos/why](demos/why/README.md).
+`demiurge/serve` **serves** open spaces over HTTP or stdio: the MCP tool `space`
+(read, write, update, watch, history, fork, merge, approvals, answer, ask) and
+the sections as MCP resources. A bearer token decides which member asks; without
+tokens only loopback is served. A request the policy asks about waits for a
+person. Slice S2: [docs/SPACE-S2.md](docs/SPACE-S2.md), demo:
+[demos/serve-space](demos/serve-space/README.md).
+
+```lisp
+(serve:serve-spaces s :port 8080 :tokens '(("<token>" . "owner")))
+```
 
 A tool call made through a space is **recorded**: request id, author, tool,
 arguments, declared effects, result and its hash (`space-tool-calls`). Inside

@@ -86,17 +86,55 @@ of an anonymous space; otherwise its own name, which has no role."
     (and (or (eq grants :unrestricted)
              (some (lambda (grant) (tool-grant-matches-p grant tool-name)) grants))
          (or (null space)
-             (eq :permit
-                 (policy-protocol:decision-effect
-                  (demiurge/space:space-request space member :call tool-name)))))))
+             ;; an ask is offered: the call waits for a person
+             (member (policy-protocol:decision-effect
+                      (demiurge/space:space-request space member :call tool-name))
+                     '(:permit :ask))))))
+
+(defclass gates-itself ()
+  ()
+  (:documentation "Mixin of a tool or tool source that asks the gate of a space
+in each call, with the arguments."))
+
+(defclass gated-tool-source (gates-itself agent:wrapper-tool-source)
+  ((space :initarg :space :reader %gated-space)
+   (member :initarg :member :reader %gated-member))
+  (:documentation "The tools of INNER, each call asked at the gate of a space
+for the member that makes it. What the policy says may change between the
+offer and the call."))
+
+(defmethod agent:invoke-tool-async ((source gated-tool-source) name arguments
+                                    &key context callback error-callback)
+  (declare (ignore context callback))
+  (let* ((space (%gated-space source))
+         (refusal (handler-case
+                      (progn
+                        (demiurge/space:call-with-approvals
+                         space
+                         (lambda ()
+                           (demiurge/space:require-space-permission
+                            space (%gated-member source) :call name
+                            :arguments arguments)))
+                        nil)
+                    (demiurge/space:space-error (condition) condition))))
+    (cond ((null refusal) (call-next-method))
+          (error-callback (funcall error-callback refusal) nil)
+          (t (error refusal)))))
+
+(defclass recorded-tool (gates-itself agent:function-tool)
+  ()
+  (:documentation "A function tool whose calls go through
+DEMIURGE/SPACE:SPACE-CALL-TOOL."))
 
 (defun %recorded-tool (space member tool)
   "The function tool TOOL with each call made by MEMBER through the named space
-SPACE: asked at the gate, recorded, and replayed (docs/SPACE-S5G.md)."
+SPACE: asked at the gate, where an ask waits for a person, recorded, and
+replayed (docs/SPACE-S5G.md)."
   (let ((name (llm:llm-tool-name tool))
         (handler (agent:function-tool-handler tool))
         (effects (and (typep tool 'operation-tool) (%operation-tool-effects tool))))
-    (agent:make-function-tool
+    (make-instance
+     'recorded-tool
      :name name
      :description (llm:llm-tool-description tool)
      :parameters (llm:llm-tool-parameters tool)
@@ -108,32 +146,70 @@ SPACE: asked at the gate, recorded, and replayed (docs/SPACE-S5G.md)."
                          (lambda (request-id)
                            (declare (ignore request-id))
                            (funcall handler arguments))
-                         :effects effects))))))
+                         :effects effects
+                         :wait-for-approval t))))))
+
+(defvar *gated-by-source-p* nil
+  "True while the permission of a tool that GATES-ITSELF is looked up.")
+
+(defmethod agent:agent-permission :around (agent (source gates-itself) name arguments
+                                           &key context)
+  (declare (ignore agent name arguments context))
+  (let ((*gated-by-source-p* t))
+    (call-next-method)))
+
+(defun call-with-gated-agent (ks blackboard function)
+  "Call FUNCTION, which runs the agent of KS. In a space the gate decides on each
+call of a tool the agent brings itself, or that an agent it hands over to
+brings. An ask refuses such a call: only a tool of the catalogue can wait for a
+person."
+  (let ((space (demiurge/space:board-space blackboard)))
+    (if (null space)
+        (funcall function)
+        (let ((member (%space-member-for space blackboard ks))
+              (outer agent:*permission-policy*))
+          (flet ((decide (action resources effect)
+                   (if (or *gated-by-source-p*
+                           (eq :permit (policy-protocol:decision-effect
+                                        (demiurge/space:space-request space member
+                                                                      :call action))))
+                       (agent:permission-policy-effect outer action resources effect)
+                       :deny)))
+            (let ((agent:*permission-policy* #'decide))
+              (funcall function)))))))
 
 (defun %offered-tools (ks blackboard tools)
   "TOOLS narrowed to what KS is offered on BLACKBOARD: what its own tool
-grants name and what the gate of the board's space permits its member to call.
-A tool source is wrapped, so its tools pass the same test. In a named space the
-calls of a function tool are recorded; those of an asynchronous tool and of a
-tool source are not."
+grants name and what the gate of the board's space does not forbid its member
+to call. In a space each call is put to the gate again. In a named space the
+calls of a function tool are also recorded; those of an asynchronous tool and of
+a tool source (GATED-TOOL-SOURCE) are not."
   (let* ((space (demiurge/space:board-space blackboard))
          (member (and space (%space-member-for space blackboard ks)))
          (record-p (and space (not (demiurge/space:space-anonymous-p space)))))
     (flet ((offered-p (tool)
-             (%tool-offered-p ks space member (llm:llm-tool-name tool))))
+             (%tool-offered-p ks space member (llm:llm-tool-name tool)))
+           (recorded-p (tool)
+             (and record-p
+                  (agent:function-tool-p tool)
+                  (not (agent:function-tool-async-p tool)))))
       (if (and (null space) (eq :unrestricted (agent-ks-tool-grants ks)))
           tools
           (loop for tool in tools
-                if (not (agent:function-tool-p tool))
-                  collect (agent:make-filtered-tool-source
-                           tool
-                           (lambda (context tool)
-                             (declare (ignore context))
-                             (offered-p tool)))
-                else if (offered-p tool)
-                       collect (if (and record-p (not (agent:function-tool-async-p tool)))
-                                   (%recorded-tool space member tool)
-                                   tool))))))
+                if (recorded-p tool)
+                  when (offered-p tool)
+                    collect (%recorded-tool space member tool)
+                  end
+                else
+                  collect (let ((offered (agent:make-filtered-tool-source
+                                          tool
+                                          (lambda (context tool)
+                                            (declare (ignore context))
+                                            (offered-p tool)))))
+                            (if space
+                                (make-instance 'gated-tool-source
+                                               :inner offered :space space :member member)
+                                offered)))))))
 
 ;;; START-EXPERT / STOP-EXPERT for kind :AGENT
 
@@ -144,6 +220,20 @@ version after @, or the entry's own name."
     (if bundle
         (subseq bundle 0 (position #\@ bundle))
         (demiurge/space:expert-entry-name expert))))
+
+(defun space-expert-sections (space name)
+  "The section the expert NAME of kind agent in SPACE takes a prompt from, and the
+one it writes its answer to: those of its first agent knowledge source. NIL for
+an expert that is not running or takes no prompt."
+  (let* ((expert (and (member name (demiurge/space:space-running-experts space)
+                              :test #'string=)
+                      (find name (demiurge/space:space-experts space)
+                            :key #'demiurge/space:expert-entry-name :test #'string=)))
+         (domain (and expert
+                      (eq :agent (demiurge/space:expert-entry-kind expert))
+                      (find-expert (%expert-domain-name expert))))
+         (ks (and domain (find-if #'agent-ks-p (expert-ks-set domain)))))
+    (and ks (values (agent-ks-prompt-key ks) (agent-ks-result-key ks)))))
 
 (defun %drop-space-expert (board member)
   "Take the knowledge sources of the expert MEMBER off BOARD and forget that

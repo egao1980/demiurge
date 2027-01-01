@@ -69,6 +69,7 @@
   ((member :initarg :member :reader space-forbidden-member)
    (action :initarg :action :reader space-forbidden-action)
    (resource :initarg :resource :reader space-forbidden-resource)
+   (arguments :initarg :arguments :initform nil :reader space-forbidden-arguments)
    (decision :initarg :decision :reader space-forbidden-decision)
    (explanation :initarg :explanation :reader space-forbidden-explanation))
   (:report (lambda (c s)
@@ -88,6 +89,29 @@
                      (space-forbidden-resource c)
                      (%space-label (space-error-space c))
                      (space-forbidden-explanation c)))))
+
+(define-condition space-approval-denied (space-forbidden)
+  ((id :initarg :id :reader space-approval-denied-id)
+   (state :initarg :state :reader space-approval-denied-state)
+   (note :initarg :note :initform nil :reader space-approval-denied-note))
+  (:documentation "An ask that no person approved. STATE is :DENIED, :EXPIRED (no
+answer by the deadline) or :WITHDRAWN (the request went away, the space closed).")
+  (:report (lambda (c s)
+             (format s "The request of ~s to ~a ~s~@[ in ~a~] was not approved (approval ~d: ~(~a~)).~@[ Note: ~a~]"
+                     (space-forbidden-member c)
+                     (space-forbidden-action c)
+                     (space-forbidden-resource c)
+                     (%space-label (space-error-space c))
+                     (space-approval-denied-id c)
+                     (space-approval-denied-state c)
+                     (space-approval-denied-note c)))))
+
+(define-condition approval-not-open (space-error)
+  ((id :initarg :id :reader approval-not-open-id))
+  (:report (lambda (c s)
+             (format s "There is no open approval ~d~@[ in ~a~]: it was answered, its deadline passed, or there was none."
+                     (approval-not-open-id c)
+                     (%space-label (space-error-space c))))))
 
 (define-condition section-schema-error (space-error)
   ((key :initarg :key :reader section-schema-error-key)

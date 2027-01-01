@@ -201,6 +201,7 @@
    #:register-expert-ks
    #:run-controller
    #:run-expert
+   #:space-expert-sections
 
    #:make-echo-expert
    #:echo-expert

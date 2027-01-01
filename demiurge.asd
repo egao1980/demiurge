@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -33,11 +33,12 @@
                (:file "justification")
                (:file "function-expert")
                (:file "board")
+               (:file "approvals")
                (:file "tool-calls"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -52,6 +53,7 @@
                "conversation-backend-sql"
                "steer-protocol"
                "event-protocol"
+               (:version "json-protocol" "0.20.0")
                "log-protocol"
                "rag-protocol"
                "rag-backend-text"
@@ -114,7 +116,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -130,7 +132,7 @@
                (:file "cycle")))
 
 (defsystem "demiurge/observe"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -145,19 +147,27 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge"
-               "blackboard-wire"
+               "demiurge/space"
+               (:version "blackboard-wire" "0.3.0")
                "blackboard-wire/mcp"
                "blackboard-wire/a2a"
                "blackboard-wire/ag-ui"
+               (:version "mcp-protocol" "0.9.0")
                "mcp-backend-stdio"
-               "mcp-backend-streamable-http"
+               (:version "mcp-backend-streamable-http" "0.12.0")
                "a2a-backend-jsonrpc"
                "ag-ui-backend-sse"
+               "http-server-protocol"
+               "http-server-backend-async"
+               "rpc-protocol"
+               "json-protocol"
+               "encoding-protocol"
+               "log-protocol"
                "bordeaux-threads")
   :serial t
   :pathname "src/serve"
@@ -167,10 +177,12 @@
                (:file "a2a")
                (:file "ag-ui")
                (:file "tui")
-               (:file "app")))
+               (:file "app")
+               (:file "space-tool")
+               (:file "space-server")))
 
 (defsystem "demiurge/ingest"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -190,7 +202,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -217,7 +229,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -245,7 +257,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.8.0"
+  :version "0.9.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -308,6 +320,7 @@
 (defsystem "demiurge/space/tests"
   :description "Contract tests of slice S1 (docs/SPACE-S1.md): manifest, persistent board, the gate, experts in a space, tool grants, the anonymous space"
   :depends-on ("demiurge/space" "demiurge" "demiurge/bundle" "demiurge/improve"
+               "demiurge/serve"
                "policy-protocol"
                "blackboard-protocol"
                "blackboard-journal"
@@ -320,6 +333,7 @@
                "bordeaux-threads"
                "trivial-garbage"
                "event-backend-libuv"
+               "http-backend-async"
                "sql-backend-sqlite3"
                "crypto-backend-ironclad"
                "json-backend-jzon"
@@ -339,7 +353,10 @@
                (:file "function-expert-test")
                (:file "reopen-test")
                (:file "justification-test")
-               (:file "tool-call-test"))
+               (:file "tool-call-test")
+               (:file "approvals-test")
+               (:file "serve-space-test")
+               (:file "http-space-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

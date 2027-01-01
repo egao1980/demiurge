@@ -123,9 +123,9 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
         for name = (string-downcase (getf entry :key))
         for schema = (getf entry :schema "any")
         for merge = (getf entry :merge "overwrite")
-        do (when (equal "space" (%key-namespace name))
-             (%manifest-error path "section ~s: the space/ namespace is the instance's own"
-                              name))
+        do (when (member (%key-namespace name) '("space" "approval") :test #'equal)
+             (%manifest-error path "section ~s: the ~a/ namespace is the instance's own"
+                              name (%key-namespace name)))
            (unless (nth-value 1 (find-section-schema schema))
              (%manifest-error path "section ~s: no schema is registered as ~s" name schema))
            (unless (find-merge-rule merge)
