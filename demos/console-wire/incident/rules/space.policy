@@ -1,0 +1,8 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id guests-read :action read :when (role guest))
+  (forbid :id customers :action read :resource "customer" :when (role guest))
+  (permit :id guests-conclude :action write :resource "cause" :when (role guest))
+  (ask :id guests-release :action write :resource "release" :when (role guest))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

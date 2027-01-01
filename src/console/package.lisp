@@ -40,6 +40,7 @@
    #:unreadable-value-entry
    #:not-a-member
    #:not-a-member-name
-   #:not-a-member-space)
+   #:not-a-member-space
+   #:run-app)
   (:documentation
    "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))

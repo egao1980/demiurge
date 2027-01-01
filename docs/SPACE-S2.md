@@ -121,12 +121,14 @@ the tool asks the gate itself.
 
 ## 6. Serving
 
-- `(serve-spaces spaces &key host port tokens allowed-hosts approval-timeout name tools)`
+- `(serve-spaces spaces &key host hosts port tokens allowed-hosts approval-timeout name tools wires)`
   → a `space-service`; `space-service-url`, `space-service-port`,
   `space-service-server`. `stop-serving-spaces` ends it. The spaces stay open.
 - `POST /mcp`, and `GET /health` without a token: `demiurge <version>`.
 - `:tools` are functions from the server to one more MCP tool. `server-member` is
   the member who makes the request.
+- `:wires` serve the spaces beside MCP, for the same tokens: the apps
+  ([SPACE-S6.md](SPACE-S6.md#over-the-wire)). `start-space-wire`, `stop-space-wire`.
 - Lower level: `make-space-server`, `make-space-app` (a Clack app),
   `stop-space-server`, `make-space-tool`, `call-space-tool`.
 

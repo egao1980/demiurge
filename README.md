@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.23.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.24.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -187,6 +187,12 @@ What an agent does in it passes the gate as its own member. Slice S6:
 (asdf:load-system "demiurge/console/terminal")
 (demiurge/console/terminal:run-terminal-console s "owner")
 ```
+
+With `demiurge/console/wire` a served space shows its console to terminals and agents on
+other machines, over `ui-wire`. The token or a pairing decides who somebody is, and each
+member has a run of its own. See
+[Over the wire](docs/SPACE-S6.md#over-the-wire), demo with a film:
+[demos/console-wire](demos/console-wire/README.md).
 
 ## License
 
