@@ -44,7 +44,7 @@ which are spliced; NIL is left out."
   (ecase origin
     (:entered (format nil "written by ~a" author))
     (:computed (format nil "worked out by ~a" author))
-    (:derived (format nil "follows from the rules of ~a" author))
+    (:derived (format nil "from the rules of ~a" author))
     (:asserted (format nil "concluded by ~a" author))
     ((nil) "kept by the space")))
 

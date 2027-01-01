@@ -82,10 +82,9 @@
                            :test #'equal))
                  (space:space-experts space)))
 
-(defun project-space (space member detail &key feed)
-  "The SNAPSHOT of SPACE for MEMBER. DETAIL is NIL or what to explain: (:show name),
-(:how name), (:why name), (:ran expert) or (:lesson id). FEED is what happened, for the
-snapshot to carry."
+(defun project-space (space member detail)
+  "The SNAPSHOT of SPACE for MEMBER, without what happened (PROJECT adds it). DETAIL is NIL
+or what to explain: (:show name), (:how name), (:why name), (:ran expert) or (:lesson id)."
   (let* ((board (space:space-board space))
          (manifest (space:space-read space member :space/manifest))
          (names (remove-if-not
@@ -123,7 +122,6 @@ snapshot to carry."
            :lessons lessons
            :takes-lessons (and (member "space/lesson" names :test #'string=) t)
            :needs needs :offers offers :offer-notes offer-notes
-           :feed feed
            :choice (and (readable-p space member "space/control/choice") (space:why-ran space))
            :waiting (bb:agenda-size board)
            :scheduled (bb:scheduler-running-p board)

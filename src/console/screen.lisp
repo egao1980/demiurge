@@ -16,48 +16,66 @@
 (defun corrections-p (entry)
   (and (string-equal (entry-name entry) *rejections*) (records-p (entry-value entry))))
 
+(defparameter *says-width* 28
+  "Characters of what an item says in the table of items, and *WHERE-WIDTH* of where it
+comes from: a table that is too wide for its place cuts the names of the items.")
+
 (defun says-text (entry)
   "What the item ENTRY says, on one line."
   (cond ((not (entry-present entry)) "nothing yet")
         ((corrections-p entry)
          (let ((latest (first (last (entry-value entry)))))
-           (format nil "~d correction~:p; the latest: ~a is wrong"
+           (format nil "~d, the last: ~a is wrong"
                    (length (entry-value entry)) (getf latest :entry))))
         (t (value-line (entry-value entry) :fields (entry-fields entry)
-                                           :presentation (entry-presentation entry)))))
+                                           :presentation (entry-presentation entry)
+                                           :width *says-width*))))
+
+(defparameter *where-width* 34)
 
 (defun where-from (snapshot entry)
-  "Where the item ENTRY comes from and what is to be known of its state, in a few words."
-  (format nil "~{~a~^, ~}"
-          (append
-           (cond ((entry-present entry)
-                  (list (origin-phrase (entry-origin entry) (entry-author entry))))
-                 ((entry-by entry) (list (format nil "~a works it out" (entry-by entry)))))
-           (and (entry-assumption entry) '("not checked"))
-           (and (entry-stale entry) '("out of date"))
-           (loop for proposal in (proposals-for snapshot (entry-name entry))
-                 collect (format nil "~a proposed a change, ~:[being checked~;refused~]"
-                                 (getf proposal :author)
-                                 (eq :refused (getf proposal :state)))))))
+  "Where the item ENTRY comes from, in a few words; what a person should mind goes first:
+that it is out of date, that a change to it was refused."
+  (let ((origin (cond ((entry-present entry)
+                       (format nil "~a~:[~;, not checked~]"
+                               (origin-phrase (entry-origin entry) (entry-author entry))
+                               (and (entry-assumption entry) (not (entry-stale entry)))))
+                      ((entry-by entry) (format nil "~a works it out" (entry-by entry)))))
+        (refused (find :refused (proposals-for snapshot (entry-name entry))
+                       :key (lambda (proposal) (getf proposal :state)))))
+    (cut-at-word
+     (format nil "~{~a~^; ~}"
+             (remove nil (list (and (entry-stale entry) "out of date")
+                               (and refused
+                                    (format nil "a change by ~a was refused" (getf refused :author)))
+                               origin)))
+     *where-width*)))
 
 (defun entry-message (model)
   (click-message model :entry '(show-entry :entry)))
 
 (defun entry-table (model entries key)
+  "The items, a row each. In the program's terms the origin, the author and the level take
+the place of the words."
   (let ((snapshot (model-snapshot model)))
     (ui:table entries
-              (append
-               (list (canvas:column "Item" #'entry-name)
+              (list* (canvas:column "Item" #'entry-name)
                      (canvas:column "Says" #'says-text)
-                     (canvas:column "Where it comes from"
-                                    (lambda (entry) (where-from snapshot entry))))
-               (when (model-exact model)
-                 (list (canvas:column "Origin"
-                                      (lambda (entry)
-                                        (if (entry-present entry)
-                                            (origin-word (entry-origin entry))
-                                            "")))
-                       (canvas:column "Level" (lambda (entry) (or (entry-level entry) ""))))))
+                     (if (model-exact model)
+                         (list (canvas:column "Origin"
+                                              (lambda (entry)
+                                                (if (entry-present entry)
+                                                    (origin-word (entry-origin entry))
+                                                    "")))
+                               (canvas:column "Author" (lambda (entry) (or (entry-author entry) "")))
+                               (canvas:column "Level" (lambda (entry) (or (entry-level entry) "")))
+                               (canvas:column "State"
+                                              (lambda (entry)
+                                                (format nil "~:[~;assumption~]~:[~; stale~]"
+                                                        (entry-assumption entry)
+                                                        (entry-stale entry)))))
+                         (list (canvas:column "Where it comes from"
+                                              (lambda (entry) (where-from snapshot entry))))))
               :key key :row-key #'entry-name :empty "Nothing here for you to read."
               :on-activate (entry-message model))))
 
@@ -68,11 +86,12 @@
         (t (ui:button (second part) :key key
                       :on-click (append (entry-message model) (list (second part)))))))
 
-(defparameter *detail-width* 56
+(defparameter *detail-width* 46
   "Characters of a sentence on a row of the right side; *FEED-WIDTH* of the left. A row of
-texts and objects does not wrap by itself, so a long sentence is laid out in rows.")
+texts and objects does not wrap by itself, so a long sentence is laid out in rows, for a
+terminal of 132 columns or more.")
 
-(defparameter *feed-width* 84)
+(defparameter *feed-width* 72)
 
 (defun part-width (part)
   (if (stringp part) (length part) (+ 4 (length (part-text part)))))
@@ -272,19 +291,20 @@ whole sentence is the name of the node, for who reads the tree and not the scree
 
 (defun correction-node (case index)
   (destructuring-bind (&key entry value author origin reason by expect &allow-other-keys) case
-    (ui:stack
-     (remove nil
-             (list (ui:text (format nil "~a said ~a is wrong: ~a" by entry reason) :key "said")
-                   (ui:text (if origin
-                                (format nil "  It said: ~a (~a)" (value-line value :width 60)
-                                        (origin-phrase origin author))
-                                "  Nothing was there.")
-                            :key "was")
-                   (and expect
-                        (ui:text (format nil "  Instead, ~{~a~^; ~}."
-                                         (mapcar #'expectation-text expect))
-                                 :key "expect"))))
-     :key index)))
+    (let ((instead (remove (list :not value) expect :test #'equal)))
+      (ui:stack
+       (remove nil
+               (list (ui:text (format nil "~a said ~a is wrong: ~a" by entry reason) :key "said")
+                     (ui:text (if origin
+                                  (format nil "  It said: ~a (~a)" (value-line value :width 60)
+                                          (origin-phrase origin author))
+                                  "  Nothing was there.")
+                              :key "was")
+                     (and instead
+                          (ui:text (format nil "  Instead, ~{~a~^; ~}"
+                                           (mapcar #'expectation-text instead))
+                                   :key "expect"))))
+       :key index :gap :none))))
 
 (defun entry-value-node (entry exact)
   (if (and (corrections-p entry) (not exact))
@@ -457,15 +477,16 @@ asked of it in one row, what changes it in the next."
     (ui:window
      (if (null snapshot)
          (list (ui:text "Reading the space..." :key "head") notice)
+         ;; what is said to the person stays in sight: above what grows
          (remove nil
                  (list* (ui:text (head-text snapshot (console-member console))
                                  :key "head")
-                        (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
-                                  :key "body" :position 60)
+                        (command-bar model)
                         (if (model-picking model) (picking-bar model) notice)
                         (and (model-exact model) (model-notice-exact model)
                              (ui:text (model-notice-exact model) :key "notice-exact"))
-                        (command-bar model)
+                        (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
+                                  :key "body" :position 60)
                         (or (and (model-form model) (item-form snapshot (model-form model))
                                  (list (item-form snapshot (model-form model))))
                             (cmd:command-surfaces model)))))

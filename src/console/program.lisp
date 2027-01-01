@@ -109,13 +109,20 @@ inside a write, with the board's lock held, so it only sends."
 (defun project (console detail)
   (bt2:with-lock-held ((console-lock console))
     (setf (console-changed-p console) nil))
-  (let ((space (console-space console))
-        (member (console-member console)))
-    (multiple-value-bind (new last) (happenings space member :after (console-last-event console))
-      (let ((feed (append (reverse new) (console-feed console))))
-        (setf (console-feed console) (subseq feed 0 (min *feed-length* (length feed)))
-              (console-last-event console) last)))
-    (project-space space member detail :feed (console-feed console))))
+  (let* ((space (console-space console))
+         (member (console-member console))
+         ;; the board first: reading it waits for an update that is under way, and the
+         ;; journal has that update by then
+         (snapshot (project-space space member detail)))
+    ;; one projection at a time reads on from where the last one stopped
+    (bt2:with-lock-held ((console-lock console))
+      (multiple-value-bind (new last)
+          (happenings space member :after (console-last-event console))
+        (let ((feed (append (reverse new) (console-feed console))))
+          (setf (console-feed console) (subseq feed 0 (min *feed-length* (length feed)))
+                (console-last-event console) last)))
+      (setf (snapshot-feed snapshot) (console-feed console)))
+    snapshot))
 
 (defun refresh (console model)
   "MODEL, and the command that reads the space again, off the UI thread. One projection at

@@ -54,7 +54,10 @@ number, else the text."
 (defun data-text (value)
   "VALUE as Lisp data that READ-SEXP reads back."
   (with-standard-io-syntax
-      (let ((*package* (find-package '#:keyword)))
+      ;; not readably: a text that was typed need not be a simple string
+      (let ((*package* (find-package '#:keyword))
+            (*print-readably* nil)
+            (*print-case* :downcase))
         (prin1-to-string value))))
 
 (defun filled-value (entry filled)

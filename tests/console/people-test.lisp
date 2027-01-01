@@ -63,7 +63,7 @@
       (testing "where an item comes from is said in words"
         (ok (shows-p run "\"written by owner\""))
         (ok (shows-p run "\"worked out by slowest-step\""))
-        (ok (shows-p run "\"follows from the rules of clash-finder\""))
+        (ok (shows-p run "\"from the rules of clash-finder\""))
         (ok (shows-p run "\"concluded by claude, not checked\"")))
       (testing "the program's words are not on the screen"
         (ng (shows-p run "● entered"))
@@ -89,7 +89,7 @@
     (fill-board s)
     (with-console (run s)
       (space:space-write s "owner" :report "Three minutes.")
-      (ok (until run "\"concluded by claude, not checked, out of date\""))
+      (ok (until run "\"out of date; concluded by claude\""))
       (click-entry run "cause")
       (ok (until run "It is out of date: what it rests on changed since.")))))
 

@@ -20,31 +20,28 @@
 (defun lesson-waits-p (lesson)
   (member (getf lesson :state) '(:proposed :passed)))
 
-(defun lesson-status (state)
-  (ecase state
-    (:proposed :neutral) (:passed :info) (:failed :warn) (:accepted :ok)
-    ((:rejected :retired) :neutral)))
-
-(defun lesson-state-words (lesson)
-  "The state of LESSON as a person says it."
+(defun lesson-state-words (lesson &key short)
+  "The state of LESSON as a person says it; who decided and why too, unless SHORT."
   (format nil "~a~@[ by ~a~]~@[: ~a~]"
           (ecase (getf lesson :state)
             (:proposed "not tried yet") (:passed "passed its trial")
             (:failed "failed its trial") (:accepted "in force")
             (:rejected "turned down") (:retired "withdrawn"))
-          (getf lesson :decided-by) (getf lesson :note)))
+          (and (not short) (getf lesson :decided-by))
+          (and (not short) (getf lesson :note))))
 
 (defun lessons-tab (snapshot)
   (ui:stack
-   (list (ui:text "Suggestions change how a helper works. Each is tried on the corrections people made before a person puts it in force."
+   (list (ui:text "Suggestions change how a helper works. Each is tried on the corrections people made, and then a person decides."
                   :key "about")
          (ui:table (snapshot-lessons snapshot)
                    (list (canvas:column "#" (lambda (lesson) (getf lesson :id)))
-                         (canvas:column "Where it stands" #'lesson-state-words)
+                         (canvas:column "Where it stands"
+                                        (lambda (lesson) (lesson-state-words lesson :short t)))
                          (canvas:column "For" (lambda (lesson) (getf lesson :expert)))
                          (canvas:column "By" (lambda (lesson) (getf lesson :by)))
                          (canvas:column "It says"
-                                        (lambda (lesson) (cut-at-word (getf lesson :text) 44))))
+                                        (lambda (lesson) (cut-at-word (getf lesson :text) 30))))
                    :key "lessons" :row-key (lambda (lesson) (getf lesson :id))
                    :empty "Nobody suggested anything yet."
                    :on-activate '(show-lesson :id)))
@@ -61,6 +58,13 @@
                     collect (cmd:command-button name :arguments (list :id id)))
               :key "lesson-buttons" :direction :horizontal)))
 
+(defun expected-words (expect)
+  "What a correction expects, EXPECT being one expectation or a list of them, in words."
+  (let ((words (format nil "~{~a~^; ~}"
+                       (mapcar #'expectation-text
+                               (if (keywordp (first expect)) (list expect) expect)))))
+    (if (plusp (length words)) (string-upcase words :end 1) words)))
+
 (defun trial-nodes (trial)
   (if (null trial)
       (list (ui:text "Nobody tried it yet." :key "trial"))
@@ -74,9 +78,9 @@
                  :key "scores" :row-key #'first)
        (loop for failed in (getf trial :failed)
              for name = (getf failed :case)
-             collect (ui:text (format nil "~a: ~{~(~a~)~^, ~}. It should be ~a, it was ~a."
+             collect (ui:text (format nil "~a: ~{~(~a~)~^, ~}. ~a. It was: ~a."
                                       name (getf failed :why)
-                                      (value-line (getf failed :expect) :width 60)
+                                      (expected-words (getf failed :expect))
                                       (value-line (getf failed :got) :width 60))
                               :key (format nil "failed ~a" name))))))
 
@@ -84,11 +88,11 @@
   (let ((lesson (find id (snapshot-lessons snapshot) :key (lambda (lesson) (getf lesson :id)))))
     (if (null lesson)
         (list (ui:text "There is no such suggestion for you to read." :key "none"))
-        (destructuring-bind (&key state kind expert text replaces cases reason by trial
+        (destructuring-bind (&key kind expert text replaces cases reason by trial
                              &allow-other-keys)
             lesson
           (append
-           (list (ui:badge (lesson-state-words lesson) :key "state" :status (lesson-status state))
+           (list (ui:text (format nil "Where it stands: ~a" (lesson-state-words lesson)) :key "state")
                  (ui:text (format nil "~a suggests this ~(~a~) for ~a~@[, in place of ~a~]:"
                                   by kind expert replaces)
                           :key "what")

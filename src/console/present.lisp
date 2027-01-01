@@ -175,17 +175,23 @@ after the other, a record by its fields, and never a form cut in the middle."
                     when cell collect (cons (field-label field) (word cell)))
               :key key))
 
-(defun value-node (value &key fields presentation exact (key "value"))
+(defun value-node (value &key fields presentation exact (key "value") (width 46))
   "VALUE as a person reads it: a text as text, rows as a table with their fields, a record
-by its fields, a list as a list. EXACT: as Lisp, all of it."
-  (if exact
-      (ui:code-block (value-text value) :key key)
-      (ecase (value-shape value presentation)
-        (:text (ui:text (word value) :key key))
-        (:rows (rows-node value fields key))
-        (:record (record-node value fields key))
-        (:list (ui:item-list (loop for item in value
-                                   for index from 0
-                                   collect (ui:text (word item) :key index))
-                             :key key))
-        (:lisp (ui:code-block (value-text value) :key key)))))
+by its fields, a list as a list. EXACT: as Lisp, all of it, broken between forms to fit
+WIDTH characters."
+  (flet ((lisp ()
+           (ui:code-block (if (stringp value)
+                              (prin1-to-string value)
+                              (value-text value :right-margin width))
+                          :key key)))
+    (if exact
+        (lisp)
+        (ecase (value-shape value presentation)
+          (:text (ui:text (word value) :key key))
+          (:rows (rows-node value fields key))
+          (:record (record-node value fields key))
+          (:list (ui:item-list (loop for item in value
+                                     for index from 0
+                                     collect (ui:text (word item) :key index))
+                               :key key))
+          (:lisp (lisp))))))

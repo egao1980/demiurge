@@ -152,44 +152,49 @@ for."
                                       collect key
                                       collect (if (stringp value) value (json:encode value))))
                         (told content path)))))
-    (owner "incidents" "Build ci-7 ran out of memory. The expert triage has no rule for that, so there is no verdict")
-    (click run "verdicts   ")
-    (settle run "empty")
-    (click run "[ Reject... ]")
+    (owner "incidents" "Build ci-7 ran out of memory. The helper triage has no rule for that, so it has no verdict")
+    (click run " verdicts")
+    (settle run "[ This is wrong... ]")
+    (click run "[ This is wrong... ]")
     (settle run "What is wrong with it")
     (type-text run "It ran out of memory.")
     (press run :tab)
-    (type-text run "(:has (:build \"ci-7\" :action \"more-memory\"))")
-    (owner "more-memory" "The owner says what is wrong, and what should be there")
-    (press run :enter)
-    (owner "rejected verdicts" "That is a case now. The expert keeps the section, so the board is as it was")
-    (agent "claude" "An agent on another machine reads the cases over MCP"
+    (press run :tab)
+    (type-text run "ci-7")
+    (press run :tab)
+    (type-text run "more-memory")
+    (owner "more-memory" "The owner says what is wrong and what should be there, in a form made from the fields")
+    (click run "[ Say so ]")
+    (owner "owner said verdicts is wrong." "That is a correction now. The helper keeps working the item out, so it is as it was")
+    (agent "claude" "An agent on another machine reads the corrections over MCP"
            '("cases" 1) "verdicts" "op" "cases" "expert" "triage")
-    (agent "claude" "It proposes a rule. The console says that a lesson waits"
-           '("state") "Lessons (1)"
+    (agent "claude" "It suggests a rule. Home says that it waits for the owner"
+           '("state") "Needs you (1)"
            "op" "propose" "expert" "triage" "text" *too-much* "cases" (vector "correction/2"))
-    (click run "Lessons (1)")
-    (click run "proposed")
-    (owner "Not tried yet." "The owner opens it. It was not tried, so nobody can accept it")
-    (agent "claude" "The agent tries it. It says too much, and breaks the case that was right"
+    (click run "[ Look at it ]")
+    (owner "Suggestion 1" "The owner opens it. Nobody tried it, so nobody can put it in force")
+    (agent "claude" "The agent tries it. It says too much, and breaks the correction that was right"
            '("trial" "failed" 0 "why") "regression" "op" "trial" "id" 1)
-    (agent "claude" "So it proposes a narrower one"
-           '("state") "Lessons (1)"
+    (click run "[ Turn down... ]")
+    (settle run "What is wrong with it")
+    (type-text run "It breaks ci-6.")
+    (press run :enter)
+    (owner "turned down by owner" "The owner turns it down")
+    (agent "claude" "So the agent suggests a narrower one"
+           '("state") "Needs you (1)"
            "op" "propose" "expert" "triage" "text" *enough* "cases" (vector "correction/2")
            "reason" "Only when memory ran out.")
-    (click run "2  proposed")
-    (settle run "Lesson 2")
-    (click run "[ Try ]")
-    (owner "Tried by owner" "This time the owner tries it, with a click. It passes, and nothing changed yet")
-    (agent "claude" "The agent may not accept a lesson of its own. The space says so, not the console"
-           '("state") "Lesson 2" "op" "accept" "id" 2)
-    (click run "[ Accept ]")
-    (owner "accepted by owner" "The owner accepts it. It is in force, and no lesson waits")
-    (click run "Board")
-    (settle run "derived")
-    (click run "verdicts   ")
+    (click run "[ Try it ]")
+    (settle run "Suggestion 2 passed its trial.")
+    (click run "[ Look at it ]")
+    (owner "owner tried it" "This time the owner tries it, with a click on Home. It passes, and nothing changed yet")
+    (agent "claude" "The agent may not put its own suggestion in force. The space says so, not the console"
+           '("state") "Suggestion 2" "op" "accept" "id" 2)
+    (click run "[ Put in force ]")
+    (owner "in force by owner" "The owner puts it in force, and nothing waits")
+    (click run " verdicts")
     (settle run "Action")
-    (click run "[ How? ]")
+    (click run "[ How do we know? ]")
     (owner "by the rule memory" "Triage has its verdict on ci-7, by the rule it learned")
     (let* ((answer nil)
            (asking (bt2:make-thread
@@ -197,22 +202,21 @@ for."
                       (setf answer (call "scribe" '("op" "retire" "id" 2
                                                     "reason" "The machines have enough memory now."))))
                     :name "scribe")))
-      (click run "Requests (1)")
-      (owner "scribe asks to accept" "Another agent wants to take the lesson back. The policy asks a person, so its call waits")
-      (click run "[ Deny ]")
-      (settle run "Nobody waits")
+      (owner "scribe asks your permission" "Another agent wants to withdraw it. The policy asks a person, so its call waits")
+      (click run "[ Refuse ]")
+      (settle run "Nothing needs you.")
       (bt2:join-thread asking)
-      (click run "Lessons")
-      (settle run "accepted")
-      (funcall stage run "The owner says no. The call ends with the reason, and the lesson stays in force"
+      (click run "Suggestions")
+      (settle run "in force  ")
+      (funcall stage run "The owner says no. The call ends with the reason, and the suggestion stays in force"
                "scribe: space op=retire id=2" (told answer '("state"))))
-    (click run "accepted")
-    (settle run "Lesson 2")
-    (click run "[ Retire... ]")
-    (settle run "Why it is taken back")
+    (click run "in force  ")
+    (settle run "Suggestion 2")
+    (click run "[ Withdraw... ]")
+    (settle run "Why it is withdrawn")
     (type-text run "The machines have enough memory now.")
     (press run :enter)
-    (owner "retired by owner" "Later the owner takes it back, and says why. Triage is as it was")))
+    (owner "withdrawn by owner" "Later the owner withdraws it, and says why. Triage is as it was")))
 
 (defun play (stage)
   "Play the script. STAGE is called after each step with the run of the owner's terminal, what

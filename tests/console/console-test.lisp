@@ -9,7 +9,7 @@
       (testing "in the table"
         (ok (shows-p run "\"report\" | \"The build takes two minutes.\" | \"written by owner\""))
         (ok (shows-p run "\"slowest\" | \"tests\" | \"worked out by slowest-step\""))
-        (ok (shows-p run "\"clashes\" | \"0.9\" | \"follows from the rules of clash-finder\""))
+        (ok (shows-p run "\"clashes\" | \"0.9\" | \"from the rules of clash-finder\""))
         (ok (shows-p run "\"concluded by claude, not checked\"")))
       (testing "and beside the value"
         (click-entry run "cause")
@@ -20,7 +20,7 @@
       (testing "in the program's terms, when they are asked for"
         (press run "Exact terms")
         (ok (until run "Origin: entered. Level: observation."))
-        (ok (shows-p run "\"written by owner\" | \"entered\" | \"observation\"")))
+        (ok (shows-p run "\"entered\" | \"owner\" | \"observation\"")))
       (testing "a declared section with no value is there, empty"
         (ok (shows-p run "\"release\" | \"nothing yet\""))))))
 
@@ -94,7 +94,7 @@
       (testing "what changed since is said"
         (space:space-write s "owner" :report "Three minutes.")
         (ok (until run "owner wrote report. It changed since."))
-        (ok (shows-p run "\"concluded by claude, not checked, out of date\"")))
+        (ok (shows-p run "\"out of date; concluded by claude\"")))
       (testing "what follows from rules has its rule and its facts"
         (run-line run "claude" "how-entry \"clashes\"")
         (ok (until run "clashes follows from lanes by the rules of clash-finder."))
@@ -250,7 +250,7 @@
   (with-space (s)
     (with-console (run s)
       (run-line run "claude" "write-entry \"plan\" \"(1 2 3 4)\"")
-      (ok (until run "claude proposed a change, refused"))
+      (ok (until run "\"a change by claude was refused\""))
       (ok (until run "claude proposed a change to plan. The check short refused it."))
       (click-entry run "plan")
       (ok (until run "claude proposed: 1, 2, 3, 4. The check short refused it."))
