@@ -1,0 +1,75 @@
+# The demo space: a person reports, a function computes, rules derive, an agent concludes.
+
+[space]
+name = "incident"
+description = "Why is the build slow?"
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "report"
+schema = "string"
+level = "observation"
+
+# One fact (:timing step seconds) for each entry.
+[[section]]
+key = "timings"
+relation = "timing"
+fields = ["step", "seconds"]
+level = "observation"
+
+# Computed: the expert slowest-step keeps it.
+[[section]]
+key = "slowest"
+schema = "string"
+
+# Derived: the expert budget keeps it.
+[[section]]
+key = "over-budget"
+relation = "over"
+fields = ["step", "seconds"]
+
+[[section]]
+key = "cause"
+schema = "string"
+level = "hypothesis"
+
+[[section]]
+key = "decision"
+schema = "string"
+
+# An agent has to ask before it writes this.
+[[section]]
+key = "release"
+schema = "string"
+
+# Where the console keeps the conclusions a person rejected.
+[[section]]
+key = "rejections"
+
+[[expert]]
+name = "slowest-step"
+kind = "function"
+roles = ["expert"]
+function = "slowest"
+watch = ["timings"]
+section = "slowest"
+
+[[expert]]
+name = "budget"
+kind = "rules"
+roles = ["expert"]
+rules = "rules/budget.dl"
+watch = ["timings"]
+sections = ["over-budget"]
+
+[policy]
+rules = "rules/space.policy"

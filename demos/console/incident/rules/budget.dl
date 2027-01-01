@@ -1,0 +1,3 @@
+;; A step may take a minute.
+(rule a-minute-each (:over ?step ?seconds)
+      :- (:timing ?step ?seconds) (> ?seconds 60))

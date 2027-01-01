@@ -1,0 +1,12 @@
+(defpackage #:demiurge/console/tests
+  (:use #:cl #:rove)
+  (:local-nicknames (#:console #:demiurge/console)
+                    (#:space #:demiurge/space)
+                    (#:bb #:blackboard-protocol)
+                    (#:ui #:ui-protocol)
+                    (#:cmd #:ui-protocol/commands)
+                    (#:headless #:stack-ui-headless)
+                    (#:tui #:tui-protocol)
+                    (#:uit #:ui-backend-tui)
+                    (#:bt2 #:bordeaux-threads-2))
+  (:documentation "Tests of the console of a space (docs/SPACE-S6.md)."))

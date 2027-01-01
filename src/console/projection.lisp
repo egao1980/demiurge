@@ -1,0 +1,99 @@
+(in-package #:demiurge/console)
+
+;;; What the console shows, as plain data: a projection of the sections of a space for one
+;;; member. Everything in it has passed the gate for that member; the functions of
+;;; demiurge/space that ask no gate are asked about what the member may read only.
+
+(defstruct entry
+  name
+  ;; the value, and whether there is one: a declared section may be empty
+  value present
+  ;; see SPACE:ENTRY-JUSTIFICATION
+  origin author level assumption
+  ;; it rests on something that changed since
+  stale
+  ;; the expert that keeps it, or NIL
+  by)
+
+(defstruct snapshot
+  "The space as a member may see it."
+  name description entries control members experts approvals impasses proposals choice waiting
+  scheduled errors
+  ;; what was asked, see PROJECT-SPACE, and the lines that answer it
+  detail lines)
+
+(defun section-name (key)
+  (string-downcase key))
+
+(defun value-text (value &key (right-margin 72))
+  "VALUE for a person: a string as it is, anything else printed."
+  (if (stringp value)
+      value
+      (with-standard-io-syntax
+          (let ((*print-readably* nil) (*print-case* :downcase) (*print-pretty* t)
+                (*print-right-margin* right-margin)
+                ;; the end of a circular value
+                (*print-length* 200) (*print-level* 20)
+                (*package* (find-package '#:keyword)))
+            (prin1-to-string value)))))
+
+(defun instance-section-p (name)
+  "Is NAME a section of the instance, which is not shown among the entries?"
+  (or (uiop:string-prefix-p "space/" name) (uiop:string-prefix-p "approval/" name)))
+
+(defun readable-p (space member name)
+  (and (space:section-readable-p space member name) t))
+
+(defun project-entry (space member name stale)
+  (let* ((why (space:entry-justification space name))
+         (value (and why (space:space-read space member name))))
+    (make-entry :name name :value value :present (and why t)
+                :origin (getf why :origin) :author (getf why :author)
+                :assumption (getf why :assumption)
+                :level (let ((section (space:find-section space name)))
+                         (and section (space:section-level section)))
+                :stale (and (member name stale :test #'string=) t)
+                :by (space:section-derived-by space name))))
+
+(defun visible-experts (space manifest)
+  "The [[expert]] entries MANIFEST, which is for the member who reads, tells of."
+  (remove-if-not (lambda (expert)
+                   (member (space:expert-entry-name expert) (getf manifest :experts)
+                           :test #'equal))
+                 (space:space-experts space)))
+
+(defun project-space (space member detail)
+  "The SNAPSHOT of SPACE for MEMBER. DETAIL is NIL or what to explain: (:show name),
+(:how name), (:why name) or (:ran expert)."
+  (let* ((board (space:space-board space))
+         (manifest (space:space-read space member :space/manifest))
+         (names (remove-if-not
+                 (lambda (name) (readable-p space member name))
+                 (sort (remove-duplicates
+                        (append (mapcar #'section-name (bb:list-sections board))
+                                (copy-list (getf manifest :sections)))
+                        :test #'string=)
+                       #'string<)))
+         (stale (space:stale-entries space)))
+    (flet ((project (names)
+             (mapcar (lambda (name) (project-entry space member name stale)) names))
+           (about-readable-p (plist)
+             (readable-p space member (getf plist :entry))))
+      (make-snapshot
+       :name (space:space-name space)
+       :description (space:space-description space)
+       :entries (project (remove-if #'instance-section-p names))
+       :control (project (remove-if-not (lambda (name)
+                                          (uiop:string-prefix-p "space/control/" name))
+                                        names))
+       :members (getf manifest :members)
+       :experts (visible-experts space manifest)
+       :approvals (space:space-approvals space member)
+       :impasses (remove-if-not #'about-readable-p (space:space-impasses space :state :open))
+       :proposals (remove-if-not #'about-readable-p (space:space-proposals space))
+       :choice (and (readable-p space member "space/control/choice") (space:why-ran space))
+       :waiting (bb:agenda-size board)
+       :scheduled (bb:scheduler-running-p board)
+       :errors (length (bb:blackboard-errors board))
+       :detail detail
+       :lines (and detail (explain space member manifest detail))))))
