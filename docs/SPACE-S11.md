@@ -115,8 +115,9 @@ only on those the lesson cites: as it is, and with the lesson. `eval-protocol` s
 the answers. The board is not touched.
 
 - A rule: both programs over `:given`. Deterministic.
-- A skill: the agent of the expert, on a board of its own, with the tools that have
-  side effects taken out, `trials` times. This calls the model.
+- A skill: the model and the instructions of the agent, `trials` times, on no board and
+  with no memory (`demiurge:try-agent-ks`). It is offered the tools of its catalogue that
+  have no side effects, and none of its own, of an MCP peer or of a handoff.
 
 Rules over the scores give the verdict. The lesson fails when
 
@@ -141,7 +142,8 @@ returns the scores, `((:case name :before score :after score :got value)...)`.
   harness runs it, so it is in the receipt of the turn (`harness-turns`).
 - All of it is in the journal and survives close and open. When a learned rule does
   not fit a manifest or a rules file that was changed by hand, the expert concludes
-  nothing and the error is in `blackboard-protocol:blackboard-errors`, until the lesson is retired.
+  nothing and the error is in `blackboard-protocol:blackboard-errors`, until the lesson is
+  retired.
 
 ## Conditions
 
@@ -156,4 +158,5 @@ returns the scores, `((:case name :before score :after score :got value)...)`.
   rejection as a case with `(:not value)`.
 - Lessons for experts of other kinds, for checkers and for operator policies.
   `accept-policy` is as it was.
-- A skill trial uses the harness of the expert-domain, not the one the manifest names.
+- A skill trial over another harness: it always asks the model in this process, since
+  nothing restricts what an ACP agent does.

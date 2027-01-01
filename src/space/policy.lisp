@@ -13,6 +13,9 @@
      (forbid :id "instance-namespace" :action "write"
              :when (and (namespace "space") (not (control))))
      (forbid :id "impasses-are-the-instances" :action "write" :resource (:exact "space/impasse"))
+     (forbid :id "lessons-are-the-instances" :action "write" :resource (:exact "space/lesson"))
+     (forbid :id "another-accepts-a-lesson" :action "accept"
+             :when (and (own-lesson) (not (kind "person"))))
      ;; it names every section, the ones a member may not read too
      (forbid :id "authors-are-the-instances" :action "read" :resource (:exact "space/authors"))
      (forbid :id "approvals-are-the-instances" :action "write" :when (namespace "approval"))
@@ -135,22 +138,23 @@ and grant its operation?"
           (and (or (space-anonymous-p space) (%tool-granted-p space resource))
                (list (list "granted")))))
 
-(defun %request-facts (space member action resource)
+(defun %request-facts (space member action resource arguments)
   "The facts the policy sees for MEMBER doing ACTION on RESOURCE (lowercase
-strings)."
+strings) with ARGUMENTS."
   (append (%member-facts space member)
           (cond ((member action '("read" "write") :test #'string=)
                  (%section-facts space member resource))
                 ((string= action "call")
-                 (%tool-facts space resource)))))
+                 (%tool-facts space resource))
+                ((string= action "accept")
+                 (%lesson-facts space member arguments)))))
 
 ;;; The gate
 
 (defun space-request (space member action resource &key arguments)
   "Decide whether MEMBER (a member or a name) may do ACTION on RESOURCE in
-SPACE. Returns the policy-protocol decision and signals nothing. ARGUMENTS is
-accepted; no rule of S1 looks at it."
-  (declare (ignore arguments))
+SPACE. Returns the policy-protocol decision and signals nothing. ARGUMENTS say
+whose lesson an accept is about; no other rule looks at them."
   (let ((action (%lower action))
         (resource (%lower resource)))
     (policy-protocol:evaluate-policy
@@ -158,7 +162,7 @@ accepted; no rule of S1 looks at it."
      (policy-protocol:make-policy-request
       :action action
       :resources (list resource)
-      :context (%request-facts space member action resource)))))
+      :context (%request-facts space member action resource arguments)))))
 
 (defun section-readable-p (space member key)
   "May MEMBER read the section KEY of SPACE without asking anybody?"

@@ -68,6 +68,16 @@ none, and needs a name."
         (%manifest-error manifest "the rules file ~a does not load: ~a"
                          file (%logic-text condition))))))
 
+(defun %text-forms (text)
+  "The forms in TEXT. No code in it runs."
+  (uiop:with-safe-io-syntax (:package '#:demiurge/space/rules)
+    (with-input-from-string (stream text)
+      (uiop:slurp-stream-forms stream))))
+
+(defun %text-rules (text)
+  "The rules in TEXT."
+  (mapcar #'%parse-rule (%text-forms text)))
+
 (defun %head-arities (rules)
   "An alist from the relations RULES derive to their number of arguments."
   (loop for rule in rules
@@ -185,8 +195,10 @@ called NAME needs them."
 
 (defclass %rules-ks (blackboard-protocol:knowledge-source)
   ((space :initarg :space :reader %rules-ks-space)
-   (rules :initarg :rules :reader %rules-ks-rules
-          :documentation "The program of the expert, with no facts. Never written.")
+   (rules :initarg :rules :accessor %rules-ks-rules
+          :documentation "The program of the expert, with no facts.")
+   (lessons :initform '() :accessor %rules-ks-lessons
+            :documentation "The lessons (learning.lisp) that are in RULES.")
    (watched :initarg :watched :reader %rules-ks-watched)
    (derived :initarg :derived :reader %rules-ks-derived)
    (program :initform nil :accessor %rules-ks-program
@@ -199,6 +211,16 @@ of a %DERIVED-KS its activations run one at a time."))
     (dolist (fact others)
       (setf (gethash fact table) t))
     (remove-if (lambda (fact) (gethash fact table)) facts)))
+
+(defun %take-lessons (ks)
+  "Have the program of KS hold the lessons that are in force now."
+  (let* ((space (%rules-ks-space ks))
+         (name (blackboard-protocol:ks-name ks))
+         (lessons (%in-force space name)))
+    (unless (equal lessons (%rules-ks-lessons ks))
+      (setf (%rules-ks-rules ks) (%learned-program space (%find-expert space name) lessons)
+            (%rules-ks-program ks) nil
+            (%rules-ks-lessons ks) lessons))))
 
 (defun %program-over (ks facts)
   "The program of KS with the base facts FACTS: that of the last run, told what
@@ -285,10 +307,12 @@ EQUAL value is not written again and gets its new reasons."
 removed: none holds a conclusion its facts do not give."
   (let ((done nil))
     (unwind-protect
-         (multiple-value-bind (facts references) (%board-facts board (%rules-ks-watched ks))
-           (let ((program (%program-over ks facts)))
-             (dolist (section (%rules-ks-derived ks))
-               (%keep-conclusions ks board section program references)))
+         (progn
+           (%take-lessons ks)
+           (multiple-value-bind (facts references) (%board-facts board (%rules-ks-watched ks))
+             (let ((program (%program-over ks facts)))
+               (dolist (section (%rules-ks-derived ks))
+                 (%keep-conclusions ks board section program references))))
            (setf done t))
       (unless done
         ;; an update that was cut short leaves the program half way

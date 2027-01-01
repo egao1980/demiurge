@@ -7,9 +7,9 @@
   (let ((head (1+ (position #\Newline *impasse-policy*))))
     (concatenate 'string
                  (subseq *impasse-policy* 0 head)
-                 (lines "  (permit :id agents-propose :action propose :resource \"space/learned/*\" :when (role agent))"
-                        "  (permit :id agents-try :action trial :resource \"space/learned/*\" :when (role agent))"
-                        "  (permit :id agents-accept :action accept :resource \"space/learned/*\" :when (role agent))"
+                 (lines "  (permit :id lessons-propose :action propose :resource \"space/learned/*\" :when (role agent))"
+                        "  (permit :id lessons-try :action trial :resource \"space/learned/*\" :when (role agent))"
+                        "  (permit :id lessons-accept :action accept :resource \"space/learned/*\" :when (role agent))"
                         "  (ask :id scribes-ask :action accept :resource \"space/learned/*\" :when (role scribe))"
                         "  (permit :id scribes-try :action trial :resource \"space/learned/*\" :when (role scribe))")
                  (subseq *impasse-policy* head)))
@@ -269,6 +269,40 @@ incidents, a place for corrections, lessons, and ENTRIES."
       (space:run-space s :timeout 30)
       (ok (equal '(("ci-7" "retry")) (verdicts s)) "what it replaced is back"))))
 
+(defun rewrite-file (path function)
+  "Put what FUNCTION makes of the text of PATH there."
+  (let ((text (funcall function (uiop:read-file-string path))))
+    (with-open-file (stream path :direction :output :if-exists :supersede)
+      (write-string text stream))))
+
+(deftest a-rule-that-no-longer-fits-stops-its-expert
+  (with-space-root (root)
+    (with-open-space (s (learning-space root))
+      (correct-verdict s "ci-7" "more-memory")
+      (propose-memory s)
+      (try-it s 1)
+      (space:accept-lesson s "owner" 1)
+      (space:run-space s :timeout 30)
+      (ok (verdicts s)))
+    (let ((manifest (first (directory (merge-pathnames "*/space.toml" root))))
+          (fields "\"build\", \"kind\""))
+      (rewrite-file manifest
+                    (lambda (text)
+                      (let ((end (+ (search fields text) (length fields))))
+                        (concatenate 'string (subseq text 0 end) ", \"host\""
+                                     (subseq text end)))))
+      (rewrite-file (merge-pathnames "rules/test.dl" manifest)
+                    (constantly "(rule retry (:verdict ?b \"retry\") :- (:incident ?b \"timeout\" ?host))"))
+      (with-open-space (s (space:load-space (uiop:pathname-directory-pathname manifest)))
+        (incident s "ci-8" "timeout")
+        (ok (null (verdicts s)))
+        (ok (find 'space:lesson-error (bb:blackboard-errors (space:space-board s))
+                  :key (lambda (failure) (getf failure :type))))
+        (space:retire-lesson s "owner" 1 "The facts have a host now.")
+        (space:space-write s "owner" :incidents '((:build "ci-8" :kind "timeout" :host "a")))
+        (space:run-space s :timeout 30)
+        (ok (equal '(("ci-8" "retry")) (verdicts s)))))))
+
 (deftest-parametrize a-rule-is-checked-when-it-is-proposed
     ((text)
      ("")
@@ -415,3 +449,45 @@ incidents, a place for corrections, lessons, and ENTRIES."
             (ok (search "Look twice."
                         (getf (first (last (demiurge:harness-turns s))) :context))
                 "the receipt of the turn has it")))))))
+
+(cap:defcapability :lamp "A lamp."
+  (:operation look-at-lamp () :doc "Is it on?")
+  (:operation break-lamp () :doc "Break it."))
+
+(deftest a-trial-offers-no-tool-that-changes-something
+  (demiurge/improve:tag-operation :lamp 'break-lamp :side-effecting)
+  (with-space-root (root)
+    (let* ((name (unique "armed"))
+           (offered '())
+           (catalogue (cap:make-capability-catalogue
+                       :name :lamps :description "Lamps." :defined-names '(:lamp)))
+           (backend (llm:make-mock-llm-backend
+                     :handler (lambda (backend turns &key tools &allow-other-keys)
+                                (declare (ignore backend turns))
+                                (setf offered (mapcar #'llm:llm-tool-name tools))
+                                (llm:make-llm-response
+                                 :parts (list (llm:make-llm-text-part :text "done")))))))
+      (cap:register-capability catalogue (make-instance 'lamp-capability))
+      (with-registered-domain
+          ((demiurge:make-expert-domain
+            :name name
+            :catalogue catalogue
+            :ks-set (list (demiurge:make-agent-ks
+                           :name 'armed
+                           :agent (agent:make-ai-agent
+                                   :name "armed" :backend backend
+                                   :tools (list (agent:make-function-tool
+                                                 :name "own" :description "Its own."
+                                                 :parameters '()
+                                                 :handler (constantly "done"))))))))
+        (with-open-space (s (learning-space root
+                                            (expert-entry "worker" "agent"
+                                                          (format nil "bundle = \"~a\"" name)
+                                                          "roles = [\"agent\"]")))
+          (space:space-write s "owner" :prompt "Release it.")
+          (space:run-space s :timeout 30)
+          (space:correct-entry s "owner" :result "No.")
+          (space:propose-skill s "claude-win" "worker" "Be careful." :cases '("correction/1"))
+          (setf offered '())
+          (try-it s 1)
+          (ok (equal '("lamp/look-at-lamp") offered)))))))

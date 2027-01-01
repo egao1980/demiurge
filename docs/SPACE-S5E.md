@@ -141,6 +141,6 @@ and open.
   impasse can be read there.
 - Asking an agent again with the counterexample: #92.
 - A goal that is there and stale ([S5c](SPACE-S5C.md)) counts as reached.
-- A rule proposed from a resolved impasse: S11.
+- A rule or a skill proposed from a resolved impasse: [S11](SPACE-S11.md).
 
 Demo: [demos/impasse](../demos/impasse/README.md).

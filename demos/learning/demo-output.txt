@@ -1,0 +1,62 @@
+   Space builds: What to do with a failed build.
+
+1. The owner looks at what triage concludes
+   ci-6: timeout
+   verdicts: ci-6 retry
+   right: correction/1
+   ci-7: oom
+   verdicts: none
+   wrong: correction/2
+   correction/1: given (("incidents" ((:BUILD "ci-6" :KIND "timeout")))), expect ((:IS ((:BUILD "ci-6" :ACTION "retry"))))
+   correction/2: given (("incidents" ((:BUILD "ci-7" :KIND "oom")))), expect ((:HAS (:BUILD "ci-7" :ACTION "more-memory")))
+
+2. The agent proposes a rule that says too much
+   lesson-not-trialled: Lesson 1 of space "builds": it was not tried
+   lesson 1, a rule for triage by claude-win: failed
+      correction/1: 1 without it, 0 with it
+      correction/2: 0 without it, 1 with it
+      correction/1 failed (regression): expected (:IS ((:BUILD "ci-6" :ACTION "retry"))), got ((:BUILD "ci-6" :ACTION "more-memory") (:BUILD "ci-6" :ACTION "retry"))
+   lesson-not-trialled: Lesson 1 of space "builds": it failed its trial at correction/1
+   The same again:
+   lesson-repeated: Lesson 1 of space "builds": the same was proposed before; it is failed
+
+3. The next one passes, and changes nothing yet
+   lesson 2, a rule for triage by claude-win: passed
+      correction/1: 1 without it, 1 with it
+      correction/2: 0 without it, 1 with it
+   verdicts: none
+   waiting: space/lesson/2
+
+4. Accepting passes the gate
+   Its author may not:
+   space-forbidden: "claude-win" may not accept "space/learned/triage" in space "builds".
+      Decision: forbid.
+      Deciding layer: instance.
+      Deciding rule: another-accepts-a-lesson (forbid) on resource "space/learned/triage".
+      Condition: (and (own-lesson) (not (kind person))).
+   The agent scribe has to ask; the restart approve is the answer of a person:
+   space-approval-required: "scribe" needs an approval to accept "space/learned/triage" in space "builds".
+      Decision: ask.
+      Deciding layer: operator.
+      Deciding rule: scribes-ask (ask) on resource "space/learned/triage".
+      Resource pattern: "space/learned/*".
+      Condition: (role scribe).
+      Feedback: A person has to agree.
+   verdicts: ci-7 more-memory
+   because (:FACT ("verdict" "ci-7" "more-memory") :RULES ("memory") :FACTS (("incident" "ci-7" "oom")))
+
+5. A skill for an agent
+   Write the note for 0.1. -> A new version is out.
+   lesson 3, a skill for writer by claude-win: passed
+      correction/3: 0 without it, 1 with it
+   Write the note for 0.2. -> Changed: the parser.
+
+6. Closed and opened again, and a lesson is taken back
+   ci-8: oom
+   verdicts: ci-8 more-memory
+   verdicts: none
+   space/lesson/1 failed
+   space/lesson/2 retired by owner: The machines have enough memory now.
+   space/lesson/3 accepted by owner
+
+Done.

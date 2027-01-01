@@ -204,6 +204,8 @@
    #:run-controller
    #:run-expert
    #:space-expert-sections
+   #:space-expert-ks
+   #:try-agent-ks
 
    #:make-echo-expert
    #:echo-expert
