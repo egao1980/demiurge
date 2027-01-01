@@ -376,6 +376,7 @@
                (:file "function-expert-test")
                (:file "reopen-test")
                (:file "justification-test")
+               (:file "rules-expert-test")
                (:file "tool-call-test")
                (:file "approvals-test")
                (:file "serve-space-test")

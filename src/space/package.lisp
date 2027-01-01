@@ -91,6 +91,7 @@
    #:expert-entry-kind
    #:expert-entry-roles
    #:expert-entry-watch
+   #:expert-entry-sections
    #:expert-entry-function
    #:expert-entry-section
    #:expert-entry-rules
@@ -126,6 +127,17 @@
    #:invalid-support
    #:invalid-support-key
    #:invalid-support-entry
+   ;; sections as facts, retraction, queries (docs/SPACE-S5C.md)
+   #:section-relation
+   #:section-fields
+   #:section-projection-error
+   #:section-projection-error-key
+   #:section-projection-error-value
+   #:stale-entries
+   #:space-query
+   #:invalid-space-query
+   #:invalid-space-query-pattern
+   #:invalid-space-query-reason
    #:section-level
    ;; acting as a member: raw board writes go through the gate too
    #:with-space-member
