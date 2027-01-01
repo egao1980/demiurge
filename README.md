@@ -88,6 +88,7 @@ goes through the same gate.
 `space`, `policy` and `bb` stand for `demiurge/space`, `policy-protocol` and
 `blackboard-protocol`. Design: [docs/SPACES.md](docs/SPACES.md). What is built
 (slice S1) and what is not yet: [docs/SPACE-S1.md](docs/SPACE-S1.md).
+Runnable demo with its transcript: [demos/space](demos/space/README.md).
 
 ## License
 

@@ -1,0 +1,105 @@
+   Space cl-stack: Where the owner and the agents plan the cl-stack work.
+
+1. The guest has no role: the manifest, and nothing else
+   (space:space-read s "guest" :space/manifest)
+     => (:name "cl-stack" :description "Where the owner and the agents plan the cl-stack work."
+         :members ("owner" "claude-win" "guest") :experts ("librarian") :sections
+         ("plan" "collab/tasks" "release" "prompt" "result"))
+   (space:space-read s "guest" :plan)
+     => space-forbidden: guest, read plan
+        Decision: forbid.
+        Deciding layer: instance.
+        No rule decided; the layer's default no-role (forbid) applies.
+
+2. The owner plans, the agent adds tasks (merge rule: union)
+   (space:space-write s "owner" :plan "Ship slice S1.")
+     => "Ship slice S1."
+   (space:space-write s "owner" :collab/tasks '("review"))
+     => ("review")
+   (space:space-read s "claude-win" :plan)
+     => "Ship slice S1."
+   (space:space-write s "claude-win" :collab/tasks '("review" "write the demo"))
+     => ("review" "write the demo")
+   (space:section-author s :plan)
+     => "owner"
+   (space:section-author s :collab/tasks)
+     => "claude-win"
+
+3. An operator rule stops the agent, and says which rule it was
+   (space:space-write s "claude-win" :plan "Rewrite everything.")
+     => space-forbidden: claude-win, write plan
+        Decision: forbid.
+        Deciding layer: operator.
+        Deciding rule: plan-is-the-owners (forbid) on resource "plan".
+        Resource pattern: "plan".
+        Condition: (not (role owner)).
+        Feedback: Only the owner changes the plan. Add a task instead.
+   (space:space-read s "owner" :plan)
+     => "Ship slice S1."
+
+4. A rule that asks: nobody answers, then a person approves
+   (space:space-write s "claude-win" :release "0.5.0")
+     => space-approval-required: claude-win, write release
+        Decision: ask.
+        Deciding layer: operator.
+        Deciding rule: ask-before-release (ask) on resource "release".
+        Resource pattern: "release".
+        Condition: (role agent).
+        Feedback: A person approves every release.
+   (space:space-read s "owner" :release)
+     => nil
+   (call-with-person (lambda () (space:space-write s "claude-win" :release "0.5.0")))
+     [person] claude-win asks to write release: approved
+     => "0.5.0"
+   (space:space-read s "owner" :release)
+     => "0.5.0"
+
+5. A value that does not fit the schema of its section
+   (space:space-write s "claude-win" :collab/tasks '(42))
+     => section-schema-error: ("review" "write the demo" 42) is not a task-list
+   (space:space-read s "owner" :collab/tasks)
+     => ("review" "write the demo")
+
+6. Writes made straight on the board pass the same gate
+   (space:with-space-member (s "claude-win")
+     (bb:write-section board :member.claude-win/notes "Demo drafted."))
+     => "Demo drafted."
+   (space:section-author s :member.claude-win/notes)
+     => "claude-win"
+   (space:with-space-member (s "claude-win")
+     (bb:write-section board :plan "Rewrite everything."))
+     => space-forbidden: claude-win, write plan
+        Decision: forbid.
+        Deciding layer: operator.
+        Deciding rule: plan-is-the-owners (forbid) on resource "plan".
+        Resource pattern: "plan".
+        Condition: (not (role owner)).
+        Feedback: Only the owner changes the plan. Add a task instead.
+   And with no acting member:
+   (bb:write-section board :plan "Who wrote this?")
+     => space-forbidden: (no member), write plan
+        Decision: forbid.
+        Deciding layer: instance.
+        No rule decided; the layer's default no-role (forbid) applies.
+
+7. Closed, loaded and opened again: sections and authors are back
+   plan = "Ship slice S1.", by owner
+   collab/tasks = ("review" "write the demo"), by claude-win
+   release = "0.5.0", by claude-win
+   member.claude-win/notes = "Demo drafted.", by claude-win
+
+8. An expert on the board gets only the tools the gate permits
+   (space:space-running-experts s)
+     => ("librarian")
+   lisp-dev/lookup-symbol: permit, rule member-with-role
+   lisp-dev/search-corpus: forbid, rule no-operator-rule
+   lisp-dev/run-tests: forbid, rule tool-not-granted
+   (space:space-write s "owner" :prompt "Where is OPEN-SPACE?")
+     => "Where is OPEN-SPACE?"
+   offered to the model: lisp-dev/lookup-symbol
+   (space:space-read s "owner" :result)
+     => "OPEN-SPACE is in demiurge/space."
+   (space:section-author s :result)
+     => "librarian"
+
+Done.

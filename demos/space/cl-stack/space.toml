@@ -1,0 +1,56 @@
+# The demo space: one person, one agent, one visitor and one expert on a board.
+
+[space]
+name = "cl-stack"
+description = "Where the owner and the agents plan the cl-stack work."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+# No roles: may read space/manifest and nothing else.
+[[member]]
+name = "guest"
+kind = "person"
+
+[[section]]
+key = "plan"
+schema = "markdown"
+
+# "task-list" is registered by run.lisp: a list of strings.
+[[section]]
+key = "collab/tasks"
+schema = "task-list"
+merge = "union"
+
+[[section]]
+key = "release"
+schema = "string"
+
+[[section]]
+key = "prompt"
+schema = "string"
+
+[[section]]
+key = "result"
+
+# Looks up the expert-domain "librarian", which run.lisp registers.
+[[expert]]
+name = "librarian"
+kind = "agent"
+roles = ["agent"]
+bundle = "librarian@0.1.0"
+
+# run-tests is in the catalogue of the expert too, but is not granted here.
+[[tool]]
+catalogue = "lisp-dev"
+grants = ["lookup-symbol", "search-corpus"]
+
+[policy]
+rules = "rules/space.policy"
