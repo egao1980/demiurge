@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -33,7 +33,7 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -110,7 +110,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -126,7 +126,7 @@
                (:file "cycle")))
 
 (defsystem "demiurge/observe"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -141,7 +141,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -166,7 +166,7 @@
                (:file "app")))
 
 (defsystem "demiurge/ingest"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -186,7 +186,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -213,7 +213,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -241,7 +241,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.5.1"
+  :version "0.6.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"

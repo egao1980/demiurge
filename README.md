@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.5.1). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.6.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -90,6 +90,12 @@ sections an expert may write.
 `blackboard-protocol`. Design: [docs/SPACES.md](docs/SPACES.md). What is built
 (slice S1) and what is not yet: [docs/SPACE-S1.md](docs/SPACE-S1.md).
 Runnable demo with its transcript: [demos/space](demos/space/README.md).
+
+An expert of kind `function` keeps a **derived section** current: a registered
+Lisp function of the sections it watches, like a formula in a spreadsheet. Only
+that expert writes the section, and it goes when its inputs go or the function
+fails. No model is involved. Slice S5a: [docs/SPACE-S5A.md](docs/SPACE-S5A.md),
+demo: [demos/derived](demos/derived/README.md).
 
 ## License
 
