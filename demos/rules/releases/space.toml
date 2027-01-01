@@ -1,0 +1,54 @@
+# The demo space: lanes reserve versions, a rules expert warns when two clash.
+
+[space]
+name = "releases"
+description = "Who publishes which version."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+# One fact (:reservation system version lane) for each entry.
+[[section]]
+key = "reservations"
+relation = "reservation"
+fields = ["system", "version", "lane"]
+
+# One fact (:published system version) for each entry.
+[[section]]
+key = "published"
+relation = "published"
+fields = ["system", "version"]
+
+# Derived: the expert below keeps both.
+[[section]]
+key = "clashes"
+relation = "clash"
+fields = ["system", "version", "first", "second"]
+
+[[section]]
+key = "late"
+relation = "late"
+fields = ["system", "version", "lane"]
+
+[[section]]
+key = "advice"
+schema = "string"
+level = "hypothesis"
+
+[[expert]]
+name = "clash-finder"
+kind = "rules"
+roles = ["rules"]
+rules = "rules/clashes.dl"
+watch = ["reservations", "published"]
+sections = ["clashes", "late"]
+
+[policy]
+rules = "rules/space.policy"

@@ -146,7 +146,8 @@ a circle, through experts of any kind.
 
 ## Not here
 
-- An operation `query` of the MCP tool `space`.
+- Operations of the MCP tool `space` for a query and for stale entries.
+- Sections as the facts of the operator policy: the gate has its own.
 - Marking a stale entry on the board, so that an expert can watch for it.
 - A justification per conclusion that other entries can cite: the unit is the
   section.
