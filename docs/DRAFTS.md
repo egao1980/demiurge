@@ -1,0 +1,318 @@
+# Drafts: a sandboxed copy of a space, accepted as one update
+
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Nothing here is built. Part of [SPACES.md](SPACES.md).
+
+A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
+
+```lisp
+;; a sketch: these names do not exist yet
+(space:open-draft s "claude-win" :title "Two more builds a day")        ; => 3
+(space:space-write (space:draft-space s 3) "claude-win" :plan '("…"))   ; the draft is a space
+(space:run-space (space:draft-space s 3))                               ; its experts run there
+(space:ready-draft s "claude-win" 3 "Fits the budget. Moves the docs.")
+(space:draft-changes s "owner" 3)                 ; what it would change, and what its checkers say
+(space:accept-draft s "owner" 3 :seen 41)         ; => ("plan" "slots")
+```
+
+Checked against demiurge `501e2ed`, blackboard-protocol `48014e0` and cl-stack-code `9aa12ba`. Each claim about what exists names its definition. Three were tried in a live image (section 2).
+
+---
+
+## 1. Refused, before anything else
+
+Each is a test, written before the code. Conditions are `space-error`s.
+
+| | Attempt | What happens |
+|---|---|---|
+| 1 | In a draft, a tool that declares `:writes`, `:network` or `:runs`, or declares nothing | It does not run. `space-forbidden`, with a text that says what to do instead. The call is kept as *intended* (section 5) |
+| 2 | In a draft, a write the policy of the space forbids that member | `space-forbidden`, as outside |
+| 3 | An agent, expert, harness or service accepts a draft it opened or wrote in | `space-forbidden`, by a rule of the instance that no operator rule lifts |
+| 4 | Accepting when a section the draft changes has changed in the space since | `draft-behind` with the sections. Nothing is written |
+| 5 | Accepting when something the draft's values rest on has changed in the space | the same |
+| 6 | Accepting another state than the one that was shown | `draft-changed`. Nothing is written |
+| 7 | Accepting when a checker refuses, whoever accepts | `section-check-failed`. Nothing is written |
+| 8 | Accepting a change to a section the accepting member may not write, or may not read | `space-forbidden`, all or nothing. Of an unreadable one only the number is told, not the name |
+| 9 | Accepting a draft that is turned down, closed, expired or accepted already | `draft-not-open` |
+| 10 | Opening one more than the limit, a draft of a draft, or one on a space that is anonymous or does not declare `space/draft` | `space-forbidden` for the limit, else `draft-error` |
+| 11 | Running an expert that asks a model, when the draft was not opened for it | It is not started in the draft |
+| 12 | The process dies while a draft is accepted | Either all of it is on the board and the draft is accepted, or nothing is |
+
+---
+
+## 2. What is there today
+
+**Plan mode in `cl-stack-code` is two things, and the draft is the second.**
+
+- `plan` (`src/plan-docs.lisp`): the agent explores and writes a *document*. Its copy of the project is thrown away at approval (`approve-plan-document`), and the work is then done for real in a turn of its own.
+- `preview`, which was called plan mode up to 0.14 (`src/plans.lisp`): the agent's edits land in a copy bound to a **base**. `plan-changes` is the difference from the base. `approve-plan` applies it. When the project moved at the same paths it signals `plan-drift` with the restarts `rebase-plan` (bring the copy up to date, apply nothing), `overwrite-plan` and `abort-approval`.
+
+"Explore and prepare without effect, then one approval, then it happens" is `preview` for sections instead of files.
+
+**A workspace of `blackboard-protocol` is not a sandbox.** It is a layer of writes over the living board (`cow-blackboard`, `read-section`).
+
+| Found | Where |
+|---|---|
+| It shows the parent as it is now, not as it was at the fork. Tried: the owner's write appeared inside an impasse's workspace | `read-section` on `cow-blackboard` |
+| It has no base. `:fail-on-conflict` compares with the parent's present value, so it signals also when the parent never moved. Tried | `%resolve-merge-conflicts` |
+| **A merge can lose a write.** An impasse's result overwrote a line the owner had written meanwhile, with no word about it. Tried. `%resolve` looks at versions only for sections with a merge rule that reads, or with checkers. Filed as [#160](https://github.com/egao1980/demiurge/issues/160) | `%resolve`, `%commit-result`, `src/space/impasses.lisp` |
+| Its experts do not run: they are registered on the root board, and what they note (`%justify`, `%current-event`) is noted for the root | `start-expert`, `src/space/justification.lisp` |
+| Its agenda, interceptors and journal are the root's | `find-root-bb`, `fork-workspace` |
+
+**A space is already the right shape.** `%open` makes a board, starts the experts of the manifest on it, puts the gate on it and attaches a journal. Everything below it takes the space as an argument. Tried: a second space object with the same manifest, seeded with the sections of the first.
+
+- Its `function` expert ran on the candidate (`summary` went from 2 to 4), with its justification. The first space did not change.
+- A write of the owner in the first space did not show in the second.
+- The gate refused the agent what it refuses it in the first.
+- Closed and opened again, it held its candidate.
+
+Cost on a Mac, one run, with a section of 2000 records: open 6 ms, seed with its journal 45 ms, reopen 14 ms. The values are shared, not copied; seeding memory alone is not measurable.
+
+---
+
+## 3. What a draft is
+
+**A draft is a space of its own**: a `space` object made from the manifest entries of its parent, with its own board and its own journal in `<space>/drafts/<n>/`. Not a workspace.
+
+- So experts, checkers, proposals, impasses, justifications, recorded calls and the tool `space` work in it with the code they have. Nothing gets a second version for drafts.
+- It is not in the registry (`find-space`, `list-spaces`): it is reached through its parent.
+- It is open while somebody works in it, and reopened from its journal when needed. An idle draft holds no threads.
+
+**What it gets, in one update, read at one moment** (`%read-versions` does this for several sections):
+
+| Copied as values | Shared as objects | Not there |
+|---|---|---|
+| the sections members write, with the control board and the memory blocks | members, sections, experts, checkers, harnesses, the policies | `approval/*`, `space/impasse*`, `space/lesson*`, `space/draft*`, `space/authors` |
+| what is in force of what was learned (`space/learned/*`) | registered functions, schemas, merge rules | the parent's recorded calls and turns, chronicles |
+| derived sections, recomputed when one of their inputs changes | | |
+
+- **The base** is that first update: for each section the value, and the number of the parent's event that wrote it (`section-last-event`). The draft can always say what it started from and whether the parent moved.
+- **What it changes** is the difference from the base of the sections that are neither derived nor the instance's nor a chronicle. A section put back to its base value is no change.
+- **The record** is `space/draft/<n>` in the parent, with `space/draft` the list of the open ones. Declaring `space/draft` turns drafts on, as with impasses and lessons. Only the instance writes them.
+
+| State | | Then |
+|---|---|---|
+| `:open` | somebody works in it | |
+| `:ready` | its author says it can be looked at, with a sentence on what and why | a write in it makes it `:open` again |
+| `:accepted` | merged: the sections, who wrote them, who accepted, the intended calls | the directory goes, the record stays |
+| `:rejected` | turned down with a reason, with its changes: a case | the same |
+| `:closed`, `:expired` | thrown away | both go; the history has a line |
+
+**No draft of a draft.** An impasse inside a draft still has its workspace, and several candidates are several drafts of the same space. Nothing that was asked for needs depth.
+
+---
+
+## 4. Who may, and how long
+
+Rules of `policy-protocol`, with facts the gate builds (`%request-facts`), as for lessons.
+
+| Action | Resource | For |
+|---|---|---|
+| `open` | `space/draft` | open one |
+| `work` | `space/draft/<n>` | write and run experts in it, say it is ready, bring it up to date, close it. Its opener has it; for others a rule |
+| `read` | `space/draft/<n>` | see it. Each section in it also needs `read` on that section |
+| `accept` | `space/draft/<n>` | accept it, or turn it down |
+
+In the policy of the instance, which the owner's rules cannot lift:
+
+```lisp
+(forbid :id "drafts-are-the-instances" :action "write" :resource (:exact "space/draft"))
+(forbid :id "another-accepts-a-draft" :action "accept" :when (and (own-draft) (not (kind "person"))))
+(forbid :id "draft-expired" :action "accept" :when (draft-expired))
+(forbid :id "enough-drafts" :action "open" :when (drafts-full))
+```
+
+In the space's own, what its owner decides:
+
+```lisp
+(permit :id agents-draft :action open :resource "space/draft" :when (role agent))
+(permit :id reviewers-accept :action accept :resource "space/draft/*" :when (role reviewer))
+(ask :id agents-ask :action accept :resource "space/draft/*" :when (role agent))
+```
+
+- **`own-draft`** holds for who opened it and for everyone who wrote in it, experts too. Not only the opener: two agents could otherwise swap seats.
+- **With no rule** only the owner opens and accepts, as everywhere.
+- **Limits** are data in the manifest, and the rules above read them as facts: `[drafts]` with `open = 5` (for each member) and `days = 7` (since the last write). An expired draft cannot be accepted. It is thrown away the next time the space opens or a draft is opened; no timer.
+- **Accepting a draft gives no right.** Each section passes the gate for the accepting member, as in `%resolve`.
+
+**An `ask` on a write waits until the end.** Inside a draft nobody is asked: the write goes ahead (the restart `approve` of `require-space-permission`) and is marked. The question is put when the draft is accepted, for what is really written. So an agent asks once, at the end. A `forbid` stays a `forbid`: a draft is no way round one. Who should be able to *suggest* a change to a section gets an `ask` on it.
+
+---
+
+## 5. What runs in it
+
+**Tools.** One more layer, innermost, which can only tighten (`make-layered-policy`):
+
+```lisp
+(defpolicy "draft" ()
+  (forbid :id "no-effects-in-a-draft" :action "call" :when (not (without-effects))
+          :feedback "This is a draft: nothing outside it may change. The call is noted for whoever accepts the draft. Go on without its result."))
+```
+
+- `without-effects` holds when the tool declares `:pure` or only `:reads`. The gate does not know the effects today (`%tool-facts` has only `tool` and `granted`), so `space-call-tool` has to pass them.
+- **Nothing declared is an effect.** That leaves out the tools of an MCP peer, skills and asynchronous tools, which declare none (`%offered-tools`).
+- `:network` is refused even for a read: what is asked for leaves the machine.
+- **The intended call**, with its tool, arguments and author, is a row in the draft's `space/intended`, and is shown with the difference. It gets no invented result. **Accepting does not run it.** Whoever wants it makes the call, at the gate, like any other. The draft was accepted for what it changes on the board.
+
+`demiurge/improve` has a second way to say that an operation has effects: a list of names and tags (`*side-effecting-operations*`, `src/improve/sandbox.lisp`). Drafts use the declared effects.
+
+**Experts.**
+
+| Kind | In a draft |
+|---|---|
+| `function`, `rules`, `constraints`, `optimize` | run |
+| `agent`, `decision`, `reflection` | only those named when it was opened (`:experts '("triage")`): they cost |
+| `agent` over the `acp` harness | not started. The child's own tools are out of our reach: the harness answers only the requests the child chooses to make (`acp-request-permission`). S11 leaves it out of its trials for the same reason |
+| `on-impasse` | as its kind |
+
+**An external agent** (a Claude Code session on the tool `space`) works in a draft like any member. The draft holds what it does *through the space*. It cannot hold what that agent does with its own tools, and the console does not claim it does.
+
+**Files** are not in a draft. Editing a project is `preview` of `cl-stack-code`.
+
+**Worker images** ([WORKERS.md](WORKERS.md)). The issue calls a draft "a natural unit to give a worker". Not as a whole: a draft has a gate and a journal, and those are the kernel's. What its experts compute goes where the manifest puts it, in the workers of the parent. A draft should not keep a worker from the space it belongs to, so the placement rules get the fact that the work is for a draft.
+
+---
+
+## 6. Accepting
+
+One function does the last step, for a draft and for an impasse: `%resolve` with its helpers, made general. It has what is needed: gate for each section, merge rules, schemas, checkers that see each other's changes, and a commit only while what was read still holds (`%versions-hold-p`).
+
+1. **The state that was shown.** `draft-changes` gives the number of the draft's last event, and `accept-draft` takes it as `:seen`.
+2. **The gate**: `accept` on the draft, then `write` on each section, for the accepting member. Waiting asks are put now.
+3. **The parent** is compared with the base (section 7).
+4. **Merge rules and schemas**, on the values of the parent now.
+5. **Checkers, for whoever accepts.** What is checked depends on who *wrote* it in the draft, not on who accepts. `%result-checkers` looks at the accepting member and would let a person's click carry a model's value past its checkers. A person who wants the value anyway writes it in the draft, or on the board: what a person enters is not checked (S5f).
+6. **One update**: the changes and the record in one event, so that there is no state in between (case 12).
+
+**What is written down.** The author is the accepting member, as for an impasse. The justification gets `:draft` and, for each section, who wrote it there, so the console can say "claude wrote it, owner accepted it".
+
+**Afterwards** the experts of the space run as after any write, and derived sections are computed by the space itself. One thing needs care: an `agent` expert whose result is part of the accepted draft would be started again by its accepted input, pay for the same turn and replace the accepted answer with another. So it does not run when its inputs and its result were last written by the same event. Sections of one update have one event number (tried).
+
+---
+
+## 7. When the space moved meanwhile
+
+The draft never changes by itself. Whether it is behind is computed when it is shown and when it is accepted, by comparing event numbers with the base.
+
+| In the space since | |
+|---|---|
+| nothing that concerns the draft | accept. The other changes are named to whoever looks |
+| a section the draft changes, and both have the same value now | accept |
+| a section the draft changes, with a merge rule that joins (`union`) | accept; the rule joins them, as on every write |
+| a section the draft changes, with the rule `overwrite` | `draft-behind`. Nobody's write is lost silently |
+| a section that a value in the draft, or the verdict of a checker, rests on (`:from`, `:support`, `:checks` of its justification) | `draft-behind`: it has to be worked out again |
+
+The restarts of `draft-behind`:
+
+- `refresh-draft`: take a new base from the space, put the changes on it, run the experts and the checkers again. Nothing is accepted: somebody has to look again. For a section both changed it asks which value holds (`use-draft`, `use-space`, `use-value`).
+- `abandon`: leave it as it is.
+
+`approve-plan` also has "overwrite". It is left out here: to refresh, keep the draft's value and accept says the same in two steps, and the second look is the point.
+
+What an author read and did not name as support is not known. So the sections that moved are always shown by name, also when nothing stops the draft.
+
+---
+
+## 8. Several drafts
+
+They know nothing of each other. Each shows its difference to the space and the results of its own experts, so they can be laid side by side: the same derived sections, one column for each draft.
+
+When one is accepted the others are compared with the space like with any write: those that touch or rest on the same sections are behind, the others are not. No draft is closed automatically, and there is no ranking. A rule or an `optimize` expert may say which is best in a section of the space; that needs nothing new.
+
+---
+
+## 9. In the console and over the tool
+
+**Console**, in the words of `CONSOLE-PEOPLE.md` (#127). Under "Needs you", by a rule like the others:
+
+```
+(rule draft (:needs ?me :draft ?n) :- (:draft ?n :ready) (:may ?me :accept ?n))
+```
+
+```
+ claude has a draft ready: Two more builds a day.                     [ Look at it ]
+
+ Draft 3, by claude. Fits the budget. Moves the docs.
+   It would change plan: adds "build 4", "build 5".
+   Then summary would say 4 (now 2).                    worked out by count
+   It wanted to call github/create-issue "…". That has not happened.
+   budget allows it. Nobody else changed plan meanwhile.
+   Cost so far: 6 model turns.
+   [ Accept ] [ Turn down... ] [ Ask for changes... ]
+```
+
+- "Ask for changes" puts a sentence in the record and makes it `:open` again.
+- The item view works on a draft as on the space, with a line that says which is on the screen.
+- The cost is the number of turns. Tokens are not in the turn's receipt today (`run-harness-turn`, `:around`: expert, prompt, context, outcome); they come when the receipt has the usage.
+
+**Tool `space`.** An argument `draft`, a number, on `list`, `read`, `write`, `remove`, `update`, `history` and `ask`. One op `draft` with `do`: `open`, `list`, `show`, `ready`, `refresh`, `accept`, `reject`, `close`. As with answering, nobody accepts over a wire that does not authenticate: everyone there would be the same person.
+
+---
+
+## 10. What becomes a draft and what stays
+
+| Today | | Why |
+|---|---|---|
+| proposals on checked sections (S5f, `%propose`) | **stays** | One section, one author, and no second look: it commits by itself when the checkers accept. In a draft it works as it is |
+| the workspace of an impasse (S5e, `impasse-board`) | **becomes a draft** | The place changes, so the derived sections follow the attempt: that is #100. The ending stays: `resolve-impasse` by the one who worked on it, under `work`, and failed attempts are remembered |
+| the trial of a lesson (S11, `trial-lesson`) | **stays** | It answers another question: many cases, each with its own inputs, with and without the lesson, and no board (`expert-conclusions`, `try-agent-ks`). A draft can *in addition* be opened with a lesson in force (below) |
+| a write the assistant shows before it runs (#150) | **stays** for one command; **a draft** for more than one | One command with its arguments shown is its own difference. Several that belong together are a draft by the assistant, which it cannot accept |
+| `fork`, `merge`, `discard` of the tool `space` (S2), not in the issue's table | **stays for now** | It gathers a member's own writes into one update, without experts and without a second look. Two ways to work aside are one too many: see section 13 |
+
+**A lesson tried in a draft.** `open-draft` with `:lessons '(3)` has them in force in the draft only, for who may `trial` them. Its experts then run on the real board with the candidate. Accepting such a draft does not accept the lesson: `space/learned/*` is the instance's and is never merged. `accept-lesson` keeps its own conditions.
+
+**A draft turned down is a case.** Each section an expert can be tried on gives one, as `learning-cases` does for an impasse (`%impasse-cases`): what the draft worked from, `(:not value)` and the reason. A draft no expert can learn from stays as a record.
+
+**A whole job in a draft** needs nothing more: an agent opens one, works, says it is ready, and the person is asked once.
+
+---
+
+## 11. Shared with `cl-stack-code`
+
+There is no approval flow to share, and a draft does not build a second one: it uses the gate, the approvals and the commit the space has.
+
+| | Where it lives | |
+|---|---|---|
+| the order of things: base, difference, drift, refresh, accept once | here and in `src/plans.lisp` | The same idea over different things: files with a git store, sections with a journal. What they have in common is a few lines. Nothing is moved |
+| refusing by policy with a text that says what to do instead | `policy-protocol`, used by both (`plan-mode-tools`, `no-effects-in-a-draft`) | shared already |
+| what an effect is | `tool-effects` in `demiurge/space`, over `capability-protocol`'s `:effect-class`. `plan-mode-tools` goes by tool names (`write`, `edit`, `multi_edit`) | When a second user wants the words for effects they belong in `capability-protocol`. Not before |
+| joining two texts over a base | `diff-protocol` `merge-texts`, which `%merge-path` uses | For sections: a merge rule `three-way`. [SPACES.md](SPACES.md) names it, the registry has only `overwrite` and `union`, and a merge rule gets no base. An item of its own |
+| files in a draft | `open-plan` and `approve-plan`, exported | Later, with the `code` harness, if somebody needs it |
+
+---
+
+## 12. Left out
+
+Drafts of drafts. Files. Running the intended calls at acceptance. Accepting part of a draft (close it or ask for changes). Following the space live. Ranking. Sharing a draft between instances. Drafts of an anonymous space. Changing the manifest or the policy in a draft: #156 keeps the gate out of reach.
+
+Turned down:
+
+- **A workspace with a base, and experts on it.** `blackboard-protocol` lets watchers be set on a workspace, so it can be made to run experts. But the gate's facts, justifications, event numbers, recorded calls, impasses and the agenda all go by the root, and each would need to know in which of the two it is. A space has all of them.
+- **A frozen view of the parent's journal instead of a copy.** It saves the 45 ms of the seed, needs reads as of an event (#78), and ends when the parent's journal is compacted.
+
+---
+
+## 13. Left to the owner
+
+Each has a recommendation, and the build does not wait.
+
+1. **May a person accept over a checker's refusal?** Recommended: no, not with the same click (section 6). Entering the value as their own is the way, and the record then says so.
+2. **Do `fork`, `merge` and `discard` go** once drafts are on the tool? Recommended: yes, after a release in which both exist.
+3. **May a draft read from the network** with tools the owner lists? Recommended: not in the first version.
+4. **Agent experts in a draft, off unless named.** Recommended: as designed. The other way round is convenient and spends money nobody asked for.
+
+---
+
+## 14. Build
+
+Each is a queue item; the queue ranks them.
+
+| Item | What | Needs |
+|---|---|---|
+| #160 | a result of an impasse does not overwrite what changed meanwhile (a defect found here) | |
+| #161 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
+| #162 | accepting, turning down, refreshing; the shared commit | #160, #161 |
+| #163 | over the tool `space`, with a demo | #162 |
+| #164 | in the console, with a film | #162, #127 |
+| #100 | an impasse is worked in a draft | #162 |
+| #165 | agent experts in a draft; a lesson in force in one; a draft turned down as a case | #162 |
+| #166 | the merge rule `three-way` for texts | #162 |
