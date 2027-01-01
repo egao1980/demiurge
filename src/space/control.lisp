@@ -389,21 +389,23 @@ prefer none it is an impasse too."
 
 (defun %recorded-choices (space)
   "The choices in the journal of SPACE, newest first, as (EVENT VALUE METADATA)."
-  (let* ((board (%require-open space))
-         (journal (blackboard-journal:board-journal board))
-         (choices '()))
-    (when journal
-      (dolist (event (task-protocol:journal-events
-                      journal (blackboard-journal:board-journal-task board))
-                     choices)
-        (let* ((plist (task-protocol:event-plist event))
-               (result (getf plist :result)))
-          (when (and (equal "write-section" (getf plist :name))
-                     (eq *choice-key* (getf result :key))
-                     (null (getf result :workspace)))
-            (push (list (task-protocol:event-seq event)
-                        (getf result :value) (getf result :metadata))
-                  choices)))))))
+  ;; under the lock: CLOSE-SPACE must not take the journal file away during the reading
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (let* ((board (%require-open space))
+           (journal (blackboard-journal:board-journal board))
+           (choices '()))
+      (when journal
+        (dolist (event (task-protocol:journal-events
+                        journal (blackboard-journal:board-journal-task board))
+                       choices)
+          (let* ((plist (task-protocol:event-plist event))
+                 (result (getf plist :result)))
+            (when (and (equal "write-section" (getf plist :name))
+                       (eq *choice-key* (getf result :key))
+                       (null (getf result :workspace)))
+              (push (list (task-protocol:event-seq event)
+                          (getf result :value) (getf result :metadata))
+                    choices))))))))
 
 (defun why-ran (space &optional activation)
   "Why an expert of SPACE ran when it did: the choice of the control board, a plist,
