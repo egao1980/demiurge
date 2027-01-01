@@ -185,6 +185,7 @@
   :license "MIT"
   :depends-on ("demiurge"
                "demiurge/space"
+               "demiurge/improve"
                (:version "blackboard-wire" "0.3.0")
                "blackboard-wire/mcp"
                "blackboard-wire/a2a"
@@ -211,6 +212,7 @@
                (:file "tui")
                (:file "app")
                (:file "space-tool")
+               (:file "space-lessons")
                (:file "space-server")))
 
 (defsystem "demiurge/collab"
@@ -268,6 +270,8 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/space"
+               ;; the trial of a lesson
+               "demiurge/improve"
                (:version "blackboard-protocol" "0.9.0")
                (:version "policy-protocol" "0.9.0")
                (:version "command-protocol" "0.1.2")
@@ -285,6 +289,7 @@
                (:file "commands")
                (:file "program")
                (:file "view")
+               (:file "lessons")
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
@@ -509,6 +514,7 @@
                (:file "learning-test")
                (:file "approvals-test")
                (:file "serve-space-test")
+               (:file "lesson-tool-test")
                (:file "http-space-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
@@ -577,6 +583,7 @@
   :components ((:file "package")
                (:file "fixture")
                (:file "console-test")
+               (:file "lesson-test")
                (:file "wire-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)

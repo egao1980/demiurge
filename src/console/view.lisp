@@ -220,7 +220,8 @@ other columns. The right side has all of it.")
     (:show name)
     (:how (format nil "How: ~a" name))
     (:why (format nil "Why: ~a" name))
-    (:ran (format nil "Why did ~a run?" name))))
+    (:ran (format nil "Why did ~a run?" name))
+    (:lesson (format nil "Lesson ~d" name))))
 
 (defun detail-pane (model snapshot)
   (destructuring-bind (&optional kind name) (model-detail model)
@@ -234,6 +235,8 @@ other columns. The right side has all of it.")
                     (loop for line in (proposal-lines snapshot name)
                           for index from 0
                           collect (line-node model line index))))
+          (when (eq kind :lesson)
+            (lesson-nodes snapshot name))
           (loop for line in (and (equal (model-detail model) (snapshot-detail snapshot))
                                  (snapshot-lines snapshot))
                 for index from 0
@@ -247,7 +250,7 @@ other columns. The right side has all of it.")
   "The command NAME for the entry on the right; with none there, a button that asks for a
 click on one."
   (destructuring-bind (&optional kind entry) (model-detail model)
-    (if (and kind (not (eq :ran kind)) (not (eq name 'conclude-entry)))
+    (if (and (member kind '(:show :how :why)) (not (eq name 'conclude-entry)))
         (cmd:command-button name :arguments (list :entry entry))
         (let ((command (command:find-command name)))
           (ui:button (command:command-label command)
@@ -278,15 +281,20 @@ click on one."
   (let ((tab (model-tab model)))
     (cond ((equal tab "control") (control-tab model snapshot))
           ((equal tab "requests") (requests-tab model snapshot))
+          ((equal tab "lessons") (lessons-tab snapshot))
           ((equal tab "members") (members-tab model snapshot))
           (t (board-tab model snapshot)))))
 
 (defun tab-strip (model snapshot)
-  (let ((requests (length (snapshot-approvals snapshot))))
-    (ui:tabs (list (cons "board" "Board") (cons "control" "Control")
-                   (cons "requests" (format nil "Requests~@[ (~d)~]"
-                                            (and (plusp requests) requests)))
-                   (cons "members" "Members"))
+  (flet ((counted (label count)
+           (format nil "~a~@[ (~d)~]" label (and (plusp count) count))))
+    (ui:tabs (append
+              (list (cons "board" "Board") (cons "control" "Control")
+                    (cons "requests" (counted "Requests" (length (snapshot-approvals snapshot)))))
+              (when (snapshot-takes-lessons snapshot)
+                (list (cons "lessons" (counted "Lessons" (count-if #'lesson-waits-p
+                                                                   (snapshot-lessons snapshot))))))
+              (list (cons "members" "Members")))
              :key "tabs" :active (model-tab model) :on-select '(:tab)
              :content (tab-content model snapshot))))
 

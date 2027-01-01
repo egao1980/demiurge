@@ -135,4 +135,6 @@
       (:why (if (readable-p space member name)
                 (why-lines space member manifest name)
                 (list (make-line 0 "An entry you may not read."))))
-      (:ran (ran-lines space member name)))))
+      (:ran (ran-lines space member name))
+      ;; all of it is in the snapshot
+      (:lesson '()))))

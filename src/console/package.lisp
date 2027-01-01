@@ -1,6 +1,7 @@
 (defpackage #:demiurge/console
   (:use #:cl)
   (:local-nicknames (#:space #:demiurge/space)
+                    (#:improve #:demiurge/improve)
                     (#:bb #:blackboard-protocol)
                     (#:policy #:policy-protocol)
                     (#:command #:command-protocol)
@@ -30,6 +31,11 @@
    #:approve-request
    #:deny-request
    #:run-experts
+   #:show-lesson
+   #:try-lesson
+   #:accept-lesson
+   #:reject-lesson
+   #:retire-lesson
    ;; conditions
    #:console-error
    #:cannot-reject

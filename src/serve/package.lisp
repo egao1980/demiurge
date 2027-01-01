@@ -20,6 +20,7 @@
                     (#:bt #:bordeaux-threads)
                     (#:bt2 #:bordeaux-threads-2)
                     (#:space #:demiurge/space)
+                    (#:improve #:demiurge/improve)
                     (#:task #:task-protocol)
                     (#:json #:json-protocol))
   (:export
