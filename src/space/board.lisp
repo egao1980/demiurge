@@ -125,6 +125,10 @@ expert already did is not done again."
                            collect (list :section (%lower (section-key section))
                                          :relation (%lower (section-relation section))
                                          :fields (mapcar #'%lower (section-fields section))))
+        :checkers (loop for section in (space-sections space)
+                        when (section-checkers section)
+                          collect (list :section (%lower (section-key section))
+                                        :by (section-checkers section)))
         :derived (loop for expert in (space-experts space)
                        append (loop for key in (%derived-keys expert)
                                     collect (list :section (%lower key)
@@ -167,12 +171,13 @@ expert already did is not done again."
     (blackboard-protocol:add-section-write-interceptor
      board 'space-gate
      (lambda (written changes)
-       (declare (ignore written))
        ;; A thread may still hold the board of a space that was closed.
        ;; Nothing journals that board any more: refuse, do not lose it.
        (unless (eq board (%space-board space))
          (error 'space-not-open :space space))
-       (%gate-changes space changes)))
+       (%gate-changes space changes)
+       (when (eq written board)
+         (%require-no-check space changes))))
     (unwind-protect
          (progn
            (dolist (expert (space-experts space))
@@ -308,7 +313,7 @@ records the author with the write (%WRITE-METADATA)."
 sections MEMBER may not read, what is said about them, and the experts that only
 derive such sections. Whoever may read every section gets all of it. READABLE-P
 decides for a section name; the default asks the gate."
-  (destructuring-bind (&key name description members experts sections levels relations derived
+  (destructuring-bind (&key name description members experts sections levels relations checkers derived
                        &allow-other-keys)
       manifest
     (labels ((visible-p (name)
@@ -329,6 +334,7 @@ decides for a section name; the default asks the gate."
               :sections (remove-if-not #'visible-p sections)
               :levels (remove-if-not #'about-visible-p levels)
               :relations (remove-if-not #'about-visible-p relations)
+              :checkers (remove-if-not #'about-visible-p checkers)
               :derived (loop for entry in shown
                              collect (list :section (getf entry :section)
                                            :by (getf entry :by)
@@ -353,10 +359,20 @@ of the section, the schema check on the merged value, the write and its author
 in one event. Returns the stored value. A value that fails the schema signals
 SECTION-SCHEMA-ERROR and nothing is written.
 
+A section with checkers takes the value of a member that may be a model (neither
+a person nor an expert of kind function or rules) when each of them accepts it.
+Else SECTION-CHECK-FAILED, with the counterexample; its restarts are REVISE,
+which proposes another value, and ABANDON, which takes the proposal back and
+returns NIL. An unanswered refusal leaves the proposal where SPACE-PROPOSALS
+shows it.
+
 SUPPORT is a list of section keys: the entries MEMBER names as what supports
 this one (ENTRY-JUSTIFICATION). MEMBER must be allowed to read them. One that is
 not on the board signals INVALID-SUPPORT; CONTINUE writes without it."
   (let ((name (%lower key)))
+    (when (%needs-check-p space member (find-section space name))
+      ;; its checkers run with no lock held
+      (return-from space-write (%propose space member key value :support support)))
     (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
       (let ((board (%require-open space)))
         (require-space-permission space member :write name :arguments (list :write value))

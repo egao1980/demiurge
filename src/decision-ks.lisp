@@ -120,18 +120,19 @@
          (key-fn (or (decision-ks-answer-key-fn ks)
                      (lambda (rec)
                        (decision-answer-section-key (getf rec :question-id))))))
-    (bb:write-section blackboard
-                     (decision-ks-result-key ks)
-                     (list :model (dec:decision-result-model result)
-                           :answers records
-                           :usage (list :input-tokens
-                                        (dec:decision-usage-input-tokens
-                                         (dec:decision-result-usage result))
-                                        :output-tokens
-                                        (dec:decision-usage-output-tokens
-                                         (dec:decision-result-usage result)))))
+    (demiurge/space:write-checked-section
+     blackboard
+     (decision-ks-result-key ks)
+     (list :model (dec:decision-result-model result)
+           :answers records
+           :usage (list :input-tokens
+                        (dec:decision-usage-input-tokens
+                         (dec:decision-result-usage result))
+                        :output-tokens
+                        (dec:decision-usage-output-tokens
+                         (dec:decision-result-usage result)))))
     (dolist (rec records)
-      (bb:write-section blackboard (funcall key-fn rec) rec))
+      (demiurge/space:write-checked-section blackboard (funcall key-fn rec) rec))
     result))
 
 (defmethod bb:ks-execute ((ks decision-ks) blackboard)

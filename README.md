@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.12.1). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.13.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -131,6 +131,13 @@ arguments, declared effects, result and its hash (`space-tool-calls`). Inside
 `with-tool-replay` a `:pure` tool is answered from the record and a tool with
 effects is not run again. Slice S5g: [docs/SPACE-S5G.md](docs/SPACE-S5G.md),
 demo: [demos/recorded-tools](demos/recorded-tools/README.md).
+
+A section may name **checkers**: registered functions such as a rule set, a
+constraint check or a test run. What an agent or another model writes there is a
+proposal until every checker accepts it. A refusal goes back to the author with
+the counterexample (`section-check-failed`, restarts `revise` and `abandon`), and
+an accepted entry says what checked it. Slice S5f:
+[docs/SPACE-S5F.md](docs/SPACE-S5F.md), demo: [demos/checked](demos/checked/README.md).
 
 ## License
 

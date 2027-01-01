@@ -123,6 +123,39 @@ content, and true for an error result."
     (testing "a key nobody declared"
       (ok (failed-p "owner" server "op" "write" "key" "stray" "value" "1")))))
 
+(deftest a-refused-proposal-is-answered-with-the-counterexample
+  ;; the checkers of docs/SPACE-S5F.md, asked by a member on a wire
+  (with-space-root (root)
+    (with-open-space (s (checked-space root))
+      (space:space-write s "owner" :s5f/limit 10)
+      (let ((server (serve:make-space-server (list s))))
+        (unwind-protect
+             (flet ((note (op value &rest more)
+                      (apply #'call-as "claude-win" server "op" op "key" "s5f/note"
+                             "value" value more)))
+               (multiple-value-bind (content error-p) (note "write" "\"far too long\"")
+                 (let ((text (json-protocol:encode content)))
+                   (ok error-p)
+                   (ok (search "short" text) "which checker")
+                   (ok (search "12" text) "and what it found")))
+               (ok (equal '("s5f/limit")
+                          (remove "space/manifest"
+                                  (event-keys (call-as "owner" server "op" "history"))
+                                  :test #'string=))
+                   "a proposal is not in the history of the board")
+               (ok (null (nth-value 1 (note "write" "\"brief\""))))
+               (ok (equal "brief" (space:space-read s "owner" :s5f/note)))
+               (testing "an update and a merge are not checked, and refused"
+                 (ok (search "is checked"
+                             (content-text "claude-win" server "op" "update" "changes"
+                                           (list (change "write" "s5f/note" "\"x\"")))))
+                 (let ((w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
+                   (ok (null (nth-value 1 (note "write" "\"x\"" "workspace" w))))
+                   (ok (search "is checked"
+                               (content-text "claude-win" server "op" "merge" "workspace" w))))
+                 (ok (equal "brief" (space:space-read s "owner" :s5f/note)))))
+          (serve:stop-space-server server))))))
+
 (defvar *gate-broken* nil
   "True: every question put to a layered policy is an error.")
 
@@ -374,6 +407,8 @@ secrets/. The journal loses the name after one with \"secret\" in it
                                           :sections '("collab/tasks" "plan" "prompt" "result" "total")
                                           :levels '((:section "total" :level "observation"))
                                           :relations '((:section "total" :relation "total" :fields nil))
+                                          :checkers
+                                          '()
                                           :derived '((:section "total" :by "total-maker"
                                                       :from ("collab/tasks"))))
                                     manifest)

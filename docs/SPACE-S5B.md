@@ -30,8 +30,8 @@ what it rests on.
 | `:asserted` | an agent, a harness, a service, an expert of any other kind |
 | nil | the instance itself (`:space/*`) |
 
-- An asserted entry is an **assumption** (`:assumption`): nothing checked it.
-  Checkers on sections are S5f.
+- An asserted entry is an **assumption** (`:assumption`) unless checkers accepted
+  it ([S5f](SPACE-S5F.md)).
 - `(expert-kind-origin kind)` is a generic function: who supplies a
   `start-expert` method for a new kind says what its experts' writes are. With
   no method they are asserted.
@@ -50,6 +50,7 @@ there:
 | `:from` | the entries it was computed or derived from; the expert is the author |
 | `:support` | the entries its author named |
 | `:because` | of an entry derived by rules: the rules and facts of each conclusion ([S5c](SPACE-S5C.md)) |
+| `:checks` | the verdicts of its checkers ([S5f](SPACE-S5F.md)) |
 
 `:from` and `:support` are lists of `(:entry name :event number :current
 boolean)`: the version that was read, and whether the section still has it.
@@ -58,7 +59,8 @@ boolean)`: the version that was read, and whether the section still has it.
 - When new inputs give the value that is there, the section is not written
   again (S5a), and its justification becomes the new inputs.
 - `(entry-dependents space key)` → the names of the entries that rest on `key`,
-  computed from it or supported by it. Only the direct ones.
+  computed from it, supported by it, or accepted by a checker that read it. Only
+  the direct ones.
 - The readers ask no gate, like `section-author`. A wire that serves them does.
 
 ## Support
@@ -79,7 +81,7 @@ boolean)`: the version that was read, and whether the section still has it.
 ## Where it is kept
 
 In the journal event of the write, and nowhere else: `:metadata` of
-blackboard-journal 0.7.0, a plist `:author :origin :from :support`. So a write
+blackboard-journal 0.7.0, a plist `:author :origin :from :support :checks`. So a write
 and its author are one event, and both survive close, open, a snapshot and a
 compaction.
 

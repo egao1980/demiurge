@@ -15,11 +15,20 @@
    (merge :initarg :merge :initform "overwrite" :reader section-merge)
    (level :initarg :level :initform nil :reader section-level)
    (relation :initarg :relation :initform nil :reader section-relation)
-   (fields :initarg :fields :initform '() :reader section-fields))
+   (fields :initarg :fields :initform '() :reader section-fields)
+   (checkers :initarg :checkers :initform '() :reader section-checkers))
   (:documentation "A declared [[section]]: keyword key, schema name, merge rule
 name, and its level of abstraction (a name such as \"hypothesis\") or NIL. Its
 entries are facts of RELATION, a keyword, when it has one: a record of FIELDS
-(keywords) each, or a constant when there are none."))
+(keywords) each, or a constant when there are none. CHECKERS are the names of
+its checkers, in the order they run."))
+
+(defclass space-checker ()
+  ((name :initarg :name :reader checker-name)
+   (function :initarg :function :reader checker-function)
+   (watch :initarg :watch :initform '() :reader checker-watch))
+  (:documentation "A [[checker]] entry: the name its function is registered under
+(REGISTER-SECTION-CHECKER) and the keys of the sections it reads."))
 
 (defclass space-expert ()
   ((name :initarg :name :reader expert-entry-name)
@@ -59,6 +68,7 @@ entries are facts of RELATION, a keyword, when it has one: a record of FIELDS
    (directory :initarg :directory :initform nil :reader space-directory)
    (members :initarg :members :initform '() :reader space-members)
    (sections :initarg :sections :initform '() :reader space-sections)
+   (checkers :initarg :checkers :initform '() :reader space-checkers)
    (experts :initarg :experts :initform '() :reader space-experts)
    (expert-members :initarg :expert-members :initform '() :reader %space-expert-members)
    (harnesses :initarg :harnesses :initform '() :reader space-harnesses)

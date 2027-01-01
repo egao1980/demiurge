@@ -19,7 +19,12 @@
       ("merge" string nil)
       ("level" string nil :min-length 1)
       ("relation" string nil :min-length 1)
-      ("fields" (list string) nil)))
+      ("fields" (list string) nil)
+      ("checkers" (list string) nil)))
+    ("checker" :many
+     (("name" string t :min-length 1)
+      ("function" string t :min-length 1)
+      ("watch" (list string) nil)))
     ("expert" :many
      (("name" string t :min-length 1)
       ("kind" string t :min-length 1)
@@ -139,7 +144,13 @@ to its plist (a :ONE table) or list of plists (a :MANY table)."
                                               :level (getf entry :level)
                                               :relation (and relation (%keyword relation))
                                               :fields (mapcar #'%keyword
-                                                              (getf entry :fields)))))
+                                                              (getf entry :fields)) :checkers (getf entry :checkers))))
+
+(defun %make-checkers (entries)
+  (loop for entry in entries
+        collect (make-instance 'space-checker :name (getf entry :name)
+                                              :function (getf entry :function)
+                                              :watch (mapcar #'%keyword (getf entry :watch)))))
 
 (defun %check-relations (sections path)
   "The relation and fields keys of SECTIONS."
@@ -271,6 +282,29 @@ function, something to watch, and a section no other expert derives."
               (%manifest-error path "expert ~s derives the section ~s, which has no [[section]] entry"
                                name (%lower key))))))))))
 
+(defun %check-checkers (checkers sections experts path)
+  "Each checker has a registered function; a section names checkers that are
+there and do not read the section itself, and no derived section has any: a
+function's value needs no check."
+  (%check-unique (mapcar #'checker-name checkers) "the checker name" path)
+  (dolist (checker checkers)
+    (unless (find-section-checker (checker-function checker))
+      (%manifest-error path "checker ~s: no checker function is registered as ~s"
+                       (checker-name checker) (checker-function checker))))
+  (dolist (section sections)
+    (let ((key (section-key section)))
+      (when (and (section-checkers section)
+                 (find key experts :test (lambda (key expert) (member key (%derived-keys expert)))))
+        (%manifest-error path "section ~s is derived and cannot have checkers" (%lower key)))
+      (dolist (name (section-checkers section))
+        (let ((checker (find name checkers :key #'checker-name :test #'string=)))
+          (cond ((null checker)
+                 (%manifest-error path "section ~s: there is no [[checker]] named ~s"
+                                  (%lower key) name))
+                ((member key (checker-watch checker))
+                 (%manifest-error path "checker ~s cannot watch ~s, a section it checks"
+                                  name (%lower key)))))))))
+
 (defun %decode-manifest (file)
   (handler-case
       (let ((toml-protocol:*toml-backend*
@@ -305,6 +339,7 @@ that name loaded earlier is replaced, and closed first if it is open."
            (members (%make-members (cdr (assoc "member" tables :test #'string=))))
            (sections (%make-sections (cdr (assoc "section" tables :test #'string=)) file))
            (experts (%make-experts (cdr (assoc "expert" tables :test #'string=))))
+           (checkers (%make-checkers (cdr (assoc "checker" tables :test #'string=))))
            (harnesses (%make-harnesses (cdr (assoc "harness" tables :test #'string=))))
            (rules (getf (cdr (assoc "policy" tables :test #'string=)) :rules)))
       (%check-unique (append (mapcar #'member-name members)
@@ -317,6 +352,7 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%check-function-experts experts sections file)
       (%check-rules-experts experts sections directory file)
       (%check-derivations experts file)
+      (%check-checkers checkers sections experts file)
       (%check-harness-references
        (append (mapcar (lambda (m) (cons (member-name m) (member-harness m))) members)
                (mapcar (lambda (e) (cons (expert-entry-name e) (expert-entry-harness e)))
@@ -327,6 +363,8 @@ that name loaded earlier is replaced, and closed first if it is open."
         'space
         :name name
         :description (getf header :description)
+        :checkers
+        checkers
         :directory directory
         :members members
         :sections sections
