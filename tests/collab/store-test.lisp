@@ -192,13 +192,15 @@
         (list "report-result" (lambda (s) (c:report-result s 1 "l9" :pass)))
         (list "release-lane" (lambda (s) (c:release-lane s "l1")))
         (list "read-inbox" (lambda (s) (c:read-inbox s "l2" "win")))
-        (list "answer" (lambda (s) (c:post-message s :everyone :answer "a" :reply-to 2)))))
+        (list "answer" (lambda (s) (c:post-message s :everyone :answer "a" :reply-to 2)))
+        (list "award-task" (lambda (s) (c:award-task s 4 "l1")))))
 
 (deftest-parametrize a-crash-leaves-all-of-an-op-or-nothing
     ((name op) :rows *big-ops*)
   (with-space-store (space store)
     (some-of-everything store)
     (c:take-task store "l9" :id 1)
+    (c:place-bid store (c:task-id (c:call-for-bids store "four" "l1")) "l2" :host "win" :cost 2)
     (let ((board (space:space-board space))
           (before (c:store-records store))
           (on-disk '()))

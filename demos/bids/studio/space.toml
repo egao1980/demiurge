@@ -1,0 +1,69 @@
+# The demo space: two lanes and an expert that bid for the same work.
+
+[space]
+name = "studio"
+description = "Who renders what."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-mac"
+kind = "agent"
+roles = ["agent"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+[[member]]
+name = "collab"
+kind = "service"
+roles = ["collab"]
+
+[[tool]]
+catalogue = "collab"
+
+[[section]]
+key = "collab/hosts"
+
+[[section]]
+key = "collab/lanes"
+
+[[section]]
+key = "collab/reservations"
+
+[[section]]
+key = "collab/board"
+
+# A task is a fact (:task id state what).
+[[section]]
+key = "collab/tasks"
+relation = "task"
+fields = ["id", "state", "what"]
+
+# What the farm charges for a kind of work, and how long it takes.
+[[section]]
+key = "farm/prices"
+relation = "price"
+fields = ["what", "cost", "seconds"]
+
+# Derived: one entry for each task the farm offers to do. These are its bids.
+[[section]]
+key = "farm/bids"
+relation = "bid"
+fields = ["task", "cost", "within", "host"]
+
+[[expert]]
+name = "farm"
+kind = "rules"
+roles = ["bidder"]
+rules = "rules/bids.dl"
+watch = ["collab/tasks", "farm/prices"]
+sections = ["farm/bids"]
+
+[policy]
+rules = "rules/space.policy"

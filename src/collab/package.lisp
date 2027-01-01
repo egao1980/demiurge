@@ -22,6 +22,10 @@
    #:import-collab-records
    #:space-store-error
    #:space-store-error-space
-   #:space-store-error-message)
+   #:space-store-error-message
+   #:collab-bids-error
+   #:collab-bids-error-section
+   #:collab-bids-error-entry
+   #:collab-bids-error-message)
   (:documentation "The collab tool of collab-mcp for a space: each call passes the
 gate of the space, and the records are on its board to read."))

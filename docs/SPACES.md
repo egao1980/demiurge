@@ -278,10 +278,10 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S5f | #64 | propose and verify: checkers on sections | S5b | done, 0.13.0 |
 | S5g | #65 | recorded tool calls and replay of pure tools | S5a | done, 0.7.0 |
 | S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, the rest is S11 |
-| S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog is not in it |
+| S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog came with S10 |
 | S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
 | S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
-| S10 | #55 | tasks with bids and a rule that awards (section 11) | S7 | open |
+| S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
 | S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11) | S5e | open |
 | S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |
 | later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | | |
@@ -330,7 +330,7 @@ A blackboard with experts is a design from the 1970s and 80s, and the people who
 | OPS5, Rete, CLIPS | Production rules matched incrementally; explicit conflict resolution (recency, specificity, salience). | Incremental Datalog is the matcher. Conflict resolution is not built into the scheduler: it is the rating rules on the control board, so a space can change it. | S5c, S5d |
 | Soar | An **impasse** (no rule applies, or several conflict) creates a subgoal; its result is compiled into a new rule (chunking). | When no expert can act or the rating rules tie, the controller writes `:space/impasse`. That, and only that, is when a model or a person is asked by default. The impasse is worked in a forked workspace. Its resolution can be proposed as a new rule, which goes through the review of section 4 and an eval gate before it is accepted. | S5e, S11 |
 | MYCIN, EMYCIN, TEIRESIAS | The knowledge base is separate from the engine. The system answers **why** (why are you asking) and **how** (how did you conclude). An expert corrects a rule in the context of the case that exposed it. | `why` and `how` are commands in the console and ops of the `space` tool, answered from justifications and `explain`. A person who rejects a conclusion does it on the entry; the case becomes an eval case (the existing feedback path) and a proposed rule change. | S6, S11 |
-| Contract net (Smith, 1980) | A task is announced, capable parties **bid**, the announcer awards. | collab tasks today go to the first taker whose offers fit. A task may ask for bids instead: members and experts answer with an offer (fit, cost, when), a rule awards. The server still runs nothing. | S10 |
+| Contract net (Smith, 1980) | A task is announced, capable parties **bid**, the announcer awards. | collab tasks today go to the first taker whose offers fit. A task may ask for bids instead: members and experts answer with an offer (fit, cost, when), a rule awards. The server still runs nothing ([SPACE-S10.md](SPACE-S10.md)). | S10 |
 | Linda | Taking a tuple is atomic. | `update-sections` gives this. Anonymous tuple matching is not taken. | done |
 | Frames, KL-ONE | Slots with types and defaults; classification. | Section schemas. No classifier. | S1 |
 | Object capabilities (Dennis and Van Horn, 1966) | Authority is held, passed and only ever **narrowed** on delegation. | A member that starts a sub-agent or hands work to a harness can pass at most its own grants. Same rule as the policy layers: inner only tightens. | S4 |

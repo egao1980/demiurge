@@ -57,14 +57,19 @@ keeps every version of a section.")
           :answered-by (collab:message-answered-by message)))
 
 (defun %task-plist (task)
-  (%plist :id (collab:task-id task)
-          :what (collab:task-what task)
-          :asker (collab:task-asker task)
-          :item (collab:task-item task)
-          :needs (collab:task-needs task)
-          :state (collab:task-state task)
-          :taker (collab:task-taker task)
-          :outcome (collab:task-outcome task)))
+  (let ((call (collab:task-call task)))
+    (%plist :id (collab:task-id task)
+            :what (collab:task-what task)
+            :asker (collab:task-asker task)
+            :item (collab:task-item task)
+            :needs (collab:task-needs task)
+            :state (collab:task-state task)
+            :taker (collab:task-taker task)
+            :outcome (collab:task-outcome task)
+            ;; a task that asks for bids
+            :by (getf call :by)
+            :until (getf call :until)
+            :bids (mapcar #'collab:bid-data (collab:task-bids task)))))
 
 (defun %newest-messages (store)
   (let ((after (max 0 (- (collab:board-cursor store) *newest-records*))))
@@ -119,24 +124,32 @@ for a record that expired, or that something else wrote to the store."
                                :feedback "The collab tool writes this section. Call the tool."))
       (default (permit :id "everything-else")))))
 
-(defun mount-collab (space store &key (writer "collab"))
+(defun mount-collab (space store &key (writer "collab") bids)
   "Show the records of STORE, a COLLAB-PROTOCOL store, on the board of SPACE,
 which must be open. Returns a COLLAB-MOUNT for COLLAB-TOOL. Mount again after the
 space was closed.
 
 The manifest declares the sections *COLLAB-SECTIONS*, the member WRITER (of kind
 service) and the tool catalogue collab; the operator rules let WRITER write
-collab/*. What is missing signals SPACE-FORBIDDEN with the rule that refused."
+collab/*. What is missing signals SPACE-FORBIDDEN with the rule that refused.
+
+BIDS: the keys of sections in which experts bid for tasks, each derived by one
+expert, else a COLLAB-BIDS-ERROR. An entry is (:task id) with any of :host :offers
+:fit :cost :within, the arguments of COLLAB-PROTOCOL:PLACE-BID. The lane of the bid
+is the expert, who must be allowed to call collab/task-bid. Without an entry for a
+task the expert has no bid for it."
   (unless (find *read-only-policy* (space:space-accepted-policies space)
                 :key #'policy:policy-name :test #'equal)
     (space:accept-policy space (%read-only-policy writer)))
-  (refresh-collab-sections
-   (make-instance 'collab-mount :space space :store store :writer writer)))
+  (let ((mount (refresh-collab-sections
+                (make-instance 'collab-mount :space space :store store :writer writer))))
+    (dolist (section bids mount)
+      (%watch-bids mount section))))
 
 ;;; The tool
 
 (defparameter *reading-ops*
-  '("ops" "list" "who" "read" "wait" "inbox" "message" "unread" "task-list")
+  '("ops" "list" "who" "read" "wait" "inbox" "message" "unread" "task-list" "task-why")
   "The ops that change no record a section shows.")
 
 (defun %refusal (op kind message)
