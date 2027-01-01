@@ -64,12 +64,13 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.5.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.5.1). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
 `policy-protocol` policy that fails closed. A write made straight on the board
-goes through the same gate.
+goes through the same gate, an expert's too: the operator rules say which
+sections an expert may write.
 
 ```lisp
 (let ((s (space:open-space (space:load-space #p"spaces/cl-stack/"))))

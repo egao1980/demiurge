@@ -203,8 +203,14 @@ The write is decided for the member the writing thread acts as:
 
 An expert acts through `(call-with-space-expert space expert-name function)`,
 which a `start-expert` method calls on the worker thread (the core does, for
-kind `:agent`). What the expert's knowledge source writes is schema-checked and
-the expert is its author. It is **not** asked at the gate in S1: see section 9.
+kind `:agent`). An expert is a member: what its knowledge source writes is asked
+at the gate like any member's write, schema-checked, and the expert is its
+author. So the operator rules must permit the sections an expert writes
+(`:result` for an agent expert), its own `expert.<name>/` namespace included; an
+ask is refused, since nobody on a worker thread answers it. A write refused while
+the agenda runs ends that activation and is not written; `run-space` goes on, and
+the refusal with its explanation is in `blackboard-protocol:blackboard-errors` of
+the board.
 
 ## 4. The gate
 
@@ -379,12 +385,6 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - Authenticating a member name on the wire, the `local` member: S2, with the server.
 - A lock against two processes opening one journal: S2.
 - Approvals as board sections: S2.
-- Asking the gate for what an expert's knowledge source writes. The contract
-  test `an-agent-expert-works-on-the-space-s-board` has an expert of role
-  `agent` write `:result`, which the fixture's operator rules permit to no
-  agent; asked at the gate, that write is refused. Until the fixture and the
-  rules say what an expert may write, its writes are the instance's, made for
-  it: schema-checked, authored, not asked.
 - The merge rule on raw writes: the interceptor cannot change a value.
 - Checking a tool call again when the expert makes it: the tool handler does
   not know the space or the member. S2, with ask on a tool call.
@@ -429,8 +429,6 @@ space**. The corporate profile (`src/profile-corporate.lisp`,
 - An anonymous space treats every section as declared and every tool as
   granted, so a bare domain behaves as before. Its board has no gate on raw
   writes.
-- In-process experts are not asked at the gate for their section writes
-  (SPACES.md section 4 says one function decides for them too): see section 9.
 - The merge rule of a section applies to `space-write` only, not to a raw
   board write.
 - The author of a raw write is written to the board when the acting form

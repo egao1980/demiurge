@@ -3,6 +3,7 @@
   (permit :id manifest :action read :resource (:exact "space/manifest"))
   (permit :id agents-read :action read :when (role agent))
   (permit :id agents-add-tasks :action write :resource "collab/tasks" :when (role agent))
+  (permit :id experts-answer :action write :resource "result" :when (and (kind expert) (role agent)))
   (permit :id agents-own-notes :action write :resource "member.claude-win/*" :when (role agent))
   (permit :id agents-lookup :action call :resource "lisp-dev/lookup-symbol" :when (role agent))
   (forbid :id plan-is-the-owners :action write :resource "plan" :when (not (role owner))

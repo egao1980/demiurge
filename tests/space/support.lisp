@@ -120,6 +120,7 @@ secrets/k, best (merge s1-longest)."
   (permit :id manifest :action read :resource (:exact \"space/manifest\"))
   (permit :id agents-read :action read :when (role agent))
   (permit :id agents-tasks :action write :resource \"collab/tasks\" :when (role agent))
+  (permit :id experts-result :action write :resource \"result\" :when (and (kind expert) (role agent)))
   (permit :id agents-own-notes :action write :resource \"member.claude-win/*\" :when (role agent))
   (permit :id agents-other-notes :action write :resource \"member.owner/*\" :when (role agent))
   (ask :id agents-ask-plan :action write :resource \"plan\" :when (role agent)
