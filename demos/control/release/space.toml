@@ -1,0 +1,69 @@
+# The demo space: three experts wait for the plan, the control board says who is
+# next.
+
+[space]
+name = "release"
+description = "What to do first for a release."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "plan"
+schema = "string"
+
+# The control board. Each of them is optional.
+[[section]]
+key = "space/control/strategy"
+
+[[section]]
+key = "space/control/focus"
+
+[[section]]
+key = "space/control/handoff"
+
+[[section]]
+key = "space/control/rating"
+
+[[section]]
+key = "out/tests"
+
+[[section]]
+key = "out/docs"
+
+[[section]]
+key = "out/lint"
+
+[[expert]]
+name = "tests"
+kind = "function"
+roles = ["worker"]
+function = "control-demo-tests"
+watch = ["plan"]
+section = "out/tests"
+
+[[expert]]
+name = "docs"
+kind = "function"
+roles = ["worker"]
+function = "control-demo-docs"
+watch = ["plan"]
+section = "out/docs"
+
+[[expert]]
+name = "lint"
+kind = "function"
+roles = ["worker"]
+function = "control-demo-lint"
+watch = ["plan"]
+section = "out/lint"
+
+[policy]
+rules = "rules/space.policy"

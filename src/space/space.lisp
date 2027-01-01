@@ -42,6 +42,8 @@ its checkers, in the order they run."))
    (sections :initarg :sections :initform '() :reader expert-entry-sections)
    (rules :initarg :rules :initform nil :reader expert-entry-rules)
    (program :initform nil :accessor %expert-program)
+   ;; it runs only when the control board hands over to it
+   (on-handoff :initarg :on-handoff :initform nil :reader expert-entry-on-handoff)
    (bundle :initarg :bundle :initform nil :reader expert-entry-bundle)
    (harness :initarg :harness :initform nil :reader expert-entry-harness))
   (:documentation "An [[expert]] entry. KIND picks the START-EXPERT method."))
@@ -82,6 +84,10 @@ its checkers, in the order they run."))
    (board :initform nil :accessor %space-board)
    (connection :initform nil :accessor %space-connection)
    (started :initform '() :accessor %space-started)
+   ;; the control board (control.lisp): alist from the id of a watcher to the
+   ;; name of its expert, and the KSAR it chose last
+   (watcher-owners :initform '() :accessor %space-watcher-owners)
+   (chosen :initform nil :accessor %space-chosen)
    ;; asks waiting for a person's answer (approvals.lisp), newest first
    (open-approvals :initform '() :accessor %space-open-approvals)
    (approvals-lock :initform (bordeaux-threads-2:make-lock :name "demiurge/space approvals")

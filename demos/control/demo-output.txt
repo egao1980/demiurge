@@ -1,0 +1,79 @@
+   Space release: What to do first for a release.
+
+1. Three experts wait, and the board prefers none
+   plan "0.1": tests, then docs, then lint
+   tests on plan, equal to docs on plan and lint on plan
+
+2. The owner writes the focus: docs
+   plan "0.2": docs, then tests, then lint
+   docs on plan, before lint on plan and tests on plan, by focus
+      from space/control/focus
+      ("beats" "docs on plan" "lint on plan" "focus")
+         by the rules first-difference, focus, in-focus
+         from ("about" "docs on plan" "docs") ("focus" "docs") ("pending" "lint on plan") ("strategy" 3 "focus")
+      ("beats" "docs on plan" "tests on plan" "focus")
+         by the rules first-difference, focus, in-focus
+         from ("about" "docs on plan" "docs") ("focus" "docs") ("pending" "tests on plan") ("strategy" 3 "focus")
+
+3. The owner writes the focus: tests
+   plan "0.3": tests, then docs, then lint
+   tests on plan, before docs on plan and lint on plan, by focus
+      from space/control/focus
+      ("beats" "tests on plan" "docs on plan" "focus")
+         by the rules first-difference, focus, in-focus
+         from ("about" "tests on plan" "tests") ("focus" "tests") ("pending" "docs on plan") ("strategy" 3 "focus")
+      ("beats" "tests on plan" "lint on plan" "focus")
+         by the rules first-difference, focus, in-focus
+         from ("about" "tests on plan" "tests") ("focus" "tests") ("pending" "lint on plan") ("strategy" 3 "focus")
+
+4. A handoff goes before the focus
+   plan "0.4": lint, then tests, then docs
+   lint on plan, before docs on plan and tests on plan, by handoff
+      from space/control/focus, space/control/handoff
+      ("beats" "lint on plan" "docs on plan" "handoff")
+         by the rules first-difference, handoff, handed-off
+         from ("expert" "lint on plan" "lint") ("handoff" "lint") ("pending" "docs on plan") ("strategy" 2 "handoff")
+      ("beats" "lint on plan" "tests on plan" "handoff")
+         by the rules first-difference, handoff, handed-off
+         from ("expert" "lint on plan" "lint") ("handoff" "lint") ("pending" "tests on plan") ("strategy" 2 "handoff")
+
+5. A strategy and a rating rule of this space
+   plan "0.5": lint, then docs, then tests
+   lint on plan, before docs on plan and tests on plan, by cheap
+      from space/control/strategy, space/control/focus, space/control/handoff, space/control/rating
+      ("beats" "lint on plan" "docs on plan" "cheap")
+         by the rules first-difference, cheap-first
+         from ("expert" "docs on plan" "docs") ("expert" "lint on plan" "lint") ("strategy" 1 "cheap")
+      ("beats" "lint on plan" "tests on plan" "cheap")
+         by the rules first-difference, cheap-first
+         from ("expert" "lint on plan" "lint") ("expert" "tests on plan" "tests") ("strategy" 1 "cheap")
+   docs on plan, before tests on plan, by focus
+      from space/control/strategy, space/control/focus, space/control/handoff, space/control/rating
+      ("beats" "docs on plan" "tests on plan" "focus")
+         by the rules first-difference, focus, in-focus
+         from ("about" "docs on plan" "docs") ("focus" "docs") ("pending" "tests on plan") ("strategy" 2 "focus")
+
+6. What is refused
+   => space-forbidden: "claude-win" may not write "space/control/focus" in space "release".
+Decision: forbid.
+Deciding layer: operator.
+No rule decided; the layer's default no-operator-rule (forbid) applies.
+Feedback: No operator rule permits this.
+
+   => section-schema-error: in the rule "better" nothing has the relation "older"
+   plan "0.6": lint, then docs, then tests
+   the board steers as before
+
+7. Closed and opened again
+   plan "0.7": lint, then docs, then tests
+   and the choice of plan 0.5, from the journal:
+   lint on plan, before docs on plan and tests on plan, by cheap
+      from space/control/strategy, space/control/focus, space/control/handoff, space/control/rating
+      ("beats" "lint on plan" "docs on plan" "cheap")
+         by the rules first-difference, cheap-first
+         from ("expert" "docs on plan" "docs") ("expert" "lint on plan" "lint") ("strategy" 1 "cheap")
+      ("beats" "lint on plan" "tests on plan" "cheap")
+         by the rules first-difference, cheap-first
+         from ("expert" "lint on plan" "lint") ("expert" "tests on plan" "tests") ("strategy" 1 "cheap")
+
+Done.

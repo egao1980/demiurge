@@ -214,7 +214,10 @@
    #:revise
    #:abandon
    #:manifest-for-member
-   #:section-readable-p)
+   #:section-readable-p
+   #:why-ran
+   #:section-schema-error-reason
+   #:expert-entry-on-handoff)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

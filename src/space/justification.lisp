@@ -43,16 +43,18 @@ way does not get it.")
 
 (defun %write-metadata (space changes)
   "The metadata of the event of CHANGES, for the journal of SPACE: who this
-thread writes as, and the grounds it gave. NIL for the instance's own writes."
-  (let ((member (cdr (%writer space))))
-    (when member
-      (let ((change (first changes)))
-        (%metadata space (%member-name member)
-                   (and *grounds*
-                        (null (rest changes))
-                        (eq :write (blackboard-protocol:section-change-kind change))
-                        (string= (car *grounds*) (%change-name change))
-                        (cdr *grounds*)))))))
+thread writes as, and the grounds it gave. The instance's own writes have the
+grounds alone."
+  (let* ((member (cdr (%writer space)))
+         (change (first changes))
+         (grounds (and *grounds*
+                       (null (rest changes))
+                       (eq :write (blackboard-protocol:section-change-kind change))
+                       (string= (car *grounds*) (%change-name change))
+                       (cdr *grounds*))))
+    (if member
+        (%metadata space (%member-name member) grounds)
+        grounds)))
 
 (defun %current-event (space name)
   "The number of the event that wrote or removed the section NAME last, or NIL."
@@ -228,9 +230,11 @@ stale entries."
           (push (cons name (getf metadata :author)) authors)
           (when event
             (push (list :holds name event) facts)
-            (loop for (on then) in (%rests-on metadata)
-                  when then
-                    do (push (list :rests name on then) facts))))))
+            ;; the record of a choice says what was, and is not to be written again
+            (unless (eq :space/control/choice key)
+              (loop for (on then) in (%rests-on metadata)
+                    when then
+                      do (push (list :rests name on then) facts)))))))
     (loop with program = (logic-protocol:make-program :rules *stale-rules* :facts facts)
           for (nil name) in (logic-protocol:program-facts program :relation :stale)
           when (or (null author)

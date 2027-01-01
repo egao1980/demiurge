@@ -1,0 +1,7 @@
+(defpolicy operator ()
+  ;; the owner steers; nobody else may write space/control/*
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id workers-write :action write :resource "out/*" :when (role worker))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

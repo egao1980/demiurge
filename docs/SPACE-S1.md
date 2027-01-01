@@ -68,6 +68,7 @@ checked and kept on the space object; nothing is parsed and dropped.
 | | `rules` | `expert-entry-rules` | path relative to the space directory | kind `rules`: its rules file ([S5c](SPACE-S5C.md)) |
 | | `sections` | `expert-entry-sections` | keys of `[[section]]`s | kind `rules`: the sections it derives ([S5c](SPACE-S5C.md)) |
 | | `bundle` | `expert-entry-bundle` | string `"name@version"` | kind `agent`: the name finds the expert-domain |
+| | `on-handoff` | `expert-entry-on-handoff` | boolean | it runs only on a handoff ([S5d](SPACE-S5D.md)) |
 | | `harness` | `expert-entry-harness` | name of a `[[harness]]` | checked, kept (S4) |
 | `[[harness]]` | `name` (required) | `harness-entry-name` | string | kept (S4) |
 | | `kind` (required) | `harness-entry-kind` | keyword | kept (S4) |
@@ -92,7 +93,8 @@ Checks (each failure is a `space-manifest-error` with the path of the manifest):
 required keys present and of the right type; member kind is one of the four;
 `roles` is a list of strings; member and expert names are unique together; a
 `harness` reference names a `[[harness]]` entry; a schema name and a merge rule
-name are registered; a section key is not in the `space/` namespace; the
+name are registered; a section key is not in the `space/` namespace, except the
+control sections ([S5d](SPACE-S5D.md)); the
 operator rules file exists and has a default (section 5); `[space] name` is
 present; the directory has a `space.toml`.
 
@@ -157,7 +159,7 @@ Section keys are keywords with a namespace before the first `/`:
 
 | Namespace | Who writes |
 |---|---|
-| `space/` | the instance only (`:space/manifest`) |
+| `space/` | the instance only (`:space/manifest`); declared control sections: who the policy permits ([S5d](SPACE-S5D.md)) |
 | a declared key (`:plan`, `:collab/tasks`) | who the policy permits |
 | `member.<name>/` | that member, undeclared keys allowed |
 | `expert.<name>/` | that expert, undeclared keys allowed |
@@ -282,6 +284,7 @@ Facts in the request context:
 | `(namespace NS)` | read, write, when the key has a namespace |
 | `(declared)` | the section is declared (always, in an anonymous space) |
 | `(derived)` | the section is derived and the requester is not the expert that derives it ([S5a](SPACE-S5A.md)) |
+| `(control)` | the section is a declared control section ([S5d](SPACE-S5D.md)) |
 | `(own-namespace)` | the key is in `member.<name>/` or `expert.<name>/` of the requester |
 | `(tool)` | call |
 | `(granted)` | a `[[tool]]` entry names the catalogue and grants the operation (always, in an anonymous space) |
@@ -327,7 +330,7 @@ a named space a member with no role and no grant gets no tools.
 | `unknown-expert-kind` | `space-error` | `-kind -expert` | `skip-expert`: open without it |
 | `space-forbidden` | `space-error` | `-member -action -resource -decision -explanation` | |
 | `space-approval-required` | `space-forbidden` | the same | `approve`: go on; returns the ask decision |
-| `section-schema-error` | `space-error` | `-key -value -schema` | |
+| `section-schema-error` | `space-error` | `-key -value -schema`, `-reason` for a control section ([S5d](SPACE-S5D.md)) | |
 | `section-check-failed`, `section-check-stale` | `space-error` | [S5f](SPACE-S5F.md) | `revise`, `abandon` |
 | `section-check-required` | `space-error` | [S5f](SPACE-S5F.md) | |
 
@@ -426,7 +429,7 @@ gate at each tool call of an expert, ask on a tool call.
 - A sexp manifest: TOML is enough for S1.
 - Restoring the agenda on open: only sections and workspaces are replayed.
 - Persisting accepted policies: they live as long as the space object.
-- Starting harnesses: S4. A controller: S5d (the expert kinds `function` and `rules` are there: [S5a](SPACE-S5A.md), [S5c](SPACE-S5C.md)). Running apps: S6.
+- Starting harnesses: S4. Impasses: S5e. Running apps: S6.
 - Checking the bundle version: kept, not compared.
 - A background scheduler: `run-space` drains the agenda.
 - Operator rules as a raw Datalog `.dl` file: see Departures.
