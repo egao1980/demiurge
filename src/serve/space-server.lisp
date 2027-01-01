@@ -157,8 +157,18 @@ ALLOWED-HOSTS: names besides the loopback ones a request may use as Host."
 (defclass space-service ()
   ((server :initarg :server :reader space-service-server)
    (https :initarg :https :reader %service-https)
-   (host :initarg :host :reader %service-host))
+   (host :initarg :host :reader %service-host)
+   (wires :initarg :wires :reader %service-wires))
   (:documentation "Spaces served over HTTP (SERVE-SPACES)."))
+
+(defgeneric start-space-wire (wire spaces &key addresses tokens allowed-hosts)
+  (:documentation
+   "Serve SPACES over one more wire beside MCP; SERVE-SPACES calls it for each of its
+WIRES. ADDRESSES: where to listen. TOKENS: the alist from a token to a member's name, or
+NIL. ALLOWED-HOSTS: as in SERVE-SPACES. A method that signals leaves nothing running."))
+
+(defgeneric stop-space-wire (wire)
+  (:documentation "End what START-SPACE-WIRE began; nothing when WIRE does not serve."))
 
 (defun space-service-port (service)
   (http-server-protocol:server-port (first (%service-https service))))
@@ -182,7 +192,7 @@ ALLOWED-HOSTS: names besides the loopback ones a request may use as Host."
 
 (defun serve-spaces (spaces &key (host "127.0.0.1") hosts (port 8080) tokens allowed-hosts
                               (approval-timeout space:*approval-timeout*) (name "demiurge")
-                              tools)
+                              tools wires)
   "Serve SPACES (open spaces) over HTTP and let their experts work in the
 background. Returns a SPACE-SERVICE; STOP-SERVING-SPACES ends it.
 
@@ -191,7 +201,9 @@ asks. Without TOKENS everybody is the member \"local\", HOST has to be a
 loopback address, and nobody can answer an approval. PORT 0 picks a free one.
 HOSTS: more addresses to listen on, on the same port, as a LAN address next to
 the loopback one; the rule for HOST holds for each.
-TOOLS: functions from the SPACE-SERVER to a further MCP tool."
+TOOLS: functions from the SPACE-SERVER to a further MCP tool.
+WIRES: what serves the spaces on a port of its own, at the same addresses and for
+the same TOKENS, such as the apps (demiurge/console/wire). See START-SPACE-WIRE."
   (let ((spaces (if (listp spaces) spaces (list spaces)))
         (addresses (remove-duplicates (cons host hosts) :test #'string-equal :from-end t)))
     (%check-tokens spaces tokens)
@@ -202,6 +214,7 @@ TOOLS: functions from the SPACE-SERVER to a further MCP tool."
     (let* ((server (make-space-server spaces :member (if tokens nil "local") :name name
                                              :approval-timeout approval-timeout))
            (https '())
+           (started '())
            (service nil))
       (unwind-protect
            (progn
@@ -219,18 +232,25 @@ TOOLS: functions from the SPACE-SERVER to a further MCP tool."
                        https)
                  ;; a free port is the same one for all
                  (setf port (http-server-protocol:server-port (first https)))))
+             (dolist (wire wires)
+               (start-space-wire wire spaces :addresses addresses :tokens tokens
+                                             :allowed-hosts allowed-hosts)
+               (push wire started))
              (dolist (space spaces)
                (bb:start-scheduler (space:space-board space)))
              (setf service (make-instance 'space-service :server server :host host
-                                                         :https (reverse https))))
+                                                         :https (reverse https)
+                                                         :wires started)))
         (unless service
+          (mapc #'stop-space-wire started)
           (mapc #'http-server-protocol:stop https)
           (stop-space-server server)))
       service)))
 
 (defun stop-serving-spaces (service)
-  "Stop the HTTP server of SERVICE. The spaces stay open, and their experts go
-on until CLOSE-SPACE."
+  "Stop the HTTP server of SERVICE and its wires. The spaces stay open, and their
+experts go on until CLOSE-SPACE."
+  (mapc #'stop-space-wire (%service-wires service))
   (mapc #'http-server-protocol:stop (%service-https service))
   (stop-space-server (space-service-server service)))
 

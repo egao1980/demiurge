@@ -1,0 +1,54 @@
+# The demo space: two people and an agent ask why the build is slow. Each has a terminal
+# of their own, and not everybody may read everything.
+
+[space]
+name = "incident"
+description = "Why is the build slow?"
+
+[[app]]
+name = "console"
+program = "demiurge/console"
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "ada"
+kind = "person"
+roles = ["guest"]
+
+[[member]]
+name = "claude"
+kind = "agent"
+roles = ["guest"]
+
+[[section]]
+key = "report"
+schema = "string"
+level = "observation"
+
+[[section]]
+key = "timings"
+relation = "timing"
+fields = ["step", "seconds"]
+level = "observation"
+
+[[section]]
+key = "cause"
+schema = "string"
+level = "hypothesis"
+
+# For the owner only.
+[[section]]
+key = "customer"
+schema = "string"
+
+# A guest has to ask before it writes this.
+[[section]]
+key = "release"
+schema = "string"
+
+[policy]
+rules = "rules/space.policy"

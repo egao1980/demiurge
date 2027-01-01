@@ -23,6 +23,16 @@ name = \"claude\"
 kind = \"agent\"
 roles = [\"agent\"]
 
+# The name a run has for its own display: never the name of a view on the wire.
+[[member]]
+name = \"user\"
+kind = \"person\"
+roles = [\"owner\"]
+
+[[app]]
+name = \"console\"
+program = \"demiurge/console\"
+
 [[section]]
 key = \"report\"
 schema = \"string\"

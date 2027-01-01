@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -53,7 +53,7 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -141,7 +141,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -157,7 +157,7 @@
                (:file "cycle")))
 
 (defsystem "demiurge/observe"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -172,7 +172,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -207,7 +207,7 @@
                (:file "space-server")))
 
 (defsystem "demiurge/collab"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -231,7 +231,7 @@
                (:file "bids")))
 
 (defsystem "demiurge/collab-server"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "One space with the collab records as its sections, served as a program: what scripts/collab.* of a workspace start"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -256,7 +256,7 @@
                (:file "command")))
 
 (defsystem "demiurge/console"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "The console: a ui-protocol program over a space, for a person and the agents beside them"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -281,7 +281,7 @@
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "The console of a space in this terminal"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -291,8 +291,30 @@
   :pathname "src/console"
   :components ((:file "terminal")))
 
+(defsystem "demiurge/console/wire"
+  :version "0.24.0"
+  :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge/console"
+               "demiurge/serve"
+               (:version "ui-wire" "0.16.0")
+               "ui-wire/ws"
+               (:version "ui-protocol" "0.29.1")
+               "ui-protocol/headless"
+               (:version "secrets-protocol" "0.4.0")
+               "encoding-protocol"
+               "policy-protocol"
+               "http-server-protocol"
+               (:version "http-server-backend-hunchentoot" "0.12.1")
+               "log-protocol"
+               "quri"
+               "bordeaux-threads")
+  :pathname "src/console"
+  :components ((:file "wire")))
+
 (defsystem "demiurge/ingest"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -312,7 +334,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -339,7 +361,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/bundle"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -367,7 +389,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.23.0"
+  :version "0.24.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -518,11 +540,18 @@
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "demiurge/console/tests"
-  :description "Tests of slice S6 (docs/SPACE-S6.md): the console over a space"
+  :description "Tests of slice S6 (docs/SPACE-S6.md): the console over a space, and over ui-wire"
   :depends-on ("demiurge/console"
                "demiurge/console/terminal"
+               "demiurge/console/wire"
+               "demiurge/serve"
+               "ui-wire/ws"
                "ui-protocol/headless"
+               "ui-backend-tui/wire"
                "tui-protocol"
+               ;; a terminal in memory
+               (:version "tui-backend-terminal" "0.2.0")
+               (:version "terminal-backend-lisp" "0.2.2")
                "blackboard-protocol"
                "policy-protocol"
                "bordeaux-threads"
@@ -537,7 +566,8 @@
   :pathname "tests/console"
   :components ((:file "package")
                (:file "fixture")
-               (:file "console-test"))
+               (:file "console-test")
+               (:file "wire-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

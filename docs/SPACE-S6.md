@@ -2,7 +2,8 @@
 
 Queue item: egao1980/demiurge#49. Design: [SPACES.md](SPACES.md), sections 7
 and 11. Since demiurge 0.17.0. Systems `demiurge/console` and
-`demiurge/console/terminal`.
+`demiurge/console/terminal`, and since 0.24.0 `demiurge/console/wire`
+([Over the wire](#over-the-wire), egao1980/demiurge#105).
 
 The console is the first app: a `ui-protocol` program whose model is a
 projection of the sections of a space. A person works in it, and an agent is one
@@ -84,7 +85,7 @@ comes from:
 | anybody else | none: refused, `:not-a-member` |
 
 - The host gives a view its principal when it attaches it. Do not give one the
-  name `user`.
+  name `user`. Over the wire this is done for you, below.
 - **Everybody who looks at the run sees what its member may read.** So
   `run-console` lets no agent in (`:agent-access :none`) until you say `:read`,
   `:act` or a policy.
@@ -92,6 +93,104 @@ comes from:
   `:ran` when the command was started. What the space said is in the line at the
   foot of the window, `("main" "notice")`, and a write the policy asks about
   waits under Requests.
+
+## The `[[app]]` entry
+
+```toml
+[[app]]
+name = "console"              # what it is called here
+program = "demiurge/console"  # what it runs
+```
+
+```lisp
+(demiurge/console:run-app space "console" "owner" :backend backend)
+(demiurge/console/terminal:run-terminal-app space "console" "owner")
+```
+
+- `program` is a name somebody registered, as the functions of experts and checkers
+  are: `(space:register-app-program NAME FUNCTION)`. FUNCTION gets the open space and
+  the name of a member, and returns a `ui-protocol` program that shows what this
+  member may read, and a function to call when it is shown no more, or NIL.
+  `demiurge/console` registers itself when it is loaded. Nothing is loaded because a
+  manifest names it.
+- `space:make-app` makes the program. No such entry is `unknown-app`, a program nobody
+  registered is `unknown-app-program`.
+
+## Over the wire
+
+`demiurge/console/wire` serves the apps of a space to terminals, pages and agents on
+other machines, over [ui-wire](https://github.com/egao1980/ui-wire) on a WebSocket.
+
+```lisp
+(asdf:load-system "demiurge/console/wire")
+(defvar *apps* (demiurge/console/wire:make-app-wire :port 8081))
+(demiurge/serve:serve-spaces space :port 8080 :tokens '(("<token 1>" . "owner")) :wires (list *apps*))
+(demiurge/console/wire:app-url *apps* space "owner")
+;; => "ws://127.0.0.1:8081/apps/incident/console/owner"
+```
+
+A second terminal, in another Lisp (systems `ui-backend-tui/wire`, `ui-wire/ws`,
+`tui-backend-tty`). Ctrl+q leaves, the run goes on:
+
+```lisp
+(ui-backend-tui/wire:run-ui-tui-view
+ (ui-backend-tui/wire:make-ui-tui-view
+  (ui-wire:make-wire-view :class :text :reports t :token "<token 1>")
+  (ui-wire.ws:wire-dial "ws://127.0.0.1:8081/apps/incident/console/owner")
+  :backend (ui-backend-tui:make-ui-tui-backend :terminal (tui-backend-tty:make-tty-backend))))
+```
+
+Demo with its film: [demos/console-wire](../demos/console-wire/README.md).
+
+### Who is let in
+
+- **The address names a member, the token proves it.** A view says its token in its
+  hello: a token of `serve-spaces` that is this member's, or the credential of a
+  pairing. Anything else a view says about itself is not looked at.
+- **No token, no access**, on loopback too. Without `:tokens` MCP has the member
+  `local`; an app has nobody but who is paired.
+- A view has the principal `(:person NAME)` or `(:agent NAME)`, by the kind of the
+  member. A member called `user` is not let in: that is the name of the display's own
+  person.
+- **One run for each member and app.** All views of a member share it, with its tab and
+  its open entry. No view of another member is ever on it, so nobody is sent what
+  their member may not read.
+- **Agents are kept out** until `:agent-access` says `:read`, `:act` or a policy. Then
+  an agent has a run of its own. It types its commands into the palette
+  (`write-entry "cause" "..."`), since no form opens for an agent. What is for a
+  person stays so.
+- Who is not let in is told the same, whether the token is wrong, the member has no
+  access, or there is no such member, app or space.
+- An `[[expert]]` works inside the instance. It is no `[[member]]`, so it is not let in.
+
+### Pairing
+
+```lisp
+(demiurge/console/wire:pair-member *apps* space "ada")
+;; => "K7QX-2M9D", the time it dies, and the address to dial
+(ui-wire:make-wire-view :class :text :reports t :pairing "K7QX-2M9D")   ; at the other end
+(demiurge/console/wire:unpair-member *apps* space "ada")                ; => how many it ended
+```
+
+The code works once, for 120 seconds. The view is given a credential of its own, which
+ends after thirty days, with `unpair-member`, or with the service. Views with a token of
+`serve-spaces` are not touched by `unpair-member`.
+
+### The server
+
+- It has a port of its own, `:port` (0, a free one), at the addresses of `serve-spaces`:
+  the server of `/mcp` takes no upgrade to a WebSocket.
+- **It speaks cleartext.** With an address that is not loopback `apps-in-clear` is
+  signalled before anything is bound. The restart `continue` serves all the same, for a
+  network you trust or a proxy with TLS in front. Name the proxy in `:hosts`.
+- A request that names another host, or that comes from a page of another origin, gets
+  a 403. `:origins` lets pages in.
+- A view whose link dropped may come back for `:away-timeout` seconds (600).
+- Closing the window (`:close`) ends the run of this member. The next view gets a new
+  one. An error of the program costs the message it came from.
+- `stop-serving-spaces` ends the apps too.
+- Another wire is a class with methods on `serve:start-space-wire` and
+  `serve:stop-space-wire`.
 
 ## Rejecting a conclusion
 
@@ -109,14 +208,15 @@ these cases, and their trial by `demiurge/improve`.
 ## Conditions
 
 `console-error`, and below it `not-a-member` (restart `use-value`: another name),
-`cannot-reject` and `unreadable-value`.
+`cannot-reject` and `unreadable-value`. Of the wire: `apps-in-clear`, a `serve-error`
+(restart `continue`).
 
 ## Not here
 
 - The queue: no catalogue of its operations exists yet. The records of `collab`
   are shown as the entries they are.
-- A second terminal or a page over `ui-wire`, and opening the console from
-  `[[app]]`: #105. From the command line: #82.
+- Opening a space by its name from the command line: #82.
+- A page that shows the console in a browser. The wire for it is here.
 - Working an impasse: #101 has the operations. Typed questions as forms: #79.
 - Refusing a stale write: #80.
 - The notice of a closed space comes with the next command, not by itself.

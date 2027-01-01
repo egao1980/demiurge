@@ -76,7 +76,9 @@
    #:space-service
    #:space-service-server
    #:space-service-port
-   #:space-service-url)
+   #:space-service-url
+   #:start-space-wire
+   #:stop-space-wire)
   (:documentation
    "Clack + wire adapters: MCP / A2A / AG-UI over an expert-domain."))
 

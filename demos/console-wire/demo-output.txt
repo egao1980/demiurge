@@ -1,0 +1,414 @@
+
+1. The instance serves the console of a space. The owner's terminal attaches with a token
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause      (empty)                                      │
+   | custom…  ● entered  own…  Initech waits for the r…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+2. Ada has no token. The owner pairs her, and she types the code. Her view says it is the owner: nobody looks at that. She is ada, and she is not told that there is an entry customer
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause      (empty)                                      │
+   | custom…  ● entered  own…  Initech waits for the r…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+   ada:
+   |Space incident
+   |incident: Why is the build slow?   You are ada.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause      (empty)                                      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+3. Ada clicks an entry and writes. What she has open is on her terminal only
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause      (empty)                                      │
+   | custom…  ● entered  own…  Initech waits for the r…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+   ada:
+   |Space incident
+   |incident: Why is the build slow?   You are ada.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │cause
+   | Entry    Origin     By    Value                     No… │(empty)
+   | cause      (empty)                                      │[ Close ]
+   | release    (empty)                                      │
+   | rep┌─Write...─────────────────────────────────────────────────────────────────────────────┐
+   | tim│Value: The tests run one by one.                                                      │
+   |    │Its value                                                                             │
+   |    │[ Run ]                                                                               │
+   |    │[ Cancel ]                                                                            │
+   |    └──────────────────────────────────────────────────────────────────────────────────────┘
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+4. The gate lets ada conclude. The owner sees it, and whose it is
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause    ● entered  ada   The tests run one by on…      │
+   | custom…  ● entered  own…  Initech waits for the r…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+   ada:
+   |Space incident
+   |incident: Why is the build slow?   You are ada.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │cause
+   | Entry    Origin     By    Value                     No… │(entered by ada)
+   | cause    ● entered  ada   The tests run one by on…      │Level: hypothesis.
+   | release    (empty)                                      │The tests run one by one.
+   | report   ● entered  own…  The build takes two min…      │[ Close ]
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |ada writes cause
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Write an entry
+
+5. Ada may not write the report. The policy of the space decides, as for every other wire
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause    ● entered  ada   The tests run one by on…      │
+   | custom…  ● entered  own…  Initech waits for the r…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+   ada:
+   |Space incident
+   |incident: Why is the build slow?   You are ada.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │report
+   | Entry    Origin     By    Value                     No… │(entered by owner)
+   | cause    ● entered  ada   The tests run one by on…      │Level: observation.
+   | release    (empty)                                      │The build takes two minutes.
+   | report   ● entered  own…  The build takes two min…      │[ Close ]
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |ada writes report: refused. "ada" may not write "report" in space "incident".
+   |Decision: forbid.
+   |Deciding layer: operator.
+   |No rule decided; the layer's default no-operator-rule (forbid) applies.
+   |Feedback: No operator rule permits this.
+   |
+   |
+   |
+   |
+   |
+   |Write an entry
+
+6. The owner's second terminal is on the same run: a click in one shows in both. Ada has another run
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Member                                                  │
+   | owner   looks at this console                           │
+   | ada                                                     │
+   | claude                                                  │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+   owner, a second terminal:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Member                                                  │
+   | owner   looks at this console                           │
+   | ada                                                     │
+   | claude                                                  │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+7. Who is not let in
+
+   no token                                         refused. token: not accepted
+   no token, says it is the owner                   refused. token: not accepted
+   a wrong token                                    refused. token: not accepted
+   ada's credential at the owner's address          refused. token: not accepted
+   the token of claude: agents are kept out         refused. token: not accepted
+   somebody who is no member                        refused. token: not accepted
+   the code again                                   refused. pairing: the code is not accepted
+
+8. The owner takes the pairing back. Ada's terminal ends by itself
+
+   ada's link: detached
+
+9. Served again, with :agent-access :act. Now claude has a run too, and types a command line
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause    ● entered  ada   The tests run one by on…      │
+   | custom…  ● entered  own…  Initech waits for the r…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |How was it concluded: what it was made from and who says so
+
+   claude:
+   |Space incident
+   |incident: Why is the build slow?   You are claude.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause    ● entered  ada   The tests run one by on…      │
+   | release    (empty)                                      │
+   | rep┌─Commands─────────────────────────────────────────────────────────────────────────────┐
+   | tim│Command: write-entry "release" "0.22.0"                                               │
+   |    │Commands:                                                                             │
+   |    │  Write...  Write an entry                                                            │
+   |    └──────────────────────────────────────────────────────────────────────────────────────┘
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+10. The policy asks. Claude's command waits for a person, and claude is none
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.   Waiting for an answer: 1.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests (1)   Members                │Click an entry to see it.
+   |[ #1 ] claude asks to write release: [ Approve ] [ Deny ]│
+   |       (:WRITE "0.22.0")                                 │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+   claude:
+   |Space incident
+   |incident: Why is the build slow?   You are claude.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry    Origin     By    Value                     No… │
+   | cause    ● entered  ada   The tests run one by on…      │
+   | release    (empty)                                      │
+   | report   ● entered  own…  The build takes two min…      │
+   | timings  ● entered  own…  ((:step "compile" :seco…      │
+   |claude writes release ...
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+11. The owner approves
+
+   owner:
+   |Space incident
+   |incident: Why is the build slow?   You are owner.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry   Origin    By    Value                   Note    │
+   | cause   ● enter…  ada   The tests run one by …          │
+   | custo…  ● enter…  own…  Initech waits for the…          │
+   | relea…  ? asser…  cla…  0.22.0                  assump… │
+   | report  ● enter…  own…  The build takes two m…          │
+   | timin…  ● enter…  own…  ((:step "compile" :se…          │
+   |owner approve request 1
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+   claude:
+   |Space incident
+   |incident: Why is the build slow?   You are claude.
+   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
+   | Board   Control   Requests   Members                    │Click an entry to see it.
+   | Entry  Origin    By    Value                   Note     │
+   | cause  ● enter…  ada   The tests run one by …           │
+   | rele…  ? asser…  cla…  0.22.0                  assumpt… │
+   | repo…  ● enter…  own…  The build takes two m…           │
+   | timi…  ● enter…  own…  ((:step "compile" :se…           │
+   |claude writes release
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+12. The tokens would be readable on a network, so that is asked first
+
+   apps-in-clear: The apps would be served without TLS on 192.0.2.1, where others can read the tokens and what is shown.
+   restart continue: Serve them in clear, as behind a proxy that has TLS.
+   Nobody took it, so nothing listens.
+
+Done.

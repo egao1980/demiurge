@@ -237,7 +237,14 @@
    #:expert-entry-reason
    #:expert-entry-accept
    #:expert-entry-backend
-   #:expert-entry-budget)
+   #:expert-entry-budget
+   #:register-app-program
+   #:find-app-program
+   #:make-app
+   #:unknown-app
+   #:unknown-app-name
+   #:unknown-app-program
+   #:unknown-app-program-name)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

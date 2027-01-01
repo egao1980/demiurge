@@ -77,7 +77,7 @@ checked and kept on the space object; nothing is parsed and dropped.
 | `[[tool]]` | `catalogue` (required) | `tool-entry-catalogue` | string | first segment of a tool name |
 | | `grants` | `tool-entry-grants` | list of operation names, `:all` when the key is absent | the `(granted)` fact |
 | `[[app]]` | `name` (required) | `app-entry-name` | string | kept (S6) |
-| | `program` (required) | `app-entry-program` | string | kept (S6); nothing is run |
+| | `program` (required) | `app-entry-program` | string | kept; [SPACE-S6.md](SPACE-S6.md) runs it |
 | `[policy]` | `rules` | `space-policy-rules` | path relative to the space directory | operator layer |
 
 Space readers: `space-name space-description space-directory space-members
