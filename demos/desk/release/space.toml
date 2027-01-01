@@ -1,0 +1,290 @@
+# The release desk of a small library, textkit: two agents, an owner and the experts of
+# the space get version 1.4.0 out. Every part of docs/SPACES.md works on this one board.
+
+[space]
+name = "textkit-1.4"
+description = "Get textkit 1.4.0 out of the door."
+
+# --- who
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude-win"
+kind = "agent"
+roles = ["agent", "solver"]
+
+[[member]]
+name = "claude-mac"
+kind = "agent"
+roles = ["agent"]
+
+# Somebody without a role: sees the manifest and nothing else.
+[[member]]
+name = "visitor"
+kind = "person"
+
+# Keeps the records of the tool collab.
+[[member]]
+name = "collab"
+kind = "service"
+roles = ["collab"]
+
+[[app]]
+name = "console"
+program = "demiurge/console"
+
+# --- what comes in
+
+[[section]]
+key = "reports"
+relation = "report"
+fields = ["job", "platform", "outcome", "why"]
+level = "observation"
+
+[[section]]
+key = "log"
+schema = "string"
+level = "observation"
+
+# --- what follows from it, without a model
+
+[[section]]
+key = "status"
+schema = "string"
+
+[[expert]]
+name = "counter"
+kind = "function"
+roles = ["worker"]
+function = "desk-count"
+watch = ["reports"]
+section = "status"
+
+[[section]]
+key = "verdicts"
+relation = "verdict"
+fields = ["job", "action"]
+level = "conclusion"
+
+[[expert]]
+name = "triage"
+kind = "rules"
+roles = ["worker"]
+rules = "rules/triage.dl"
+watch = ["reports"]
+sections = ["verdicts"]
+
+[[section]]
+key = "slots"
+relation = "slot"
+
+[[section]]
+key = "schedule"
+relation = "at"
+fields = ["job", "slot"]
+
+[[section]]
+key = "schedule/conflict"
+relation = "conflict"
+fields = ["reason", "constraint"]
+
+[[expert]]
+name = "planner"
+kind = "constraints"
+roles = ["worker"]
+rules = "rules/schedule.dl"
+watch = ["verdicts", "slots"]
+sections = ["schedule"]
+reason = "schedule/conflict"
+
+[[section]]
+key = "machines"
+relation = "machine"
+fields = ["name", "price", "speed", "hours"]
+
+[[section]]
+key = "tests"
+relation = "tests"
+
+[[section]]
+key = "rent"
+relation = "rent"
+fields = ["machine", "hours"]
+
+[[section]]
+key = "cost"
+relation = "cost"
+
+[[expert]]
+name = "buyer"
+kind = "optimize"
+roles = ["worker"]
+rules = "rules/machines.dl"
+watch = ["machines", "tests"]
+sections = ["rent", "cost"]
+
+# --- work that is shared: the tool collab, and an expert that bids
+
+[[tool]]
+catalogue = "collab"
+
+[[section]]
+key = "collab/hosts"
+
+[[section]]
+key = "collab/lanes"
+
+[[section]]
+key = "collab/reservations"
+
+[[section]]
+key = "collab/board"
+
+[[section]]
+key = "collab/tasks"
+relation = "task"
+fields = ["id", "state", "what"]
+
+[[section]]
+key = "farm/prices"
+relation = "price"
+fields = ["what", "cost", "seconds"]
+
+[[section]]
+key = "farm/bids"
+relation = "bid"
+fields = ["task", "cost", "within", "host"]
+
+[[expert]]
+name = "farm"
+kind = "rules"
+roles = ["worker", "bidder"]
+rules = "rules/bids.dl"
+watch = ["collab/tasks", "farm/prices"]
+sections = ["farm/bids"]
+
+# --- control: what runs next, and what to do when nobody can go on
+
+[[section]]
+key = "space/control/strategy"
+
+[[section]]
+key = "space/control/rating"
+
+[[section]]
+key = "space/control/focus"
+
+[[section]]
+key = "space/control/handoff"
+
+[[section]]
+key = "space/control/goal"
+
+[[section]]
+key = "space/impasse"
+
+# Why the Windows job fails. What a model says must be in the log.
+[[section]]
+key = "cause"
+schema = "string"
+level = "hypothesis"
+checkers = ["evidence"]
+
+[[checker]]
+name = "evidence"
+function = "desk-in-the-log"
+watch = ["log"]
+
+# A model in a process of its own, asked when nothing else helps.
+[[harness]]
+name = "child"
+kind = "acp"
+command = ["@CHILD@"]          # desk.lisp puts the command of child.lisp here
+
+[[section]]
+key = "case-file"
+
+[[expert]]
+name = "detective"
+kind = "agent"
+roles = ["detective"]
+harness = "child"
+on-impasse = true
+
+[[tool]]
+catalogue = "fs"
+grants = ["read_text_file"]
+
+# --- the release notes
+
+[[harness]]
+name = "native"
+kind = "native"
+
+[[section]]
+key = "brief"
+schema = "string"
+
+[[section]]
+key = "notes"
+schema = "string"
+checkers = ["says-the-cause"]
+
+[[checker]]
+name = "says-the-cause"
+function = "desk-says-the-cause"
+watch = ["cause"]
+
+[[expert]]
+name = "writer"
+kind = "agent"
+roles = ["writer"]
+harness = "native"
+on-handoff = true
+
+[[tool]]
+catalogue = "library"
+grants = ["changes"]
+
+# --- memory
+
+[[section]]
+key = "memory/project"
+schema = "string"
+limit = 80
+
+[[section]]
+key = "memory/chronicle"
+
+[[section]]
+key = "memory/summary"
+limit = 200
+
+[[expert]]
+name = "scribe"
+kind = "reflection"
+roles = ["scribe"]
+watch = ["cause", "notes", "memory/chronicle"]
+section = "memory/summary"
+bundle = "scribe"
+
+# --- learning
+
+[[section]]
+key = "rejections"
+
+[[section]]
+key = "space/lesson"
+
+# --- the release itself: an agent has to ask
+
+[[section]]
+key = "release"
+schema = "string"
+
+[policy]
+rules = "rules/space.policy"

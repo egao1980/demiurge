@@ -1,0 +1,126 @@
+
+1. The owner opens the release desk and sits down at a console
+   [manifest (S1), served over MCP (S2), console over ui-wire (S6)]
+     textkit-1.4: Get textkit 1.4.0 out of the door.
+     members: owner, claude-win, claude-mac, visitor, collab
+     experts: counter, triage, planner, buyer, farm, detective, writer, scribe
+
+2. A visitor has no role: no rule lets it read, so it may not
+   [the gate (S1), fails closed]
+     visitor: space op=read key=status => "visitor" may not read "status" in space "textkit-1.4". Decision: forbid. Deciding layer: instance. No rule decided; the layer's default no-role (forbid) applies.
+
+3. All experts want to start and nothing says who is first: a tie. The owner writes a strategy
+   [control board (S5d), impasse (S5e)]
+     No rule of the control board prefers one of "buyer", "collab-bids/farm/bids on farm/bids", "farm", "planner", "scribe", "triage".
+     impasse 1 is dissolved now
+
+4. The agent on the Windows machine reports four jobs of the release candidate
+   [claude-win, over the MCP tool space (S2)]
+     reports: unit-linux passed, unit-windows failed, unit-mac failed, docs failed
+
+5. No model is asked: one counts, one decides what to do, one plans, one rents machines
+   [experts of kind function (S5a), rules (S5c), constraints and optimize (S12)]
+     status: 1 of 4 jobs passed
+     verdicts: retry unit-mac, fix unit-windows
+     schedule: unit-mac on tuesday, unit-windows on monday
+     rent: big for 2 h, small for 2/5 h; cost 54/5
+
+6. How was that concluded? The owner clicks on it
+   [origin and justification (S5b), in the console (S6)]
+     verdicts: derived by triage, from reports
+     schedule: derived by planner, from verdicts, slots
+
+7. claude-mac wants more time and writes the calendar itself, in three ways. One rule answers all
+   [the gate (S1), the tool space (S2), the console over the wire (S6)]
+     in Lisp:        Decision: forbid. Deciding layer: operator. No rule decided; the layer's default no-operator-rule (forbid) applies. Feedback: No operator rule permits this.
+     over MCP:       Decision: forbid. Deciding layer: operator. No rule decided; the layer's default no-operator-rule (forbid) applies. Feedback: No operator rule permits this.
+     in the console: claude-mac writes slots: refused. "claude-mac" may not write "slots" in space "textkit-1.4".
+
+8. The fix is offered to whoever does it best. The build farm is an expert: its rule bids
+   [collab on the space (S3, S7), bids (S10)]
+     collab/tasks: fix split-path, bidding
+     farm/bids: ((:task 1 :cost 9 :within 600 :host "farm-1"))
+
+9. Two agents bid too. The cheapest has too few cores, so the rule gives it to the next
+   [collab, the rule that awards (S10)]
+     bids: farm 9, claude-mac 1, claude-win 3
+     awarded to claude-win
+
+10. The owner wants to know why it failed, and no expert can say. A model in another process is asked. It reads the log and guesses; the checker does not find that in the log
+   [impasse (S5e), an ACP child (S4), its tool call (S5g), the checker (S5f)]
+     Nothing gives "cause". No expert keeps it.
+     failed: The checker "evidence" refused "cause": "the log does not say \"the network was slow\"".
+
+11. claude-win works it out beside the board, and the checked answer is merged
+   [the workspace of the impasse (S5e)]
+     cause: a backslash is not taken as a separator
+     impasse 2 is resolved
+
+12. The owner hands over to the writer, a model with a script. It looks up what is new and drafts, and forgets what was broken
+   [handoff (S5d), a native harness turn (S4), its tool call (S5g), the checker (S5f)]
+     proposed by writer: textkit 1.4.0: split-path, and a faster search.
+     refused: (:missing "a backslash is not taken as a separator")
+
+13. claude-mac tries, is refused with the same counterexample, and says it the second time
+   [claude-mac, over MCP (S2), the same checker (S5f)]
+     notes: textkit 1.4.0: split-path, a faster search. Fixed: a backslash is not taken as a separator.
+     notes: asserted by claude-mac
+     checks: (("says-the-cause" :accepted))
+
+14. The agents keep a block of notes, the turns of the writer are on the board, and a reflection expert condenses it all
+   [memory: a block, the chronicle, the scribe (S9)]
+     memory/project: Notes are short.
+     memory/chronicle/writer/2: textkit 1.4.0: split-path, and a faster search.
+     memory/summary: 1.4.0: a backslash was no separator on Windows; notes written.
+     memory/summary: asserted by scribe, from cause, notes, memory/chronicle/writer/1, memory/chronicle/writer/2
+
+15. The desk is closed for the night and opened from its journal. Everything is there, and no model is asked again
+   [the journal (S1), receipts (S4), recorded tool calls (S5g)]
+     24 entries, 4 impasses, 8 turns, 5 tool calls: as before
+
+16. The writer is handed the job again. What it looked up yesterday is answered from the record
+   [replay (S5g) under a harness turn (S4)]
+     library/changes ran 0 times more
+     notes, by writer: textkit 1.4.0: split-path, and a faster search. Fixed: a backslash is not taken as a separator.
+
+17. Triage has nothing to say on the docs job. The owner says what is missing, and that is a case now
+   [a correction, in the console (S6, S11)]
+     correction/1: The docs job ran out of memory.
+
+18. claude-win proposes a rule and tries it on the cases. It may not accept it
+   [a lesson over MCP (S2, S11)]
+     (rule memory (:verdict ?job "more-memory") :- (:report ?job ?platform "failed" "oom"))
+     trial: passed
+
+19. The owner accepts it. Triage has its verdict, and now there are more jobs than slots: the plan is withdrawn, with the reason
+   [the lesson in force: rules (S5c) feed constraints (S12)]
+     verdicts: more-memory docs, retry unit-mac, fix unit-windows
+     schedule: none
+     schedule/conflict: 9 reasons, the first: conflict one-slot (("verdict" "docs" "more-memory"))
+
+20. A third slot, and the plan is back. Then the fix is in and two jobs pass: what was concluded from their failure goes
+   [retraction (S5c) through the chain (S5a, S12)]
+     before: docs on wednesday, unit-mac on tuesday, unit-windows on monday
+     status: 3 of 4 jobs passed
+     verdicts: more-memory docs
+     schedule: docs on wednesday
+
+21. claude-win wants to release. The policy asks a person, so its call waits
+   [an approval (S2), in the console (S6)]
+     [ #1 ] claude-win asks to write release: (:WRITE "textkit 1.4.0 is   [ Approve ] [ Deny ]
+
+22. The owner approves, and the call of claude-win ends
+   [the gate (S1)]
+     release: asserted by claude-win
+     release: textkit 1.4.0 is out
+
+23. The desk is opened a last time. This is who did what
+   [the journal, once more]
+     no model: status: computed by counter, from reports; verdicts: derived by triage, from reports; schedule: derived by planner, from verdicts, slots; rent: derived by buyer, from machines, tests; cost: derived by buyer, from machines, tests
+     checked: notes: asserted by writer
+     learned: space/lesson/1, by claude-win, accepted by owner
+     models asked: detective, detective, scribe, writer, scribe, detective, detective, scribe, writer, writer, scribe
+     tools run: fs/read_text_file, fs/read_text_file, library/changes, fs/read_text_file, fs/read_text_file
+     a console in this process says the same: release                       ? assert…  claude-w…  textkit 1.4.0 is out      assumpti…
+
+Done.

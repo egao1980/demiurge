@@ -1,0 +1,40 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+
+  ;; the two agents
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id agents-report :action write :resource "reports" :when (role agent))
+  (permit :id agents-log :action write :resource "log" :when (role agent))
+  (permit :id agents-draft :action write :resource "notes" :when (role agent))
+  (permit :id agents-remember :action write :resource "memory/project" :when (role agent))
+  (permit :id agents-collab :action call :resource "collab/*" :when (role agent))
+  (permit :id agents-propose :action propose :resource "space/learned/*" :when (role agent))
+  (permit :id agents-try :action trial :resource "space/learned/*" :when (role agent))
+  (ask :id a-person-releases :action write :resource "release" :when (role agent)
+       :feedback "A person releases.")
+
+  ;; who works on an impasse, and what may come out of it
+  (permit :id solvers-work :action work :resource "space/impasse/*"
+          :when (or (role solver) (role detective)))
+  (permit :id solvers-explain :action write :resource "cause"
+          :when (or (role solver) (role detective)))
+
+  ;; the experts that need no model
+  (permit :id workers-read :action read :when (role worker))
+  (permit :id workers-write :action write :when (role worker))
+  (permit :id bidders-bid :action call :resource "collab/task-bid" :when (role bidder))
+
+  ;; the experts that ask one
+  (permit :id detective-reads :action read :when (role detective))
+  (permit :id detective-opens-files :action call :resource "fs/*" :when (role detective))
+  (permit :id writer-reads :action read :when (role writer))
+  (permit :id writer-drafts :action write :resource "notes" :when (role writer))
+  (permit :id writer-remembers :action write :resource "memory/chronicle/*" :when (role writer))
+  (permit :id writer-looks-up :action call :resource "library/*" :when (role writer))
+  (permit :id scribe-reads :action read :when (role scribe))
+  (permit :id scribe-keeps :action write :resource "memory/summary" :when (role scribe))
+
+  (permit :id collab-shows-its-records :action write :resource "collab/*" :when (role collab))
+  (permit :id collab-keeps-its-records :action write :resource "member.collab/*" :when (role collab))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

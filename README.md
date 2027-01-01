@@ -90,6 +90,8 @@ sections an expert may write.
 `blackboard-protocol`. Design: [docs/SPACES.md](docs/SPACES.md). What is built
 (slice S1) and what is not yet: [docs/SPACE-S1.md](docs/SPACE-S1.md).
 Runnable demo with its transcript: [demos/space](demos/space/README.md).
+All parts below on one space, doing one job, as a story and a film:
+[demos/desk](demos/desk/README.md).
 
 An expert can run through a native agent or an ACP child process.
 Each turn records its projected context in the space journal. See the

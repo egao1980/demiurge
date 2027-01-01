@@ -1,0 +1,5 @@
+make[1]: textkit 1.4.0-rc1 on windows
+test split-path ... FAILED
+  expected ("src" "a.txt"), got ("src\\a.txt")
+  a backslash is not taken as a separator
+1 of 212 tests failed
