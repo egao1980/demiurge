@@ -282,7 +282,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
 | S9 | #54 | memory blocks and the reflection expert (section 11) | S5c | open, unblocked |
 | S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
-| S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.24.0 |
+| S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.26.0 |
 | S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |
 | later | | `revision-protocol` history, A2A between spaces, a space as an OCI bundle, agent-policy P4 | | |
 
