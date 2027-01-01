@@ -1,6 +1,6 @@
 # Impasses and subgoal workspaces, slice S5e
 
-Queue item: egao1980/demiurge#63. Design: [SPACES.md](SPACES.md), sections 5
+Since demiurge 0.15.0. Queue item: egao1980/demiurge#63. Design: [SPACES.md](SPACES.md), sections 5
 and 11. Built on [SPACE-S5D.md](SPACE-S5D.md) and [SPACE-S5F.md](SPACE-S5F.md).
 
 When the experts cannot go on by themselves, the instance writes an **impasse**:
@@ -67,7 +67,8 @@ first. It asks no gate.
 
 - **One impasse, not a loop.** As long as it is open, the same one is not written
   again. A tie among some of the activations of an open one is the same tie, until
-  an entry of the control board changes.
+  an entry of the control board changes. So an answer that puts one of three
+  first leaves the other two tied, and that is a new impasse.
 - An answer that was merged and settled nothing opens the same impasse again. That
   attempt is in `:failed`.
 
@@ -141,3 +142,5 @@ and open.
 - Asking an agent again with the counterexample: #92.
 - A goal that is there and stale ([S5c](SPACE-S5C.md)) counts as reached.
 - A rule proposed from a resolved impasse: S11.
+
+Demo: [demos/impasse](../demos/impasse/README.md).

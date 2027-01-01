@@ -64,7 +64,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.14.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.15.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -145,6 +145,15 @@ rules over the sections `space/control/strategy`, `focus`, `handoff` and
 says why an expert ran when it did. An agent expert can wait for a handoff
 (`on-handoff`). Slice S5d: [docs/SPACE-S5D.md](docs/SPACE-S5D.md), demo:
 [demos/control](demos/control/README.md).
+
+What the experts cannot settle is an **impasse**: a tie, a goal nothing gives, or a
+refused proposal nobody revised. With a section `space/impasse` in the manifest the
+space writes down what was wanted, what was tried and why nothing applies. It is
+worked in a workspace of its own (`space:impasse-board`), and
+`space:resolve-impasse` merges the result through the gate and the checkers. An
+expert with `on-impasse` runs only then. Slice S5e:
+[docs/SPACE-S5E.md](docs/SPACE-S5E.md), demo:
+[demos/impasse](demos/impasse/README.md).
 
 ## License
 
