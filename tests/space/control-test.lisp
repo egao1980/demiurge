@@ -251,7 +251,7 @@
               (space:section-check-failed () t)))
         (ok (= 1 (length (space:space-proposals s))) "it stays a proposal")
         (ok (equal '("a" "b" "c") (order-after s 1)) "and decides nothing")
-        (ok (handler-case (progn (space:space-write s "claude-win" :space/control/focus "b")
+        (ok (handler-case (progn (space:space-write s "claude-win" :space/control/focus '(17))
                             nil)
               (space:section-schema-error () t))
             "what is no focus is not even proposed")

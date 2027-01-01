@@ -2,6 +2,7 @@
 
 Queue item: egao1980/demiurge#62. Design: [SPACES.md](SPACES.md), sections 5
 and 11. Built on [SPACE-S5B.md](SPACE-S5B.md) and [SPACE-S5C.md](SPACE-S5C.md).
+Since demiurge 0.14.0.
 
 Several experts may have something to do. Which one is next is decided by rules
 over sections of the board, and the board says why. A person changes how a space
@@ -46,6 +47,10 @@ everything is as before: the agenda order, and no record.
 - The first three have the relations `strategy` (`rank`, `by`), `focus` and
   `handoff` (`to`), so an expert of kind `rules` can keep them: a **control
   expert**. Then nobody else writes them.
+- They may have `checkers` ([S5f](SPACE-S5F.md)) and a `level`. The instance sets
+  `schema`, `merge`, `relation` and `fields`.
+- A **proposal** that is not accepted yet steers nothing: the choice reads the
+  board, and a proposal is beside it. It counts from the moment it is accepted.
 - A value that is no such entry, and rating rules that do not read or cannot be
   used, are a `section-schema-error`, with the reason in
   `section-schema-error-reason`. Nothing is written.
@@ -74,7 +79,7 @@ criterion:
 
 ```lisp
 (rule cheap-first (:better "cheap" ?a ?b)
-      :- (:expert ?a "lint") (:expert ?b ?other) (!= ?other "lint"))
+      :- (:expert ?a "lint") (:expert ?b ?other) (/= ?other "lint"))
 ```
 
 They may read `:pending id`, `:expert id name`, `:trigger id section`,
