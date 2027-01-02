@@ -16,6 +16,16 @@
      (forbid :id "lessons-are-the-instances" :action "write" :resource (:exact "space/lesson"))
      (forbid :id "another-accepts-a-lesson" :action "accept"
              :when (and (own-lesson) (not (kind "person"))))
+     (forbid :id "drafts-are-the-instances" :action "write" :resource (:exact "space/draft"))
+     (forbid :id "enough-drafts" :action "open" :resource (:exact "space/draft")
+             :when (drafts-full)
+             :feedback "Close one of your drafts, or wait until one is accepted.")
+     (forbid :id "draft-expired" :action "accept" :when (draft-expired))
+     ;; it names every section, as space/authors does
+     (forbid :id "base-is-the-instances" :action "read" :resource (:exact "space/base"))
+     ;; with the arguments of everybody's calls
+     (forbid :id "intended-calls-are-for-persons" :action "read"
+             :resource (:exact "space/intended") :when (not (kind "person")))
      ;; it names every section, the ones a member may not read too
      (forbid :id "authors-are-the-instances" :action "read" :resource (:exact "space/authors"))
      (forbid :id "approvals-are-the-instances" :action "write" :when (namespace "approval"))
@@ -56,6 +66,18 @@
      (default (forbid :id "no-operator-rule"))))
   "The operator layer of a space with no [policy] table: the space is the owner's.")
 
+(defparameter *draft-policy*
+  (policy-protocol:parse-policy
+   '(defpolicy "draft" ()
+     (forbid :id "no-effects-in-a-draft" :action "call" :when (not (without-effects))
+             :feedback "This is a draft: nothing outside it may change. The call is noted for whoever accepts the draft. Go on without its result.")
+     (forbid :id "not-in-a-draft" :when (not (draft-action))
+             :feedback "This is a draft: sections are read and written in it, tools without effects are called, and nothing else. Do it in the space.")
+     (forbid :id "out-of-reach-of-a-draft" :when (not (in-reach))
+             :feedback "Who works in a draft changes nothing outside it, and only its author and whom a rule permits it see it or work in it.")))
+  "The innermost layer of a draft, and of any space while somebody works in a draft: it
+only tightens (docs/DRAFTS.md, sections 4 and 5). Its facts are %DRAFT-FACTS.")
+
 (defun %load-operator-policy (file manifest)
   "The policy in FILE as the operator layer: named operator, with a default."
   (unless (uiop:file-exists-p file)
@@ -76,10 +98,8 @@
                                  :default (policy-protocol:policy-defaults policy)
                                  :rules (policy-protocol:policy-rules policy))))
 
-(defun space-policy (space)
-  "The layered policy of SPACE: instance, operator, then the accepted policies.
-A write on the board asks for it with the lock of the board held, so it has a lock of its
-own, under which nothing else is locked."
+(defun %own-policy (space)
+  "The layered policy of SPACE, which is no draft."
   (bordeaux-threads-2:with-lock-held ((%space-policy-lock space))
     (or (%space-policy space)
         (setf (%space-policy space)
@@ -87,6 +107,28 @@ own, under which nothing else is locked."
                      *instance-policy*
                      (%space-operator-policy space)
                      (%space-accepted-policies space))))))
+
+(defun %guarded-policy (space)
+  "The policy of SPACE with the layer of a draft innermost. A draft has the policy its
+space has now: one accepted there later holds in it too."
+  (let* ((parent (draft-parent space))
+         (layers (cons (%own-policy (or parent space))
+                       (and parent (%space-accepted-policies space))))
+         (known (%space-guarded-policy space)))
+    ;; two threads that find nothing make the same
+    (cdr (if (equal layers (car known))
+             known
+             (setf (%space-guarded-policy space)
+                   (cons layers (apply #'policy-protocol:make-layered-policy
+                                       (append layers (list *draft-policy*)))))))))
+
+(defun space-policy (space)
+  "The layered policy of SPACE: instance, operator, then the accepted policies.
+A write on the board asks for it with the lock of the board held, so it has a lock of its
+own, under which nothing else is locked. A draft has that of its space, and one more layer."
+  (if (draft-parent space)
+      (%guarded-policy space)
+      (%own-policy space)))
 
 (defun accept-policy (space policy)
   "Add POLICY as the innermost layer of SPACE. Returns SPACE."
@@ -164,6 +206,14 @@ and grant its operation?"
           (and (or (space-anonymous-p space) (%tool-granted-p space resource))
                (list (list "granted")))))
 
+(defun tool-offered-p (space member tool)
+  "May MEMBER of SPACE be offered TOOL, because the policy does not forbid the call? In a
+draft its space decides: a tool with an effect is offered there, and the call is refused and
+kept as an intended one."
+  (not (eq :forbid (policy-protocol:decision-effect
+                    (%plain-request (or (draft-parent space) space)
+                                    member "call" (%lower tool))))))
+
 (defun %names-p (pattern name)
   "Is PATTERN, the action or the resource of a rule, NAME spelled out?"
   (let ((text (if (and (consp pattern) (eq :exact (first pattern))) (second pattern) pattern)))
@@ -199,49 +249,81 @@ strings) with ARGUMENTS."
                    (%tool-facts space resource))
                   ((string= action "accept")
                    (append (%lesson-facts space member arguments)
-                           (%assistant-lesson-facts space resource)))
+                           (%assistant-lesson-facts space resource)
+                           (%accepting-facts space resource)))
+                  ((and (string= action "open") (string= resource "space/draft"))
+                   (%opening-facts space member))
                   ((member action '("start-image" "attach-instance") :test #'string=)
                    (and (%named-p space action resource facts) '(("named"))))))))
 
 ;;; The gate
 
-(defun space-request (space member action resource &key arguments)
+(defun %evaluate-request (policy action resource facts)
+  (policy-protocol:evaluate-policy
+   policy
+   (policy-protocol:make-policy-request
+    :action action :resources (list resource) :context facts)))
+
+(defun %plain-request (space member action resource &key arguments)
+  "The decision on a request of SPACE, which is no draft, whatever draft this thread works
+in. ACTION and RESOURCE are lowercase strings."
+  (%evaluate-request (%own-policy space) action resource
+                     (%request-facts space member action resource arguments)))
+
+(defun space-request (space member action resource &key arguments effects)
   "Decide whether MEMBER (a member or a name) may do ACTION on RESOURCE in
 SPACE. Returns the policy-protocol decision and signals nothing. ARGUMENTS say
-whose lesson an accept is about; no other rule looks at them."
+whose lesson an accept is about; no other rule looks at them. EFFECTS is what the tool
+of a call declares (TOOL-EFFECTS): in a draft a call that declares any but :PURE and
+:READS, or none, is forbidden."
   (let ((action (%lower action))
-        (resource (%lower resource)))
-    (policy-protocol:evaluate-policy
-     (space-policy space)
-     (policy-protocol:make-policy-request
-      :action action
-      :resources (list resource)
-      :context (%request-facts space member action resource arguments)))))
+        (resource (%lower resource))
+        (draft (%draft-at-work space)))
+    (if draft
+        (%evaluate-request (%guarded-policy space) action resource
+                           (append (%request-facts space member action resource arguments)
+                                   (%draft-facts space draft member action effects)))
+        (%plain-request space member action resource :arguments arguments))))
 
 (defun section-readable-p (space member key)
   "May MEMBER read the section KEY of SPACE without asking anybody?"
   (eq :permit (policy-protocol:decision-effect (space-request space member :read key))))
 
-(defun require-space-permission (space member action resource &key arguments)
+(defun require-space-permission (space member action resource &key arguments effects)
   "SPACE-REQUEST, enforced. A permit returns the decision. A forbid signals
 SPACE-FORBIDDEN. An ask signals SPACE-APPROVAL-REQUIRED with the restart
 APPROVE, which returns the ask decision; CALL-WITH-APPROVALS puts it to a
 person. ARGUMENTS is what an approval is given for: the value of a write, the
-arguments of a call."
-  (let ((decision (space-request space member action resource :arguments arguments)))
-    (flet ((refusal (type)
+arguments of a call. EFFECTS is what the tool of a call declares.
+
+Nobody is asked in a draft. A write the policy asks about goes ahead, and the question is
+put when the draft is accepted; anything else it asks about is forbidden there. A call
+that does not run because of the draft is kept as an intended one."
+  (let ((decision (space-request space member action resource
+                                 :arguments arguments :effects effects))
+        (action (%lower action))
+        (resource (%lower resource))
+        (draft (%draft-at-work space)))
+    (flet ((refusal (type &optional (more ""))
+             (when (and draft (string= action "call"))
+               (%note-intended space member resource arguments))
              (make-condition type
                              :space space
                              :member (%member-name member)
-                             :action (%lower action)
-                             :resource (%lower resource)
+                             :action action
+                             :resource resource
                              :arguments arguments
                              :decision decision
-                             :explanation (policy-protocol:policy-explain decision))))
+                             :explanation (format nil "~a~a"
+                                                  (policy-protocol:policy-explain decision)
+                                                  more))))
       (case (policy-protocol:decision-effect decision)
         (:permit decision)
-        (:ask (restart-case (error (refusal 'space-approval-required))
-                (approve ()
-                  :report "Approve the request and go on."
-                  decision)))
+        (:ask (cond ((and draft (string= action "write")) decision)
+                    (draft (error (refusal 'space-forbidden
+                                           "This is a draft: nobody is asked in it.")))
+                    (t (restart-case (error (refusal 'space-approval-required))
+                         (approve ()
+                           :report "Approve the request and go on."
+                           decision)))))
         (t (error (refusal 'space-forbidden)))))))

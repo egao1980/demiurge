@@ -49,6 +49,14 @@ runs the scheduler.")
   `(let ((*writers* (acons ,space '(:instance) *writers*)))
      ,@body))
 
+(defmacro %in-draft ((space) &body body)
+  "Run BODY, which calls functions others registered, with this thread known to work in
+SPACE when that is a draft: they reach nothing outside it."
+  `(let ((*writers* (if (and (draft-parent ,space) (null (%writer ,space)))
+                        (acons ,space '(:visitor) *writers*)
+                        *writers*)))
+     ,@body))
+
 (defun space-acting-member (space)
   "The name of the member this thread acts as in SPACE (WITH-SPACE-MEMBER,
 CALL-WITH-SPACE-EXPERT), or NIL."
@@ -445,7 +453,8 @@ Returns KEY. A closed space signals SPACE-NOT-OPEN."
          (%require-no-check space changes))))
     (unwind-protect
          (progn
-           (dolist (expert (space-experts space))
+           (dolist (expert (remove-if-not (lambda (expert) (%starts-p space expert))
+                                          (space-experts space)))
              (restart-case
                  (progn
                    (%start-expert space expert)
@@ -457,6 +466,8 @@ Returns KEY. A closed space signals SPACE-NOT-OPEN."
                  nil)))
            (when (space-directory space)
              (%attach-journal space board)
+             (when (draft-parent space)
+               (%begin-draft space board))
              (%as-instance (space)
                (blackboard-protocol:write-section board :space/manifest
                                                   (%manifest-section space)))
@@ -473,14 +484,20 @@ Returns KEY. A closed space signals SPACE-NOT-OPEN."
   "Open the space: replay the sections of its journal into a new board, write
 :SPACE/MANIFEST, start its experts in manifest order. Opening an open space
 does nothing. A name that is not loaded signals UNKNOWN-SPACE. When an expert
-fails to start the space is left closed and the condition goes on."
+fails to start the space is left closed and the condition goes on.
+
+Drafts of the space that are expired are thrown away. A draft (DRAFT-SPACE) opens only
+while the space it is one of is open and has it."
   (let ((space (if (typep space-or-name 'space)
                    space-or-name
                    (or (find-space space-or-name)
                        (error 'unknown-space :name space-or-name)))))
-    (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
-      (unless (space-open-p space)
-        (%open space)))
+    (if (draft-parent space)
+        (%open-draft-space space)
+        (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+          (unless (space-open-p space)
+            (%open space)
+            (%tidy-drafts space))))
     space))
 
 (defun close-space (space)
@@ -493,6 +510,7 @@ Closing a closed space does nothing."
 
 (defun run-space (space &key timeout)
   "Run the agenda of the board of SPACE until nothing is left. Returns SPACE."
+  (%stay-in-draft space :run)
   (let* ((board (%require-open space))
          (journal (blackboard-journal:board-journal board))
          (task (and journal (blackboard-journal:board-journal-task board))))
@@ -681,6 +699,7 @@ not on the board signals INVALID-SUPPORT; CONTINUE writes without it.
 SEEN, when given, is the version of the section MEMBER saw (SECTION-VERSION). When
 the section has another one at the write, SECTION-STALE, and nothing is written."
   (let ((name (%lower key)))
+    (%stay-in-draft space :write name)
     (flet ((check-seen ()
              (when seen-p
                (let ((version (section-version space name)))
@@ -702,9 +721,10 @@ the section has another one at the write, SECTION-STALE, and nothing is written.
           (let* ((keyword (%section-keyword name))
                  (section (find-section space name))
                  (stored (if section
-                             (funcall (find-merge-rule (section-merge section))
-                                      (blackboard-protocol:read-section board keyword)
-                                      value)
+                             (%in-draft (space)
+                               (funcall (find-merge-rule (section-merge section))
+                                        (blackboard-protocol:read-section board keyword)
+                                        value))
                              value)))
             (%check-value space name keyword stored)
             (let* ((references (%check-support space member name support))

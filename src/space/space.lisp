@@ -136,6 +136,23 @@ sections it reads."))
              :documentation "The recorded tool calls of the board it was read for.")
    (tool-replay :initform nil :accessor %space-tool-replay
                 :documentation "The replay under way, or NIL.")
+   ;; drafts (drafts.lisp)
+   (draft-limits :initarg :draft-limits :initform '(:open 5 :days 7) :reader %space-draft-limits
+                 :documentation "How many a member may have open, and how long one lasts.")
+   (draft-objects :initform '() :accessor %space-draft-objects
+                  :documentation "Alist from a number to the space that is the draft.")
+   ;; of a draft only
+   (parent :initarg :parent :initform nil :reader draft-parent
+           :documentation "The space a draft is one of; NIL for a space that is no draft.")
+   (draft-id :initarg :draft-id :initform nil :reader draft-id
+             :documentation "The number of a draft, or NIL.")
+   (draft-opener :initarg :draft-opener :initform nil :reader %draft-opener)
+   (draft-seed :initform nil :accessor %draft-seed
+               :documentation "(:SEED . ENTRIES) before its first opening: what it starts from.")
+   (draft-base :initform '() :accessor %draft-base
+               :documentation "What it started from, a list of (NAME VALUE EVENT).")
+   (guarded-policy :initform nil :accessor %space-guarded-policy
+                   :documentation "The policy with the layer of a draft: (LAYERS . POLICY).")
    (lock :initform (bordeaux-threads-2:make-recursive-lock :name "demiurge/space")
          :reader %space-lock))
   (:documentation "A named place where members and experts work on one board."))

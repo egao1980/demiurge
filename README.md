@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.34.0.
+All systems have one version, 0.35.0.
 
 | System | Role |
 |--------|------|
@@ -132,7 +132,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.34.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.35.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -197,6 +197,21 @@ somebody the policy trusts accepts it. Slice S11: [docs/SPACE-S11.md](docs/SPACE
 demo: [demos/learning](demos/learning/README.md). Agents do it over the tool `space`, and
 a person tries, accepts and rejects lessons in the console; demo with a film:
 [demos/lessons](demos/lessons/README.md).
+A member can work in a **draft** of a space: a space of its own with the same sections,
+members and rules, in which its experts of the kinds `function`, `rules`, `constraints`
+and `optimize` run. Nothing in it changes the space, and no tool runs there that has an
+effect or does not say that it has none. `space:draft-changes` is the difference, with the
+calls that did not run. Accepting one comes next (#162). Design and what is built:
+[docs/DRAFTS.md](docs/DRAFTS.md).
+
+```lisp
+(let ((n (space:open-draft s "claude-win" :title "Two more builds a day")))
+  (space:space-write (space:draft-space s n) "claude-win" :plan "Ship S2 too.")
+  (space:run-space (space:draft-space s n))
+  (space:ready-draft s "claude-win" n "Fits the budget.")
+  (space:draft-changes s "owner" n))     ; => (:id 1 ... :changes ((:key "plan" ...)) ...)
+```
+
 `demiurge/serve` **serves** open spaces over HTTP or stdio: the MCP tool `space`
 (read, write, update, watch, history, fork, merge, approvals, answer, ask, lessons) and
 the sections as MCP resources. A bearer token decides which member asks; without

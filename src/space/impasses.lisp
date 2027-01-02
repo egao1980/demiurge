@@ -374,7 +374,9 @@ else waits."
                               (%review-impasses space))))))
              (own-p (change)
                (let ((name (%change-name change)))
-                 (or (string= (%lower *choice-key*) name) (%impasse-section-p name)))))
+                 (or (string= (%lower *choice-key*) name)
+                     (%impasse-section-p name)
+                     (%draft-section-p name)))))
         (setf (%space-impasse-waker space) #'wake)
         ;; it runs before the change is there, with the board's lock held: the review
         ;; reads the board after it

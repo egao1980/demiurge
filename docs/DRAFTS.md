@@ -1,11 +1,11 @@
 # Drafts: a sandboxed copy of a space, accepted as one update
 
-**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Nothing here is built. Part of [SPACES.md](SPACES.md).
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5; what came out otherwise is in section 15. Accepting, refreshing, the tool and the console are not. Part of [SPACES.md](SPACES.md).
 
 A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
 
 ```lisp
-;; a sketch: these names do not exist yet
+;; ACCEPT-DRAFT does not exist yet
 (space:open-draft s "claude-win" :title "Two more builds a day")        ; => 3
 (space:space-write (space:draft-space s 3) "claude-win" :plan '("…"))   ; the draft is a space
 (space:run-space (space:draft-space s 3))                               ; its experts run there
@@ -309,10 +309,84 @@ Each is a queue item; the queue ranks them.
 | Item | What | Needs |
 |---|---|---|
 | #160 | a result of an impasse does not overwrite what changed meanwhile (a defect found here) | |
-| #161 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
+| #161, done in 0.35.0 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
 | #162 | accepting, turning down, refreshing; the shared commit | #160, #161 |
 | #163 | over the tool `space`, with a demo | #162 |
 | #164 | in the console, with a film | #162, #127 |
 | #100 | an impasse is worked in a draft | #162 |
 | #165 | agent experts in a draft; a lesson in force in one; a draft turned down as a case | #162 |
 | #166 | the merge rule `three-way` for texts | #162 |
+
+---
+
+## 15. As built (#161, 0.35.0)
+
+`src/space/drafts.lisp`. Tests: `tests/space/draft-test.lisp`.
+
+```toml
+[[section]]
+key = "space/draft"      # turns drafts on
+
+[drafts]                 # both have a default
+open = 5                 # for each member
+days = 7                 # since the last work in it; 0.5 is half a day
+```
+
+| | |
+|---|---|
+| `(open-draft space member :title text)` | the number of the new draft |
+| `(draft-space space n)` | the draft, a space, open. `draft-parent` and `draft-id` say what it is |
+| `(space-drafts space :state s)` | `:id :title :by :state :opened :note :seen` of each |
+| `(draft-changes space member n)` | the difference, as the member may see it: `:changes`, `:follows` (derived sections), `:hidden` (a number), `:moved`, `:intended`, and `:seen`, the state that is shown |
+| `(ready-draft space member n note)`, `(close-draft space member n)` | |
+| `draft-error`, `draft-not-open` | `draft-error-id`, `draft-error-reason` |
+
+**The limits**
+
+- The layer `draft` has three rules. `no-effects-in-a-draft` is as in section 5.
+  `not-in-a-draft` refuses each action but `read`, `write`, `call` and `work`: starting an
+  image or attaching to the instance is an effect too, and so may an action be that does not
+  exist yet. `out-of-reach-of-a-draft` refuses who may not read or work in this draft.
+- **They hold for the thread too.** While a thread works in a draft (an expert, a checker, a
+  merge rule, `with-space-member`), the same layer is on every other space, and there only
+  reading is in reach. An expert whose code names its space by `find-space` gets
+  `space-forbidden` for a call, a write, `run-space` and `open-draft`. That holds what goes
+  through the space. A registered function is Lisp of the instance: what it does past the
+  space, or on a thread it makes, nothing holds.
+- The refusal is noted where it is made, at the gate (`require-space-permission`), so also for
+  the calls that do not go through `space-call-tool`: a peer's tools, asynchronous ones, the
+  tool `collab`. What the space itself forbids is no intended call.
+- `require-space-permission` and `space-request` take `:effects`.
+- An `ask` about anything but a write is a refusal in a draft. An asked write has `:asked t`
+  in the difference, and `:asked` in the metadata of its event.
+- In a model's turn a draft offers the tools its space would (`tool-offered-p`). A call is
+  refused with the text and noted. Over ACP no turn starts in a draft: `draft-error`.
+
+**Who sees what**
+
+- Its opener may read and work in it, the experts of the space too, and the person whose
+  assistant opened it. The others need the rule. An assistant gets no more than its person.
+- `space/base` is read by nobody: it names every section. `space/intended` is for persons
+  the rules let read it; for the others `draft-changes` gives the calls of others without
+  the arguments.
+
+**Otherwise than above**
+
+- "A write makes it `:open` again" is not written down. The record of a ready draft has the
+  number of the draft's last event (`:seen`), and `space-drafts` and `draft-changes` compare.
+  A write in a draft would otherwise have to write in the space, with the draft's lock held.
+  So the section `space/draft/<n>` says `:ready` until somebody says otherwise; go by
+  `space-drafts`.
+- `:expired` is computed in the same way.
+- The prompt of the assistant is copied. There are no workspaces of proposals in a new draft.
+- A draft closes with its space, first. Locks are taken from the space to the draft, never
+  the other way: the gate of a draft asks its space for the policy only.
+
+**On disk**
+
+- On opening a space, and before a draft is opened: expired drafts, records whose journal is
+  gone, and directories under `drafts/` whose name is a number with no open draft.
+- What is removed is the journal and its side files, and then the directory when it is empty:
+  never a tree. With a link on the way, as `drafts/`, `drafts/<n>/` or in between, nothing is
+  removed and no draft opens there. A file nobody knows stays, with its directory.
+- A number is not used twice.

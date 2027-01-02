@@ -294,7 +294,21 @@
    #:section-stale
    #:section-stale-key
    #:section-stale-seen
-   #:section-stale-version)
+   #:section-stale-version
+   ;; drafts (docs/DRAFTS.md)
+   #:open-draft
+   #:draft-space
+   #:space-drafts
+   #:draft-changes
+   #:ready-draft
+   #:close-draft
+   #:draft-parent
+   #:draft-id
+   #:draft-error
+   #:draft-error-id
+   #:draft-error-reason
+   #:draft-not-open
+   #:tool-offered-p)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

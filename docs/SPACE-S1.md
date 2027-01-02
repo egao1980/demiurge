@@ -295,6 +295,7 @@ Facts in the request context:
 | `(own-namespace)` | the key is in `member.<name>/` or `expert.<name>/` of the requester |
 | `(tool)` | call |
 | `(granted)` | a `[[tool]]` entry names the catalogue and grants the operation (always, in an anonymous space) |
+| `(drafts-full)`, `(draft-expired)` | open on `space/draft`, accept on `space/draft/<n>` ([DRAFTS.md](DRAFTS.md)) |
 
 Layers, outer first. An inner layer only tightens.
 

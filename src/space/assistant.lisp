@@ -104,7 +104,10 @@ anybody else."
          (person (and object (assistant-for object))))
     (when person
       (ecase (policy-protocol:decision-effect
-              (space-request space person action resource :arguments arguments))
+              ;; in a draft its space decides, and the layer of the draft asks about the
+              ;; assistant itself
+              (%plain-request (or (draft-parent space) space) person action resource
+                              :arguments arguments))
         (:permit '())
         (:ask '(("person-asked")))
         (:forbid '(("person-forbidden")))))))

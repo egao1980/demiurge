@@ -147,12 +147,16 @@ board's lock held: the activation reads the board after it."
   "Activate the started experts of SPACE that have something to derive or to
 withdraw. Opening replays sections and not activations, and a derived section
 may be behind: the space was closed before its expert ran, or its function or
-its rules are others now."
-  (let ((board (space-board space)))
+its rules are others now. One that waits already, as in a draft that was just given its
+sections, is not activated again."
+  (let* ((board (space-board space))
+         (waiting (loop for ksar in (blackboard-protocol:agenda-contents board)
+                        collect (%watcher-expert space ksar))))
     (flet ((bound-p (key)
              (blackboard-protocol:section-bound-p board key)))
       (dolist (expert (reverse (%space-started space)))
         (when (and (%derived-keys expert)
+                   (not (member expert waiting))
                    (or (some #'bound-p (%derived-keys expert))
                        ;; a function needs all it watches, a rule may do with none
                        (not (eq :function (expert-entry-kind expert)))

@@ -87,9 +87,7 @@ of an anonymous space; otherwise its own name, which has no role."
              (some (lambda (grant) (tool-grant-matches-p grant tool-name)) grants))
          (or (null space)
              (every (lambda (member)
-                      (member (policy-protocol:decision-effect
-                               (ds:space-request space member :call tool-name))
-                              '(:permit :ask)))
+                      (ds:tool-offered-p space member tool-name))
                     members)))))
 
 (defclass gates-itself ()
@@ -104,11 +102,24 @@ in each call, with the arguments."))
 for the member that makes it. What the policy says may change between the
 offer and the call."))
 
-(defun %require-call (space members name arguments)
+(defun %require-call (space members name arguments &optional effects)
   (ds:call-with-approvals
    space (lambda ()
            (dolist (member members)
-             (ds:require-space-permission space member :call name :arguments arguments)))))
+             (ds:require-space-permission space member :call name
+                                                       :arguments arguments
+                                                       :effects effects)))))
+
+(defun %call-permitted-p (space member name resources)
+  "May MEMBER call the tool NAME, which no source of ours runs, without asking? In a draft
+the refusal is an intended call."
+  (if (ds:draft-parent space)
+      (handler-case (progn (ds:require-space-permission
+                            space member :call name :arguments (list :resources resources))
+                      t)
+        (ds:space-forbidden () nil))
+      (eq :permit (policy-protocol:decision-effect
+                   (ds:space-request space member :call name)))))
 
 (defmethod agent:invoke-tool-async ((source gated-tool-source) name arguments
                                     &key context callback error-callback)
@@ -144,7 +155,7 @@ replayed (docs/SPACE-S5G.md)."
      :permission-resources (agent:function-tool-permission-resources tool)
      :handler (lambda (arguments)
                 (when delegators
-                  (%require-call space delegators name arguments))
+                  (%require-call space delegators name arguments effects))
                 (values (demiurge/space:space-call-tool
                          space member name arguments
                          (lambda (request-id)
@@ -195,8 +206,7 @@ replayed (docs/SPACE-S5G.md)."
                    (if (and (offered name)
                             (or *gated-by-source-p*
                                 (every (lambda (member)
-                                         (eq :permit (policy-protocol:decision-effect
-                                                      (ds:space-request space member :call name))))
+                                         (%call-permitted-p space member name resources))
                                        members)))
                        (agent:permission-policy-effect outer name resources effect)
                        :deny)))

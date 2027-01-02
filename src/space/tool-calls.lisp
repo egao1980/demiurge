@@ -356,7 +356,8 @@ that is :PURE does). The restarts are RUN-TOOL and USE-VALUE."
            (facts (list :author author :tool tool :arguments arguments
                         :arguments-hash arguments-hash :effects effects)))
       (flet ((gate ()
-               (require-space-permission space member :call tool :arguments arguments)))
+               (require-space-permission space member :call tool
+                                                      :arguments arguments :effects effects)))
         (if wait-for-approval
             (call-with-approvals space #'gate)
             (gate)))

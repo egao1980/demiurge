@@ -59,7 +59,10 @@
      (("name" string t :min-length 1)
       ("program" string t :min-length 1)))
     ("policy" :one
-     (("rules" string nil))))
+     (("rules" string nil)))
+    ("drafts" :one
+     (("open" integer nil)
+      ("days" real nil))))
   "The tables of space.toml: name, :ONE table or :MANY (an array of tables),
 and its keys as (name schema-protocol-type required-p . validation options).")
 
@@ -258,6 +261,18 @@ manifest names none."
         collect (make-instance 'space-app :name (getf entry :name)
                                           :program (getf entry :program))))
 
+(defun %make-draft-limits (entry sections path)
+  "The limits of ENTRY, the table [drafts], with a default for each."
+  (when (and entry (notany (lambda (section) (string= "space/draft" (%lower (section-key section))))
+                           sections))
+    (%manifest-error path "[drafts] is there, and the section ~s is not declared" "space/draft"))
+  (loop for (name default) on '(:open 5 :days 7) by #'cddr
+        for value = (getf entry name default)
+        unless (plusp value)
+          do (%manifest-error path "[drafts] ~a = ~a is not positive" (%lower name) value)
+        collect name
+        collect value))
+
 (defun %check-unique (names what path)
   (loop for (name . rest) on names
         when (member name rest :test #'string=)
@@ -445,6 +460,9 @@ that name loaded earlier is replaced, and closed first if it is open."
         :harnesses harnesses
         :tools (%make-tools (cdr (assoc "tool" tables :test #'string=)))
         :apps (%make-apps (cdr (assoc "app" tables :test #'string=)))
+        :draft-limits
+        (%make-draft-limits (cdr (assoc "drafts" tables :test #'string=))
+                            sections file)
         :policy-rules rules
         :operator-policy (if rules
                              (%load-operator-policy (merge-pathnames rules directory) file)
