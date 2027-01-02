@@ -45,13 +45,15 @@ jobs:
         with: { phase: test, system: demiurge/console/window/tests }
       # the film of demos/console-window: a window can be filmed only where nobody sits
       - name: film the demo
-        run: |
-          ros -e '(progn (asdf:load-asd (truename "demos/console-web/demiurge-console-web-demo.asd"))
-                         (load "demos/console-window/record.lisp")
-                         (uiop:quit 0))'
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: run
+          command: >-
+            ros run --load demos/console-window/record.lisp --quit
       - uses: actions/upload-artifact@v6
         with:
           name: console-window-film
+          if-no-files-found: error
           path: |
             demos/console-window/console-window.mp4
             demos/console-window/demo-output.txt

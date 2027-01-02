@@ -9,6 +9,7 @@
 
 (let* ((*standard-output* (make-broadcast-stream))
        (*error-output* *standard-output*))
+  (asdf:load-asd (merge-pathnames "../console-web/demiurge-console-web-demo.asd" *load-truename*))
   (asdf:load-system "demiurge-console-web-demo/film")
   (asdf:load-system "demiurge/console/window")
   (dolist (file '("../console/film.lisp" "../console-wire/script.lisp"))
