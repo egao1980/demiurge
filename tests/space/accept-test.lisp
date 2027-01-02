@@ -712,6 +712,10 @@ DRAFT, number ID."
                                             (space:draft-behind ()
                                               (space:reject-draft s "owner" id "late")))))
                                     (error (c) (type-of c)))))))))
+                 ;; a slow machine too is at work when the space closes
+                 (loop repeat 400
+                       while (zerop accepted)
+                       do (sleep 0.05))
                  (sleep (+ 0.05 (random 0.15)))
                  (let ((start (get-internal-real-time)))
                    (space:close-space s)
