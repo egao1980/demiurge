@@ -327,6 +327,202 @@ and s5f/*.")
       (ok (null (getf (space:entry-justification s :s5f/limit) :checks)))
       (ok (null (space:stale-entries s))))))
 
+;;; A section that changed on the board meanwhile (#160)
+
+(defun call-with-attempt (root function)
+  "Call FUNCTION with a space whose impasse 1 wants s5e/cause; s5e/plan is on the board."
+  (with-open-space (s (goal-space root (section-entry "s5e/plan") (section-entry "s5e/token")
+                                  (section-entry "s5e/log" "merge = \"union\"")))
+    (space:space-write s "owner" :s5e/plan "first")
+    (space:space-write s "owner" :space/control/goal '("s5e/cause"))
+    (space:run-space s)
+    (funcall function s)))
+
+(defmacro with-attempt ((space) &body body)
+  `(with-space-root (root)
+     (call-with-attempt root (lambda (,space) ,@body))))
+
+(defun resolve-with (space choose)
+  "Resolve impasse 1 as claude-win; CHOOSE maps the key of a section to a restart. Returns
+what RESOLVE-IMPASSE returned and the keys that were asked about."
+  (let ((asked '()))
+    (values (handler-bind ((space:result-behind
+                             (lambda (condition)
+                               (let ((key (space:section-stale-key condition)))
+                                 (push key asked)
+                                 (invoke-restart (funcall choose key))))))
+              (space:resolve-impasse space "claude-win" 1))
+            (reverse asked))))
+
+(defun refused-behind (space)
+  "The RESULT-BEHIND of resolving impasse 1 with nobody to handle it, or NIL."
+  (signalled 'space:result-behind (lambda () (space:resolve-impasse space "claude-win" 1))))
+
+(deftest a-result-does-not-overwrite-what-changed-meanwhile
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (let ((seen (space:section-version s :s5e/plan)))
+      (space:space-write s "owner" :s5e/plan "of the owner")
+      (let ((refusal (refused-behind s)))
+        (ok (typep refusal 'space:section-stale))
+        (ok (eq :s5e/plan (space:section-stale-key refusal)))
+        (ok (eql seen (space:section-stale-seen refusal)))
+        (ok (eql (space:section-version s :s5e/plan) (space:section-stale-version refusal)))
+        (ok (equal "owner" (space:result-behind-by refusal)))
+        (ok (search "s5e/plan" (princ-to-string refusal)))
+        (ok (search "owner" (princ-to-string refusal)))))
+    (ok (equal "of the owner" (board-value s :s5e/plan)))
+    (ok (equal '((:goal :open)) (states s)))
+    (ok (equal "of the attempt" (bb:read-section (space:impasse-board s 1) :s5e/plan))
+        "the workspace is as it was")))
+
+(deftest the-value-of-the-attempt-can-be-kept
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (ok (equal '("s5e/plan") (resolve-with s (constantly 'space:use-result))))
+    (ok (equal "of the attempt" (board-value s :s5e/plan)))
+    (ok (equal '((:goal :answered)) (states s)))))
+
+(deftest the-value-of-the-board-can-be-kept
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (try s "claude-win" 1 :s5e/cause "the disk")
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (ok (equal '("s5e/cause") (resolve-with s (constantly 'space:use-space))))
+    (ok (equal "of the owner" (board-value s :s5e/plan)))
+    (ok (equal "owner" (space:section-author s :s5e/plan)))
+    (ok (equal "the disk" (board-value s :s5e/cause)))
+    (space:run-space s)
+    (ok (equal '((:goal :resolved)) (states s)))
+    (ok (equal '("s5e/cause") (getf (impasse s 1) :result)))))
+
+(deftest keeping-only-what-the-board-has-merges-nothing
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (let ((version (space:section-version s :s5e/plan)))
+      (ok (null (resolve-with s (constantly 'space:use-space))))
+      (ok (eql version (space:section-version s :s5e/plan))))
+    (ok (equal '((:goal :open)) (states s)) "nobody has answered it")
+    (ok (equal "of the attempt" (bb:read-section (space:impasse-board s 1) :s5e/plan)))))
+
+(deftest nothing-is-merged-until-each-section-is-decided
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/cause "the disk")
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (try s "claude-win" 1 :s5e/token "of the attempt")
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (ok (refused-behind s))
+    (ok (eq :gone (board-value s :s5e/cause)) "no half merge")
+    (space:space-write s "owner" :s5e/token "of the owner")
+    (let ((during '()))
+      (multiple-value-bind (names asked)
+          (resolve-with s (lambda (key)
+                            (push (board-value s :s5e/cause) during)
+                            (if (eq key :s5e/plan) 'space:use-space 'space:use-result)))
+        (ok (equal '("s5e/cause" "s5e/token") names))
+        (ok (equal '(:s5e/plan :s5e/token) asked) "only the two that moved"))
+      (ok (equal '(:gone :gone) during)))
+    (ok (equal '("the disk" "of the owner" "of the attempt")
+               (mapcar (lambda (key) (board-value s key)) '(:s5e/cause :s5e/plan :s5e/token))))
+    (ok (eql (space:section-version s :s5e/cause) (space:section-version s :s5e/token))
+        "one update")))
+
+(deftest a-section-that-moves-while-it-is-decided-is-asked-again
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (space:space-write s "owner" :s5e/plan "second")
+    (let ((more (list "third")))
+      (multiple-value-bind (names asked)
+          (resolve-with s (lambda (key)
+                            (when more
+                              (space:space-write s "owner" key (pop more)))
+                            'space:use-result))
+        (ok (equal '("s5e/plan") names))
+        (ok (equal '(:s5e/plan :s5e/plan) asked))))))
+
+(deftest a-section-taken-off-the-board-meanwhile-moved-too
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "of the attempt")
+    (take-off s :s5e/plan)
+    (let ((refusal (refused-behind s)))
+      (ok (space:result-behind-removed-p refusal))
+      (ok (search "removed" (princ-to-string refusal))))
+    (ok (eq :gone (board-value s :s5e/plan)))
+    (ok (null (resolve-with s (constantly 'space:use-space))))
+    (ok (eq :gone (board-value s :s5e/plan)))
+    (resolve-with s (constantly 'space:use-result))
+    (ok (equal "of the attempt" (board-value s :s5e/plan)))))
+
+(deftest a-removal-in-the-attempt-does-not-take-off-what-changed-meanwhile
+  (with-attempt (s)
+    (space:space-write s "owner" :s5e/log '("one"))
+    (space:with-space-member (s "claude-win")
+      (bb:remove-section (space:impasse-board s 1) :s5e/plan)
+      (bb:remove-section (space:impasse-board s 1) :s5e/log))
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (space:space-write s "owner" :s5e/log '("two"))
+    (multiple-value-bind (names asked)
+        (resolve-with s (lambda (key) (if (eq key :s5e/log) 'space:use-space 'space:use-result)))
+      (ok (equal '("s5e/plan") names))
+      (ok (equal '(:s5e/log :s5e/plan) asked) "a removal joins nothing"))
+    (ok (eq :gone (board-value s :s5e/plan)))
+    (ok (equal '("one" "two") (board-value s :s5e/log)))))
+
+(deftest the-first-write-of-an-attempt-says-what-it-began-with
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "one")
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (space:with-space-member (s "claude-win")
+      (bb:remove-section (space:impasse-board s 1) :s5e/plan))
+    (try s "claude-win" 1 :s5e/plan "two")
+    (ok (refused-behind s))))
+
+(deftest a-write-of-the-value-that-was-there-is-compared-too
+  (with-attempt (s)
+    (try s "claude-win" 1 :s5e/plan "first")
+    (try s "claude-win" 1 :s5e/cause "the disk")
+    (space:space-write s "owner" :s5e/plan "of the owner")
+    (ok (find :s5e/plan (nth-value 1 (resolve-with s (constantly 'space:use-space)))))
+    (ok (equal "of the owner" (board-value s :s5e/plan)))))
+
+(deftest what-does-not-overwrite-is-not-asked
+  (with-attempt (s)
+    (testing "a section the attempt only read"
+      (bb:read-section (space:impasse-board s 1) :s5e/token)
+      (space:space-write s "owner" :s5e/token "of the owner"))
+    (testing "one that has the same value now"
+      (try s "claude-win" 1 :s5e/plan "the same")
+      (space:space-write s "owner" :s5e/plan "the same"))
+    (testing "one whose merge rule joins"
+      (try s "claude-win" 1 :s5e/log '("two"))
+      (space:space-write s "owner" :s5e/log '("one")))
+    (ok (equal '("s5e/log" "s5e/plan") (space:resolve-impasse s "claude-win" 1)))
+    (ok (equal "of the owner" (board-value s :s5e/token)))
+    (ok (equal '("one" "two") (board-value s :s5e/log)))))
+
+(deftest what-an-attempt-began-with-survives-a-reopen
+  (with-space-root (root)
+    (let ((s (goal-space root (section-entry "s5e/plan") (section-entry "s5e/token")))
+          (seen nil))
+      (with-open-space (s s)
+        (space:space-write s "owner" :s5e/plan "first")
+        (space:space-write s "owner" :s5e/token "first")
+        (space:space-write s "owner" :space/control/goal '("s5e/cause"))
+        (space:run-space s)
+        (setf seen (space:section-version s :s5e/plan))
+        (try s "claude-win" 1 :s5e/plan "of the attempt")
+        (try s "claude-win" 1 :s5e/token "of the attempt")
+        (try s "claude-win" 1 :s5e/cause "the disk")
+        (space:space-write s "owner" :s5e/plan "of the owner"))
+      (with-open-space (s s)
+        (ok (eql seen (space:section-stale-seen (refused-behind s))))
+        (multiple-value-bind (names asked) (resolve-with s (constantly 'space:use-space))
+          (ok (equal '("s5e/cause" "s5e/token") names))
+          (ok (equal '(:s5e/plan) asked) "what did not move is not asked"))
+        (ok (equal "of the attempt" (board-value s :s5e/token)))))))
+
 ;;; Close and open
 
 (deftest an-impasse-survives-a-reopen
@@ -435,6 +631,23 @@ and s5f/*.")
         (ok (equal '((:write "s5e/cause" "half")) (getf (first failed) :changes))))
       (ok (bb:blackboard-errors (space:space-board s)))
       (ok (null (space:space-read s "owner" :s5e/cause))))))
+
+(deftest an-expert-that-decides-nothing-overwrites-nothing
+  (with-space-root (root)
+    (with-open-space (s (goal-space root (section-entry "s5e/plan") (solver-entry "agent")))
+      (space:space-write s "owner" :s5e/plan "first")
+      (space:space-write s "owner" :space/control/goal '("s5e/cause"))
+      (solving-with (board) (progn (bb:write-section board :s5e/plan "of the expert")
+                              (space:space-write s "owner" :s5e/plan "of the owner"))
+        (space:run-space s :timeout 30))
+      (ok (equal "of the owner" (board-value s :s5e/plan)))
+      (let ((failed (getf (impasse s 1) :failed)))
+        (ok (equal '((:goal :open)) (states s)))
+        (ok (= 1 (length failed)))
+        (ok (search "s5e/plan" (getf (first failed) :reason))))
+      (try s "claude-win" 1 :s5e/plan "of the expert")
+      (ok (equal '("s5e/plan") (space:resolve-impasse s "claude-win" 1))
+          "on what the board has now the same changes are another attempt"))))
 
 (deftest an-expert-needs-leave-to-work-on-an-impasse
   (with-space-root (root)

@@ -103,7 +103,7 @@ member's write (CALL-WITH-SPACE-MEMBER)."
 
 (defparameter *name-fields*
   '(:members :experts :sections :fields :by :from :over :tied :about :asked :tried
-    :cases :rules :constraints :accepted-by :support :board)
+    :cases :rules :constraints :accepted-by :support :board :base)
   "The fields of a record of the instance, or of the metadata of a write, that hold
 a list of names, or of references (NAME EVENT ...).")
 
@@ -348,8 +348,7 @@ expert already did is not done again."
        board journal
        :task-id task-id
        :metadata (lambda (written changes)
-                   (declare (ignore written))
-                   (%write-metadata space changes))))))
+                   (%write-metadata space written changes))))))
 
 (defun %limits-entry (limits)
   "The end of a manifest: LIMITS, when there are any."

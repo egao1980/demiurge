@@ -308,7 +308,12 @@
    #:draft-error-id
    #:draft-error-reason
    #:draft-not-open
-   #:tool-offered-p)
+   #:tool-offered-p
+   #:result-behind
+   #:result-behind-by
+   #:result-behind-removed-p
+   #:use-result
+   #:use-space)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 
