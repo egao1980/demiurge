@@ -30,7 +30,7 @@
               value)))
 
 (defun mixed-rows-p (value fields)
-  "Are some rows of VALUE records and the others tuples of FIELDS? Before 0.51.0 the form of an
+  "Are some rows of VALUE records and the others tuples of FIELDS? Before 0.52.0 the form of an
 item added a record to rows without names."
   (and fields (consp value) (proper-list-p value)
        (some #'plist-p value)

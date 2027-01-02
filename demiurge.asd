@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -66,7 +66,7 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -168,7 +168,7 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -188,7 +188,7 @@
                (:file "learning")))
 
 (defsystem "demiurge/observe"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -204,7 +204,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -245,7 +245,7 @@
                (:file "space-server")))
 
 (defsystem "demiurge/corporate"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "The corporate profile: OIDC login, LDAP roles, tenants, Postgres, OTLP"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -271,7 +271,7 @@
                (:file "profile")))
 
 (defsystem "demiurge/llama-cpp"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "The llama-cpp kind of [[llm.catalog]]: a model file run in this process"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -280,7 +280,7 @@
   :components ((:file "llama-cpp")))
 
 (defsystem "demiurge/collab"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -304,7 +304,7 @@
                (:file "bids")))
 
 (defsystem "demiurge/collab-server"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "One space with the collab records as its sections, served as a program: what scripts/collab.* of a workspace start"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -329,7 +329,7 @@
                (:file "command")))
 
 (defsystem "demiurge/images"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Lisp images beside the instance, started for a space: a person's REPL image, a worker"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -350,7 +350,7 @@
                (:file "instance")))
 
 (defsystem "demiurge/client"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "A served space from another image, as one of its members: what a person types in the Lisp console"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -369,7 +369,7 @@
                (:file "client")))
 
 (defsystem "demiurge/console"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "The console: a ui-protocol program over a space, for a person and the agents beside them"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -417,7 +417,7 @@
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "The console of a space in this terminal"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -428,7 +428,7 @@
   :components ((:file "terminal")))
 
 (defsystem "demiurge/console/wire"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -450,7 +450,7 @@
   :components ((:file "wire")))
 
 (defsystem "demiurge/ingest"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -470,7 +470,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -503,7 +503,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/render"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Research documents through doc-extract-render, as markdown and PDF"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -512,7 +512,7 @@
   :components ((:file "render")))
 
 (defsystem "demiurge/bundle"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -544,7 +544,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.51.0"
+  :version "0.52.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
