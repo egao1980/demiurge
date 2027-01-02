@@ -46,8 +46,8 @@
    visitor    {"do":"show","draft":9,"op":"draft"}
              => {"error":"there is no draft 9 for you"}
    An op without drafts does not do it in the space instead:
-   claude-win {"draft":1,"op":"fork"}
-             => {"error":"op fork takes no draft; list, read, write, remove, update, history, ask do"}
+   claude-win {"draft":1,"op":"watch","timeout":0}
+             => {"error":"op watch takes no draft; list, read, write, remove, update, history, ask do"}
 
 4. Somebody else looks at it and accepts it: one update
    codex      {"do":"show","draft":1,"op":"draft"}
