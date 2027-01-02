@@ -1,0 +1,19 @@
+#!/bin/sh
+#|-*- mode:lisp -*-|#
+#|
+exec ros -- $0 "$@"
+|#
+(progn
+  ;; the messages of the compiler are not for the reader
+  (format t "~&One moment. The first time it takes some minutes.~%")
+  (finish-output)
+  (let* ((*standard-output* (make-broadcast-stream))
+         (*error-output* *standard-output*))
+    (asdf:load-system "demiurge-tutorial")))
+
+(defun main (&optional (directory "house") &rest ignored)
+  (declare (ignore ignored))
+  (handler-case (uiop:symbol-call '#:demiurge-tutorial '#:start directory)
+    (error (condition)
+      (format *error-output* "~&~a~%" condition)
+      (uiop:quit 1))))
