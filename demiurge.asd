@@ -335,7 +335,7 @@
   :license "MIT"
   :depends-on ("demiurge/space"
                "demiurge/serve"
-               (:version "repl-protocol" "0.20.0")
+               (:version "repl-protocol" "0.20.1")
                (:version "repl-backend-slynk" "0.5.0")
                (:version "supervisor-protocol" "0.7.1")
                (:version "process-protocol" "0.20.0")
@@ -379,7 +379,7 @@
                ;; the trial of a lesson
                "demiurge/improve"
                "demiurge/images"
-               (:version "repl-protocol" "0.20.0")
+               (:version "repl-protocol" "0.20.1")
                (:version "blackboard-protocol" "0.9.0")
                ;; what happened is read from the journal of the board
                "blackboard-journal"
