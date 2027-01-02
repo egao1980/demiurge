@@ -60,6 +60,9 @@ touches it.")
    (remote-p :initform nil :accessor console-remote-p
              :documentation "Is its person on the other end of a wire? Another rule says then
 whether an image may run for them here.")
+   (in-page-p :initform nil :accessor console-in-page-p
+              :documentation "Does a browser show it? Then it has no Lisp console: a page is easier
+to get at than a terminal, and that pane runs code (docs/CONSOLE-WEB.md).")
    (person-image :initform nil :accessor console-person-image
                  :documentation "The DEMIURGE/IMAGES:PERSON-IMAGE of the Lisp console, or NIL.")
    (instance-link :initform nil :accessor console-instance-link

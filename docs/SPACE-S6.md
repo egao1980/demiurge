@@ -11,6 +11,7 @@ more participant of the same run.
 
 ```lisp
 (demiurge/console/terminal:run-terminal-console space "owner")      ; this terminal; Ctrl+c ends it
+(demiurge/console/web:run-web-console space "owner")                ; the browser of this machine
 (demiurge/console:run-console space "owner" :backend backend)       ; any ui-protocol backend
 ```
 
@@ -155,6 +156,9 @@ app load the system of its program. Ctrl+q leaves, the run goes on:
 
 Demo with its film: [demos/console-wire](../demos/console-wire/README.md).
 
+With `:web t` the same address in a browser is a page, behind a sign-in:
+[CONSOLE-WEB.md](CONSOLE-WEB.md).
+
 ### Who is let in
 
 - **The address names a member, the token proves it.** A view says its token in its
@@ -237,7 +241,7 @@ terminal.
 - The queue: no catalogue of its operations exists yet. The records of `collab`
   are shown as the entries they are.
 - Opening a space by its name from the command line: #82.
-- A page that shows the console in a browser. The wire for it is here.
+- A window of its own for the web view. The browser is [CONSOLE-WEB.md](CONSOLE-WEB.md).
 - Working an impasse: #101 has the operations. Typed questions as forms: #79.
 - Refusing a stale write: #80.
 - The notice of a closed space comes with the next command, not by itself.

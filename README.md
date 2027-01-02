@@ -16,7 +16,7 @@ All systems have one version, 0.52.0.
 | `demiurge/collab`, `demiurge/collab-server` | The tool `collab` on a space, and the program that serves it |
 | `demiurge/images` | Lisp images beside the instance, started for a space: a person's REPL, a worker ([docs/IMAGES.md](docs/IMAGES.md)) |
 | `demiurge/client` | A served space from another image, as one of its members. Loads nothing else of demiurge |
-| `demiurge/console`, `/console/terminal`, `/console/wire` | The console of a space, in this terminal and over `ui-wire`, with a Lisp of one's own ([demo](demos/lisp-console/README.md)) |
+| `demiurge/console`, `/console/terminal`, `/console/web`, `/console/wire` | The console of a space, in this terminal, in a browser and over `ui-wire`, with a Lisp of one's own ([demo](demos/lisp-console/README.md)) |
 | `demiurge/ingest` | Durable file / IMAP / object-store ingest |
 | `demiurge/workflows` | Durable project workflows + deep-research fan-out |
 | `demiurge/bundle` | Expert-bundle pack / hash-verified install / rollback (local OCI layout), `expert.toml` |
@@ -326,13 +326,18 @@ commands. Design: [docs/ASSISTANT.md](docs/ASSISTANT.md), demo with a film:
 ```lisp
 (asdf:load-system "demiurge/console/terminal")
 (demiurge/console/terminal:run-terminal-console s "owner")
+
+(asdf:load-system "demiurge/console/web")          ; the same in your browser
+(demiurge/console/web:run-web-console s "owner")
 ```
 
 With `demiurge/console/wire` a served space shows its console to terminals and agents on
 other machines, over `ui-wire`. The token or a pairing decides who somebody is, and each
 member has a run of its own. See
 [Over the wire](docs/SPACE-S6.md#over-the-wire), demo with a film:
-[demos/console-wire](demos/console-wire/README.md).
+[demos/console-wire](demos/console-wire/README.md). With `:web t` the persons among them open it
+in a browser too, behind a sign-in: [docs/CONSOLE-WEB.md](docs/CONSOLE-WEB.md), with the line on
+which view to pick, demo with a film: [demos/console-web](demos/console-web/README.md).
 
 ## License
 

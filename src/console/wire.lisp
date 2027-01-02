@@ -13,6 +13,11 @@
                     (#:hunchentoot #:http-server-backend-hunchentoot)
                     (#:policy #:policy-protocol)
                     (#:log #:log-protocol)
+                    (#:html #:html-protocol)
+                    (#:canvas #:canvas-protocol)
+                    (#:webview #:ui-backend-webview)
+                    (#:cross-origin #:middleware-cross-origin)
+                    (#:session #:session-protocol)
                     (#:bt2 #:bordeaux-threads-2))
   (:export
    #:app-wire
@@ -23,7 +28,8 @@
    #:unpair-member
    ;; conditions
    #:apps-in-clear
-   #:apps-in-clear-hosts)
+   #:apps-in-clear-hosts
+   #:app-page-url)
   (:documentation
    "The apps of served spaces over ui-wire (docs/SPACE-S6.md, section Over the wire)."))
 
@@ -101,6 +107,12 @@ log of operations, and an error of the program is not the end of the process."))
         (setf (console:console-remote-p program) t))
       (values program close))))
 
+(defgeneric start-seat-run (seat program options)
+  (:documentation "A live run of PROGRAM for SEAT, on a thread of its own. OPTIONS are those of
+ui-protocol:run-ui.")
+  (:method ((seat seat) program options)
+    (apply #'headless:start-headless-ui program :backend (make-instance 'no-display) options)))
+
 (defun known-token-p (token tokens)
   "Every one of TOKENS is compared, each in constant time."
   (and (stringp token)
@@ -130,11 +142,11 @@ log of operations, and an error of the program is not the end of the process."))
         (unwind-protect
              (multiple-value-bind (program close) (seat-program seat)
                (setf (seat-close seat) close
-                     (seat-run seat) (apply #'headless:start-headless-ui program
-                                            :backend (make-instance 'no-display)
-                                            ;; what one types, the others on this run see
-                                            :audience-rules (ui:ui-audience-rules :echo :per-view)
-                                            (seat-run-options seat))
+                     (seat-run seat) (start-seat-run
+                                      seat program
+                                      ;; what one types, the others on this run see
+                                      (list* :audience-rules (ui:ui-audience-rules :echo :per-view)
+                                             (seat-run-options seat)))
                      (seat-listener seat) (apply #'ws:make-wire-listener
                                                  (seat-endpoint seat)
                                                  :path *wire-path*
@@ -171,6 +183,10 @@ log of operations, and an error of the program is not the end of the process."))
    (hosts :initarg :hosts :reader app-wire-hosts)
    (origins :initarg :origins :reader app-wire-origins)
    (away-timeout :initarg :away-timeout :reader app-wire-away-timeout)
+   (web-p :initarg :web :reader app-wire-web-p)
+   (page-app :initform nil :accessor app-wire-page-app
+             :documentation "The Clack app of the pages, while WIRE serves them (web.lisp).")
+   (session-life :initarg :session-life :reader app-wire-session-life)
    (lock :initform (bt2:make-lock :name "apps over the wire") :reader app-wire-lock)
    (spaces :initform '() :accessor app-wire-spaces)
    (tokens :initform '() :accessor app-wire-tokens)
@@ -183,7 +199,7 @@ log of operations, and an error of the program is not the end of the process."))
   (:documentation "The apps of the spaces of a service, over ui-wire. See MAKE-APP-WIRE."))
 
 (defun make-app-wire (&key (port 0) (agent-access :none) (hosts '()) (origins '())
-                        (away-timeout 600))
+                        (away-timeout 600) web (session-life 43200))
   "Serves the [[app]] entries of spaces over ui-wire, one WebSocket address for each space,
 app and member (APP-URL). Give it to DEMIURGE/SERVE:SERVE-SPACES in :WIRES.
 
@@ -197,13 +213,18 @@ AGENT-ACCESS: what members that are no persons may do, over their own runs: :NON
 not let in; :READ, :ACT, or a policy of policy-protocol, as :VIEW-ACCESS of ui-protocol.
 HOSTS: more names this server is reached by, as behind a proxy, without port or brackets.
 ORIGINS: the origins whose pages may dial, such as \"https://shell.example\".
-AWAY-TIMEOUT: seconds after which a view whose link dropped is given up."
+AWAY-TIMEOUT: seconds after which a view whose link dropped is given up.
+WEB: true serves the persons among the members a page too, at the same address in a browser
+(APP-PAGE-URL). It asks for a token or a pairing code. See docs/CONSOLE-WEB.md.
+SESSION-LIFE: seconds after which a browser has to sign in again."
   (check-type port (integer 0 65535))
   (check-type agent-access (or (member :none :read :act) policy:policy))
   (check-type hosts list)
   (check-type away-timeout (real (0)))
+  (check-type session-life (integer 1))
   (make-instance 'app-wire :port port :agent-access agent-access :hosts hosts
-                           :origins origins :away-timeout away-timeout))
+                           :origins origins :away-timeout away-timeout
+                           :web (and web t) :session-life session-life))
 
 (defun app-wire-port (wire)
   "The port WIRE listens on, or NIL when it does not serve."
@@ -234,8 +255,9 @@ the second value says why."
            (agent-access (app-wire-agent-access wire)))
       (cond ((null there)
              (setf (gethash path (app-wire-seats wire))
-                   (make-instance
-                    'seat
+                   (apply
+                    #'make-instance
+                    (if (and (app-wire-web-p wire) (eq :person kind)) 'page-seat 'seat)
                     :space space :app app :principal principal
                     :tokens (loop for (token . member) in (app-wire-tokens wire)
                                   when (equal member name) collect token)
@@ -245,7 +267,9 @@ the second value says why."
                                        :view-access (if (eq :agent kind) agent-access :act)
                                        ;; the commands of an agent, and who else in this
                                        ;; image may look: nobody at a person's run
-                                       :agent-access (if (eq :agent kind) agent-access :none)))))
+                                       :agent-access (if (eq :agent kind) agent-access :none))
+                    (when (and (app-wire-web-p wire) (eq :person kind))
+                      (page-seat-options wire space app name)))))
             ((and (eq space (seat-space there)) (equal app (seat-app there))
                   (equal principal (seat-principal there)))
              there)
@@ -260,13 +284,20 @@ the second value says why."
           seat
           (app-wire-door wire)))))
 
+(defun upgrade-p (env)
+  "Does ENV ask for a WebSocket? The listener of a seat looks at the rest."
+  (let ((headers (getf env :headers)))
+    (and headers (string-equal "websocket" (or (gethash "upgrade" headers) "")))))
+
 (defun answer (wire env)
   "The Clack app of WIRE."
-  (let* ((path (getf env :path-info))
-         (seat (and (eql 0 (search "/apps/" path)) (find-seat wire path))))
-    (if seat
-        (funcall (ws:wire-listener-app (take-seat seat)) (list* :path-info *wire-path* env))
-        '(404 (:content-type "text/plain; charset=utf-8") ("Not found.")))))
+  (if (and (app-wire-page-app wire) (not (upgrade-p env)))
+      (funcall (app-wire-page-app wire) env)
+      (let* ((path (getf env :path-info))
+             (seat (and (eql 0 (search "/apps/" path)) (find-seat wire path))))
+        (if seat
+            (funcall (ws:wire-listener-app (take-seat seat)) (list* :path-info *wire-path* env))
+            '(404 (:content-type "text/plain; charset=utf-8") ("Not found."))))))
 
 (defun listener-hosts (wire addresses allowed-hosts)
   (if (eq :any allowed-hosts)
@@ -294,6 +325,9 @@ the second value says why."
                  (app-wire-listener-options wire)
                  (list :hosts (listener-hosts wire addresses allowed-hosts)
                        :origins (app-wire-origins wire))
+                 (app-wire-page-app wire)
+                 (and (app-wire-web-p wire)
+                      (make-page-app wire (app-wire-page-hosts wire)))
                  (app-wire-door wire)
                  (make-instance 'door :run-options '(:agent-access :none)
                                       :listener-options (app-wire-listener-options wire)))
@@ -334,6 +368,7 @@ the second value says why."
       (bt2:with-lock-held ((seat-lock seat))
         (empty-seat seat))))
   (setf (app-wire-spaces wire) '()
+        (app-wire-page-app wire) nil
         (app-wire-tokens wire) '())
   wire)
 
