@@ -436,6 +436,30 @@ secrets/. The journal loses the name after one with \"secret\" in it
                       do (ok (not (member "plan" (getf manifest :sections) :test #'string=)) way))))
          (serve:stop-space-server server))))))
 
+(deftest the-served-manifest-and-history-keep-sensitive-names
+  ;; #110: the name after secrets/k was a secret reference in the journal
+  (space:register-expert-function "manifest-test-list" #'list)
+  (with-space-root (root)
+    (let* ((s (served-space root :expert *manifest-with-ties*))
+           (dir (space:space-directory s))
+           (names (getf (space:space-read s "owner" :space/manifest) :sections)))
+      (unwind-protect
+           (progn
+             (ok (rest (member "secrets/k" names :test #'equal)) "a name follows it")
+             (loop for snapshot in '(nil t)
+                   do (when snapshot
+                        (blackboard-journal:snapshot-blackboard (space:space-board s)))
+                      (space:close-space s)
+                      (setf s (space:open-space (space:load-space dir)))
+                      (let ((server (serve:make-space-server (list s))))
+                        (unwind-protect
+                             (loop for (way . manifest) in (manifests server s "owner")
+                                   do (ok (equal names (getf manifest :sections)) way)
+                                      (ok (not (search "SECRET-REF" (format nil "~s" manifest)))
+                                          way))
+                          (serve:stop-space-server server)))))
+        (space:close-space s)))))
+
 (deftest an-expert-with-a-hidden-section-keeps-the-others
   "A rules expert derives several sections: it is shown with those MEMBER may read."
   (let ((manifest (space:manifest-for-member

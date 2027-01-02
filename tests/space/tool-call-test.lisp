@@ -331,6 +331,27 @@ it ran."
           (ok (= 2 (funcall runs)) "a pure tool runs again")
           (ok (signals (call :reads) 'space:tool-call-not-recorded)))))))
 
+(deftest a-command-line-in-a-json-array-is-redacted
+  (with-open-fixture (s root)
+    (let ((arguments (make-hash-table :test 'equal)))
+      (setf (gethash "argv" arguments) (vector "login" "--password" "hunter2")
+            (gethash "names" arguments) (vector "car" "cdr")
+            (gethash "one" arguments) (vector "x")
+            (gethash "none" arguments) (vector))
+      (space:space-call-tool s "owner" *tool* arguments (constantly (vector 1 (vector "a" "b")))
+                             :effects :reads)
+      (ok (equal "hunter2" (aref (gethash "argv" arguments) 2)) "the caller's own stays")
+      (dolist (again '(nil t))
+        (when again (setf s (reopened s)))
+        (let* ((call (first (space:space-tool-calls s)))
+               (kept (space:tool-call-arguments call)))
+          (ok (equalp #("login" "--password" (:secret-ref "--password")) (gethash "argv" kept)))
+          (ok (equalp #("car" "cdr") (gethash "names" kept)))
+          (ok (equalp #("x") (gethash "one" kept)))
+          (ok (equalp #() (gethash "none" kept)))
+          (ok (equalp #(1 #("a" "b")) (space:tool-call-result call)))
+          (ok (space:tool-call-result-kept-p call)))))))
+
 (deftest a-result-that-cannot-be-written-down
   (with-open-fixture (s root)
     (let ((stream (make-string-input-stream "")))

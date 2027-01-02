@@ -204,7 +204,7 @@ that starts after a crash would replay."
                                        (merge-pathnames "journal.sqlite" dir)))))
       (unwind-protect
            (blackboard-journal:replay-blackboard
-            (task-backend-sql:make-sql-task-journal :connection connection)
+            (space:make-space-journal connection)
             :blackboard board :task-id (task-protocol:durable-task-id task) :agenda nil)
         (sql-protocol:disconnect connection)
         (uiop:delete-directory-tree dir :validate t)))

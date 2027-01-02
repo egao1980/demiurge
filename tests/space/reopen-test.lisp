@@ -125,6 +125,31 @@ the file is written again."
                (task-protocol:append-event journal event)))
         (sql-protocol:disconnect connection)))))
 
+(defun rewrite-with-lists (dir task)
+  "Write the journal of DIR as the versions before 0.30.1 did: no vector in a record."
+  (labels ((lists (tree)
+             (cond ((consp tree) (cons (lists (car tree)) (lists (cdr tree))))
+                   ((simple-vector-p tree)
+                    (if (and (= 1 (length tree)) (symbolp (svref tree 0)))
+                        (svref tree 0)  ; the key of a section
+                        (map 'list #'lists tree)))
+                   (t tree))))
+    (let ((events (call-with-journal dir (lambda (journal)
+                                           (task-protocol:journal-events journal task))))
+          (file (journal-file dir)))
+      (delete-file file)
+      (let ((connection (sql-protocol:connect :driver :sqlite3
+                                              :database-name (uiop:native-namestring file))))
+        (unwind-protect
+             (let ((journal (task-backend-sql:make-sql-task-journal :connection connection
+                                                                    :ensure-schema t)))
+               (dolist (event events)
+                 (when (typep event 'task-protocol:step-completed)
+                   (setf (task-protocol:step-result event)
+                         (lists (task-protocol:step-result event))))
+                 (task-protocol:append-event journal event)))
+          (sql-protocol:disconnect connection))))))
+
 (deftest-parametrize a-journal-with-a-snapshot-opens
     ((compacted) :ids ("snapshot" "compacted") (nil) (t))
   (with-space-root (root)
@@ -153,6 +178,129 @@ the file is written again."
                 (space:close-space again)
                 (space:open-space again)
                 (ok (equal before (board-state again)))))))))))
+
+(defun sensitive-names-space (root)
+  "A space whose experts password-a, b, secret-c and d, and some sections, have
+sensitive names. Second value: its directory."
+  (dolist (name '("password-a" "b" "secret-c" "d"))
+    (space:register-expert-function (format nil "s5d-~a" name)
+                                    (lambda (&rest inputs) (format nil "~s" inputs))))
+  (let ((s (impasse-space root
+                          (control-entries "focus" "goal")
+                          (section-entry "s5e/secrets") (section-entry "s5e/cause")
+                          (section-entry "team/tokens") (section-entry "more")
+                          (abc-entry "password-a" "in" "team/tokens" "more")
+                          (abc-entry "b" "in") (abc-entry "secret-c" "in")
+                          (abc-entry "d" "in"))))
+    (values s (space:space-directory s))))
+
+(defun write-sensitive-names (space)
+  "Steps whose records list those names: a choice, a tie, a goal and a failed attempt."
+  (space:space-write space "owner" :space/control/focus '("password-a" "b"))
+  (space:space-write space "owner" :team/tokens 3)
+  (space:space-write space "owner" :more 4)
+  (space:space-write space "owner" :in 1)
+  (settle space)
+  (space:space-write space "owner" :space/control/goal '("s5e/secrets" "s5e/cause"))
+  (space:run-space space)
+  (let ((id (loop for (key . value) in (impasse-records space)
+                  when (eq :goal (getf value :kind)) return (getf value :id))))
+    (try space "claude-win" id :s5e/cause "password=hunter2")
+    (space:fail-impasse space "claude-win" id "token=hunter2 is no cause"))
+  (space:run-space space))
+
+(defun impasse-records (space)
+  (loop for key in (bb:list-sections (space:space-board space))
+        for value = (bb:read-section (space:space-board space) key)
+        when (and (uiop:string-prefix-p "SPACE/IMPASSE/" (string key)) (getf value :id))
+          collect (cons key value)))
+
+(defun without-secrets (tree)
+  "TREE with each text that is a secret, or stands for one, as :SECRET."
+  (cond ((and (stringp tree) (search "Nothing gives" tree)) :text) ; a sentence, no list
+        ((and (stringp tree) (or (search "hunter2" tree) (search "secret-ref" tree)
+                                 (search "password=" tree) (search "token=" tree)))
+         :secret)
+        ((and (consp tree) (eq :secret-ref (first tree))) :secret)
+        ((consp tree) (cons (without-secrets (car tree)) (without-secrets (cdr tree))))
+        (t tree)))
+
+(defun recorded-names (space)
+  "What the records of SPACE say: its own sections, the metadata of every write, and why
+the experts ran."
+  (let ((board (space:space-board space)))
+    (without-secrets
+     (list (loop for key in (sort (bb:list-sections board) #'string<)
+                 when (uiop:string-prefix-p "SPACE/" (string key))
+                   collect (list key (bb:read-section board key)
+                                 (nth-value 1 (blackboard-journal:section-last-event board key))))
+           (loop for name in '("password-a" "b" "secret-c")
+                 collect (space:why-ran space name))))))
+
+(defun file-text (path)
+  "The bytes of PATH as characters."
+  (uiop:read-file-string path :external-format :latin-1))
+
+(deftest-parametrize sensitive-names-stay-in-the-records
+    ((way) :ids ("reopened" "snapshot" "compacted") (:reopen) (:snapshot) (:compact))
+  (with-space-root (root)
+    (multiple-value-bind (s dir) (sensitive-names-space root)
+      (space:open-space s)
+      (write-sensitive-names s)
+      (let* ((board (space:space-board s))
+             (task (blackboard-journal:board-journal-task board))
+             (manifest (bb:read-section board :space/manifest))
+             (before (if (eq way :compact)
+                         (list (first (recorded-names s)))
+                         (recorded-names s))))
+        (ok (equal '("password-a" "b" "secret-c" "d") (last (getf manifest :experts) 4)))
+        (ok (search "\"password-a\" \"b\"" (format nil "~s" before)))
+        (unless (eq way :reopen)
+          (blackboard-journal:snapshot-blackboard board))
+        (space:close-space s)
+        (when (eq way :compact)
+          (drop-before-the-snapshot dir task))
+        (ok (not (search "hunter2" (file-text (journal-file dir)))) "the secrets are not in the file")
+        (with-open-space (again (space:load-space dir))
+          (ok (equal manifest (bb:read-section (space:space-board again) :space/manifest)))
+          (let ((after (recorded-names again)))
+            (loop for old in (first before)
+                              for new = (assoc (first old) (first after))
+                              do (ok (equal old new) (princ-to-string (first old))))
+            (when (rest before)
+              (ok (equal (second before) (second after))))))))))
+
+(deftest a-list-a-member-writes-is-redacted-as-before
+  (with-space-root (root)
+    (multiple-value-bind (s dir) (sensitive-names-space root)
+      (space:open-space s)
+      (space:space-write s "owner" :in '(:members ("login" "password" "hunter2")
+                                         :from ("password" "hunter2")))
+      (space:close-space s)
+      (ok (not (search "hunter2" (file-text (journal-file dir)))))
+      (with-open-space (again (space:load-space dir))
+        (ok (equal '(:members ("login" "password" (:secret-ref "password"))
+                     :from ("password" (:secret-ref "password")))
+                   (space:space-read again "owner" :in)))))))
+
+(deftest a-space-of-an-older-version-opens
+  "Its journal has the names in lists."
+  (with-space-root (root)
+    (multiple-value-bind (s dir) (abc-space root "focus")
+      (space:open-space s)
+      (space:space-write s "owner" :space/control/focus '("c" "a"))
+      (order-after s 1)
+      (let ((task (blackboard-journal:board-journal-task (space:space-board s)))
+            (before (board-state s))
+            (why (space:why-ran s "c")))
+        (blackboard-journal:snapshot-blackboard (space:space-board s))
+        (space:close-space s)
+        (rewrite-with-lists dir task)
+        (with-open-space (again (space:load-space dir))
+          (ok (equal before (board-state again)))
+          (ok (equal why (space:why-ran again "c"))))))))
+
+;;; #110: names with "secret" or "password" in them stay in what the space records
 
 ;;; Nothing runs again
 

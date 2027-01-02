@@ -168,5 +168,44 @@ with real HTTP on a free loopback port.
 - A command that serves a space by name, and a lock on its journal: #82. Until
   then do not open one space directory in two processes.
 - `history` and `watch` read the whole journal: egao1980/blackboard-journal#15.
-- A list that holds a string with the word "secret" loses its next element in
-  the journal: egao1980/task-protocol#40.
+
+## 10. Names and the redaction of the journal (#110)
+
+In a list of only strings `task-protocol` hides what follows a sensitive one:
+`("login" "password" "p1")` can hold a secret. A vector is the way to say that
+they are names. The journal of a space (`make-space-journal`) does that for the
+records the instance writes. Values on the board, `space-read`, `history`,
+`why-ran` and the wire have lists, as before.
+
+| Record | Names in a vector in the journal |
+|---|---|
+| `space/manifest` | members, experts, sections, fields of a relation, checkers, inputs of a derived section |
+| `space/control/*` | a list of names; of a choice: over, tied, by, facts and rules of the reason |
+| `space/impasse`, `space/lesson` | a list of names; about, asked, tried, cases, the entries an attempt rests on |
+| `expert.<name>/reason` | the lines of the reason |
+| metadata of a write | from, support, rules, constraints, who accepted |
+| rows of a collab store | the key of the row, names in a reading (`keep-record-names`) |
+
+The key of these sections is in a vector too, so a record is kept when the name
+of its section is sensitive.
+
+A tool call is the other way round: a JSON array is a vector and can be a command
+line, so its record has the arrays as lists. `("login" "--password" "p1")` in an
+argument is redacted.
+
+Still hidden:
+
+- Secrets inside these records: `password=...` in a text, a value under a
+  sensitive key, a list in what a member wrote.
+- A list of names that a member writes. Write a vector to keep them.
+- In the justification of a rules expert, the value after a sensitive name in a
+  fact: it can be data.
+- The value of a section with a sensitive name when it is written together with
+  others, and after a snapshot: egao1980/blackboard-journal#21.
+
+A space of an earlier version opens. Names its journal already lost are gone; the
+manifest is written again at each open.
+
+Read the journal file of a space with `make-space-journal`. Through a plain SQL
+journal these names, and the keys of these sections, are vectors. Do not open
+a space written by 0.30.1 in an earlier version: it does not know the vectors.

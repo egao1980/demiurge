@@ -80,11 +80,47 @@ values print the same."
      (crypto-protocol:digest (encoding-protocol:encode-utf-8 text))
      :case :lower)))
 
+;;; JSON arrays are vectors, and the redaction of the journal keeps what is in a
+;;; vector: it is for names. The arguments of a tool can be a command line, so
+;;; the record has their arrays as (:JSON-ARRAY LIST).
+
+(defun %arrays-for-journal (value)
+  (cond ((consp value)
+         (loop with items = '()
+               for tail = value then (cdr tail)
+               while (consp tail)
+               do (push (%arrays-for-journal (car tail)) items)
+               finally (return (nreconc items (%arrays-for-journal tail)))))
+        ((hash-table-p value)
+         (let ((copy (make-hash-table :test (hash-table-test value))))
+           (maphash (lambda (key item) (setf (gethash key copy) (%arrays-for-journal item)))
+                    value)
+           copy))
+        ((and (vectorp value) (not (stringp value)) (< 1 (length value)))
+         (list :json-array (map 'list #'%arrays-for-journal value)))
+        (t value)))
+
+(defun %arrays-from-journal (value)
+  (cond ((and (consp value) (eq :json-array (first value))
+              (consp (rest value)) (null (cddr value)) (listp (second value)))
+         (map 'vector #'%arrays-from-journal (second value)))
+        ((consp value)
+         (loop with items = '()
+               for tail = value then (cdr tail)
+               while (consp tail)
+               do (push (%arrays-from-journal (car tail)) items)
+               finally (return (nreconc items (%arrays-from-journal tail)))))
+        ((hash-table-p value)
+         (maphash (lambda (key item) (setf (gethash key value) (%arrays-from-journal item)))
+                  value)
+         value)
+        (t value)))
+
 (defun %receipt-tool-call (receipt)
   "The call that the effect receipt RECEIPT of the journal records."
   (destructuring-bind (&key author tool arguments arguments-hash effects result
                          result-hash error)
-      (task-protocol:effect-receipt-payload receipt)
+      (%arrays-from-journal (task-protocol:effect-receipt-payload receipt))
     (make-instance 'tool-call
                    :seq (task-protocol:event-seq receipt)
                    :time (task-protocol:event-timestamp receipt)
@@ -150,7 +186,7 @@ values print the same."
        (task-protocol:make-effect-receipt :name "tool-call"
                                           :task-id (%log-task-id log)
                                           :idempotency-key request-id
-                                          :payload payload))))))
+                                          :payload (%arrays-for-journal payload)))))))
 
 (defun %since-p (call since)
   "Is CALL at or after the universal time SINCE, or later than the call SINCE?"
