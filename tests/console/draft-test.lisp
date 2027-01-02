@@ -393,3 +393,109 @@ roles = [\"agent\"]
                (ok (every (lambda (text) (search name text)) (count-asked))
                    "after work in one, at most for that one"))
           (setf *on-request* nil))))))
+
+;;; The assistant proposes, and accepts nothing it or its person wrote
+
+(defparameter *drafting-assistant*
+  "(permit :id assistant-reads :action read :when (role assistant))
+  (permit :id assistant-drafts :action open :resource \"space/draft\" :when (role assistant))
+  (permit :id assistant-plans :action write :resource \"plan\" :when (role assistant))
+  (permit :id assistant-decides :action accept :resource \"space/draft/*\" :when (role assistant))")
+
+(defun call-with-drafting-assistant (function)
+  (let ((*policy* (let ((head (1+ (position #\Newline *policy*))))
+                    (format nil "~a  ~a~%~a" (subseq *policy* 0 head) *drafts-policy*
+                            (subseq *policy* head)))))
+    (call-with-assistant (lambda (s)
+                           (space:space-write s "owner" :plan '("build 1"))
+                           (funcall function s))
+                         :rules *drafting-assistant* :extra *drafts-manifest*)))
+
+(defun state-text (space id)
+  (let ((shown (space:draft-changes space "owner" id)))
+    (format nil "~d-~d" (getf shown :seen) (getf shown :space-seen))))
+
+(deftest-parametrize the-assistant-accepts-nothing-of-its-own
+    ((author) ("owner") ("assistant for owner"))
+  (call-with-drafting-assistant
+   (lambda (s)
+     (let ((id (draft-of s author "One more" :plan '("build 1" "build 2"))))
+       (with-console (run s)
+         (answers (format nil "It is fine.~%> accept-draft ~d ~a" id (state-text s id)))
+         (ask run "Accept it.")
+         (ok (until run (format nil "assistant for owner may not accept draft ~d. They opened it or wrote in it." id)))
+         (ng (offers-p run "Do it"))
+         (ok (equal '("build 1") (plan s)))
+         (testing "the person does it themselves"
+           (look-at run id)
+           (press run "Accept")
+           (ok (until run (format nil "owner accepted draft ~d: plan changed." id)))
+           (ok (equal '("build 1" "build 2") (plan s)))))))))
+
+(deftest the-assistant-proposes-to-accept
+  (call-with-drafting-assistant
+   (lambda (s)
+     (let ((id (draft-of s "claude" "One more" :plan '("build 1" "build 2"))))
+       (with-console (run s)
+         (testing "it has to name the state it read"
+           (answers (format nil "> accept-draft ~d" id))
+           (ask run "Accept it.")
+           (ok (until run "did not say all of it"))
+           (ok (search (format nil "its state is ~a" (state-text s id)) *shown*))
+           (ok (search "plan would say build 1, build 2" *shown*)))
+         (testing "a draft that is not there"
+           (answers "> accept-draft 77 1-1")
+           (ask run "Accept it.")
+           (ok (until run "There is no draft 77 on record")))
+         (testing "what changed before the yes is not accepted"
+           (answers (format nil "> accept-draft ~d ~a" id (state-text s id)))
+           (ask run "Accept it.")
+           (ok (until run "button \"Do it\""))
+           (ok (until run "It would accept"))
+           (ok (equal '("build 1") (plan s)))
+           (space:space-write (space:draft-space s id) "claude" :plan '("build 1" "build 9"))
+           (press run "Do it")
+           (ok (until run "Nothing was accepted."))
+           (ok (equal '("build 1") (plan s))))
+         (testing "a yes is for what was read"
+           (answers (format nil "> accept-draft ~d ~a" id (state-text s id)))
+           (ask run "Accept it.")
+           (press run "Do it")
+           (ok (until run (format nil "assistant for owner accepted draft ~d: plan changed." id)))
+           (ok (equal '("build 1" "build 9") (plan s)))))))))
+
+;;; Over the wire
+
+(deftest a-draft-over-the-wire
+  (with-drafts (s)
+    (let ((id (draft-of s "claude" "One more" :plan '("build 1" "build 2"))))
+      (with-served-apps (wire s :agent-access :act)
+        (let ((owner (dial (app-wire:app-url wire s "owner") :token "owner-token"))
+              (claude (dial (app-wire:app-url wire s "claude") :token "claude-token")))
+          (ok (and (sees claude "You are claude.")
+                   (sees owner (format nil "claude has draft ~d ready" id))))
+          (testing "who wrote it gets no more than the gate gives it"
+            (command-line claude (format nil "accept-draft ~d ~a" id (state-text s id)))
+            (ok (sees claude (format nil "claude may not accept draft ~d." id)))
+            (ok (equal '("build 1") (plan s))))
+          (fire owner (labelled owner "Look at it") :click)
+          (ok (sees owner "What it would change"))
+          (testing "a click on a page that is old"
+            (let ((old (labelled owner "Accept")))
+              (ok old)
+              (space:space-write (space:draft-space s id) "claude" :plan '("build 1" "build 9"))
+              ;; the view has not heard of it yet: nobody pumped it
+              (fire owner old :click)
+              (ok (sees owner "build 9"))
+              (ok (equal '("build 1") (plan s)) "nothing is accepted")
+              (ok (signals (fire owner old :click)) "later there is no such button")))
+          (testing "sent back, and accepted"
+            (fire owner (labelled owner "Ask for changes...") :click)
+            (ok (sees owner "command-form"))
+            (fire owner '("main" "command-form" "form") :submit '(:text "Say why."))
+            (ok (sees owner "owner asked for changes: Say why."))
+            (space:ready-draft s "claude" id "Nine is enough.")
+            (ok (sees owner "Nine is enough."))
+            (fire owner (labelled owner "Accept") :click)
+            (ok (sees owner (format nil "owner accepted draft ~d: plan changed." id)))
+            (ok (equal '("build 1" "build 9") (plan s)))))))))

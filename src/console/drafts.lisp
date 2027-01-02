@@ -334,7 +334,7 @@ seen it."
                     (list (ui:text "It would say:" :key "would")
                           (value-node value :fields fields :exact (model-exact model)))))
                  (list
-                  (and asked (ui:text "The rules ask a person about this change. That happens when the draft is accepted."
+                  (and asked (ui:text (format nil "On its own ~a would have had to ask a person for this." by)
                                       :key "asked"))
                   (let ((checks (rest (assoc key (getf shown :checks) :test #'equal))))
                     (and checks
@@ -349,14 +349,19 @@ seen it."
     (and nodes
          (ui:stack (cons (ui:heading title :key "title" :level 3) nodes) :key key))))
 
-(defun follow-line (change)
+(defun follow-line (snapshot change)
+  "What a helper makes of the draft, beside what the space says now: that may not be what it said
+when the draft began."
   (destructuring-bind (&key key kind value was new by &allow-other-keys) change
-    (make-line 0 (item key)
-               (if (eq :remove kind)
-                   " would be empty"
-                   (format nil " would say ~a" (value-line value :width 80)))
-               (if new "" (format nil " (now ~a)" (value-line was :width 60)))
-               (format nil ". ~a works it out." by))))
+    (let* ((entry (find-entry snapshot key))
+           (present (if entry (entry-present entry) (not new)))
+           (now (if entry (entry-value entry) was)))
+      (make-line 0 (item key)
+                 (if (eq :remove kind)
+                     " would be empty"
+                     (format nil " would say ~a" (value-line value :width 80)))
+                 (and present (format nil " (now ~a)" (value-line now :width 60)))
+                 (format nil ". ~a works it out." by)))))
 
 (defun intended-text (call)
   (destructuring-bind (&key tool by (arguments nil arguments-p) &allow-other-keys) call
@@ -412,36 +417,38 @@ seen it."
   (let* ((id (getf shown :id))
          (offers (getf shown :offers))
          (state (draft-state-text shown)))
-    (ui:stack
-     (list
+    (flet ((row (key &rest buttons)
+             (let ((buttons (remove nil buttons)))
+               (and buttons (ui:stack buttons :key key :direction :horizontal))))
+           (button (offer command &rest options)
+             (and (member offer offers)
+                  (apply #'cmd:command-button command
+                         (append options (list :arguments (list :draft id)))))))
       (ui:stack
        (remove nil
                (list
-                ;; the button is for the state that is shown. Its key has it too: a click that was
-                ;; on its way when something changed finds another button, or none
-                (and (member :accept offers)
-                     (cmd:command-button 'accept-draft
-                                         :key (format nil "accept-~a" state)
-                                         :tooltip (format nil "Accept what is shown here, state ~a" state)
-                                         :arguments (list :draft id :seen state)))
-                (and (member :refresh offers)
-                     (cmd:command-button 'refresh-draft :arguments (list :draft id)))
-                (and (member :return offers)
-                     (cmd:command-button 'return-draft :arguments (list :draft id)))
-                (and (member :reject offers)
-                     (cmd:command-button 'reject-draft :arguments (list :draft id)))))
-       :key "decide" :direction :horizontal)
-      (ui:stack
-       (loop for row in (snapshot-drafts snapshot)
-             for other = (draft-row-id row)
-             repeat 4
-             unless (eql other id)
-               collect (cmd:command-button 'compare-drafts
-                                           :key (format nil "beside-~d" other)
-                                           :label (format nil "Put beside draft ~d" other)
-                                           :arguments (list :draft id :other other)))
-       :key "beside" :direction :horizontal))
-     :key "draft-buttons" :gap :none)))
+                (row "refresh" (button :refresh 'refresh-draft))
+                (row "decide"
+                     ;; the button is for the state that is shown. Its key has it too: a click that
+                     ;; was on its way when something changed finds another button, or none
+                     (and (member :accept offers)
+                          (cmd:command-button 'accept-draft
+                                              :key (format nil "accept-~a" state)
+                                              :tooltip (format nil "Accept what is shown here, state ~a" state)
+                                              :arguments (list :draft id :seen state)))
+                     (button :return 'return-draft)
+                     (button :reject 'reject-draft))
+                (apply #'row "beside"
+                       (loop for row in (snapshot-drafts snapshot)
+                             for other = (draft-row-id row)
+                             repeat 4
+                             unless (eql other id)
+                               collect (cmd:command-button
+                                        'compare-drafts
+                                        :key (format nil "beside-~d" other)
+                                        :label (format nil "Put beside draft ~d" other)
+                                        :arguments (list :draft id :other other))))))
+       :key "draft-buttons" :gap :none))))
 
 (defun asked-nodes (shown)
   (loop for (asked . more) on (getf shown :asked-for)
@@ -486,7 +493,6 @@ seen it."
                               :key "state"))
                (asked-nodes shown)
                (list
-                (and (eql id (getf conflict :draft)) (conflict-node model conflict))
                 (part-of-draft
                  "changes" "What it would change"
                  (append
@@ -513,7 +519,7 @@ seen it."
                  (when follows
                    (append (loop for change in follows
                                  for index from 0
-                                 collect (line-node model (follow-line change) index))
+                                 collect (line-node model (follow-line snapshot change) index))
                            (list (ui:text "The helpers work this out again in the space." :key "how")))))
                 (part-of-draft
                  "intended" "What was only intended"
@@ -533,6 +539,8 @@ seen it."
                                         (format nil "stop-~(~a~)" why)))
                (list (and (model-exact model)
                           (ui:text (format nil "State ~a." (draft-state-text shown)) :key "exact"))
+                     ;; where the person is who just asked for it
+                     (and (eql id (getf conflict :draft)) (conflict-node model conflict))
                      (draft-buttons snapshot shown)))))))
 
 (defun draft-nodes (model snapshot id)

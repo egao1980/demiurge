@@ -50,7 +50,10 @@ comes from: a table that is too wide for its place cuts the names of the items."
 that it is out of date, that a change to it was refused."
   (let ((origin (cond ((entry-present entry)
                        (format nil "~a~:[~;, not checked~]"
-                               (origin-phrase (entry-origin entry) (entry-author entry))
+                               (if (entry-written-by entry)
+                                   (format nil "~{~a~}, accepted by ~a"
+                                           (and-parts (entry-written-by entry)) (entry-author entry))
+                                   (origin-phrase (entry-origin entry) (entry-author entry)))
                                (and (entry-assumption entry) (not (entry-stale entry)))))
                       ((entry-by entry) (format nil "~a works it out" (entry-by entry)))))
         (refused (find :refused (proposals-for snapshot (entry-name entry))

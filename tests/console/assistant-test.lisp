@@ -23,7 +23,7 @@
               (llm:make-llm-response
                :parts (list (llm:make-llm-text-part :text (funcall *model* *shown*)))))))
 
-(defun call-with-assistant (function &key (rules *assistant-rules*) lessons)
+(defun call-with-assistant (function &key (rules *assistant-rules*) lessons (extra ""))
   "Call FUNCTION with a filled space that has an assistant."
   (let* ((name (format nil "assistant-model-~36r" (random (expt 36 6) (make-random-state t))))
          (domain (demiurge:make-expert-domain
@@ -40,8 +40,8 @@
     (unwind-protect
          ;; set and not bound: the model is asked on another thread
          (with-space (s :lessons lessons
-                        :extra (format nil "[[expert]]~%name = \"assistant\"~%kind = \"assistant\"~%bundle = \"~a\"~%roles = [\"assistant\"]~%"
-                                       name))
+                        :extra (format nil "~a~%[[expert]]~%name = \"assistant\"~%kind = \"assistant\"~%bundle = \"~a\"~%roles = [\"assistant\"]~%"
+                                       extra name))
            (fill-board s)
            (funcall function s))
       (setf *model* model *shown* shown)

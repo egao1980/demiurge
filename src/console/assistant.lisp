@@ -252,7 +252,7 @@ that are ready what they would do and the state that ACCEPT-DRAFT takes."
                                                                        :width 200)))))
           and append (loop for change in (getf view :follows)
                            collect (format nil "  ~a"
-                                           (quoted (line-text (follow-line change)))))
+                                           (quoted (line-text (follow-line snapshot change)))))
           and append (loop for why in (getf view :stops)
                            collect (format nil "  ~a" (quoted (line-text (stop-line view why)))))))
 

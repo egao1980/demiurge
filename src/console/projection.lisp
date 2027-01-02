@@ -10,6 +10,8 @@
   value present
   ;; see SPACE:ENTRY-JUSTIFICATION
   origin author level assumption
+  ;; who wrote it in the draft it came from, which AUTHOR accepted; or NIL
+  written-by
   ;; it rests on something that changed since
   stale
   ;; the expert that keeps it, or NIL
@@ -75,6 +77,7 @@ is told is an item like any other."
          (section (space:find-section space name)))
     (make-entry :name name :value value :present (and why t)
                 :origin (getf why :origin) :author (getf why :author)
+                :written-by (and (getf why :draft) (getf why :written-by))
                 :assumption (getf why :assumption)
                 :level (and section (space:section-level section))
                 :stale (and (member name stale :test #'string=) t)

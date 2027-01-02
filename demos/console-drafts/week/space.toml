@@ -1,0 +1,52 @@
+# The demo space: when the release builds run. Two agents propose changes of it as drafts, and
+# the owner decides in the console.
+
+[space]
+name = "release-builds"
+description = "When the release builds run."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude"
+kind = "agent"
+roles = ["agent"]
+
+[[member]]
+name = "codex"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "builds"
+relation = "build"
+fields = ["day", "count"]
+
+[[section]]
+key = "note"
+schema = "string"
+
+# What the builds of a week cost, in machine hours. The helper "cost" works it out.
+[[section]]
+key = "hours"
+
+# The space takes drafts: the console has a tab for them.
+[[section]]
+key = "space/draft"
+
+[[expert]]
+name = "cost"
+kind = "function"
+roles = ["worker"]
+function = "drafts-demo-hours"
+watch = ["builds"]
+section = "hours"
+
+[[tool]]
+catalogue = "github"
+
+[policy]
+rules = "rules/space.policy"
