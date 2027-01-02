@@ -20,11 +20,11 @@ decided, closed or expired."
                           :reason (format nil "what was seen is its state ~a, and it is at ~a"
                                           seen now))))
 
-(defun %require-space-seen (space board id view seen)
-  "DRAFT-CHANGED when SEEN, the :SPACE-SEEN of DRAFT-CHANGES or NIL for nobody asks, is not how
-SPACE is now, as far as VIEW is about it."
+(defun %require-space-seen (space board member id view seen)
+  "DRAFT-CHANGED when SEEN, the :SPACE-SEEN of the DRAFT-CHANGES of MEMBER or NIL for nobody
+asks, is not how SPACE is now, as far as VIEW is about it and MEMBER may read it."
   (when seen
-    (let ((now (%space-seen space view (%draft-versions space board view))))
+    (let ((now (%space-seen space member view (%draft-versions space board view))))
       (unless (eql seen now)
         (error 'draft-changed :space space :id id :seen seen :now now
                               :reason "the space changed since it was looked at")))))
@@ -182,7 +182,7 @@ event. Returns true when it is done, NIL when a section of VERSIONS changed sinc
     ;; somebody may have decided it, or worked in it, while the checkers ran
     (let ((record (%live-record space id)))
       (%require-seen space id (view-seen view) (call-with-held-draft space id #'%last-work))
-      (%require-space-seen space board id view space-seen)
+      (%require-space-seen space board member id view space-seen)
       (when (eq :forbid (policy-protocol:decision-effect
                          (space-request space member :accept (%draft-name id)
                                                              :arguments arguments)))
@@ -198,8 +198,9 @@ event. Returns true when it is done, NIL when a section of VERSIONS changed sinc
 (defun accept-draft (space member id &key seen space-seen)
   "Bring what the draft ID of SPACE changes to SPACE, as MEMBER, and return the names of the
 sections. SEEN is the :SEEN of the DRAFT-CHANGES that MEMBER looked at: any other state is
-DRAFT-CHANGED, and so is none. SPACE-SEEN is the :SPACE-SEEN of it: when SPACE changed since
-in what the draft is about, that is DRAFT-CHANGED too; NIL does not ask.
+DRAFT-CHANGED, and so is none. SPACE-SEEN is the :SPACE-SEEN of it, as MEMBER got it: when
+SPACE changed since in what the draft is about and MEMBER may read, that is DRAFT-CHANGED
+too; NIL does not ask.
 
 MEMBER needs the action accept on space/draft/<n>, and write on each section it changes: a
 draft gives no right. What the policy asks about is asked now. Nobody but a person accepts a
@@ -226,7 +227,7 @@ afterwards, DRAFT-RECORD says what it was."
       (declare (ignore record))
       (%require-accepting space member id view arguments)
       (%require-seen space id seen (view-seen view))
-      (%require-space-seen space board id view space-seen)
+      (%require-space-seen space board member id view space-seen)
       (unless (view-changes view)
         (%draft-error space id "it changes nothing"))
       (%require-whole space member id view)

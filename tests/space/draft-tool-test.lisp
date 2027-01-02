@@ -147,21 +147,121 @@ does not fit the schema of the tool is one of the protocol."
   (with-draft-service (s service)
     (let ((id (open-over-http service "token-win")))
       (write-in-draft service "token-win" id "collab/tasks" "(\"c\")")
-      (let ((seen (seen-over-http service "token-codex" id)))
-        (ok (integerp seen))
-        (ok (refused-over-http s service "token-codex" "op" "draft" "do" "accept" "draft" id)
-            "without seen")
-        (dolist (wrong (list (1+ seen) (1- seen) 0 "all"))
-          (ok (refused-over-http s service "token-codex" "op" "draft" "do" "accept" "draft" id
-                                                         "seen" wrong)))
-        (write-in-draft service "token-win" id "collab/tasks" "(\"d\")")
-        (let ((text (refused-over-http s service "token-codex" "op" "draft" "do" "accept" "draft" id
-                                                               "seen" seen)))
-          (ok text "a write after the look")
-          (ok (and text (not (search (princ-to-string (seen-over-http service "token-codex" id))
-                                     text)))
-              "and the number to accept it with is not in the answer")))
+      (let ((seen (princ-to-string (seen-over-http service "token-codex" id)))
+            (shown (space:draft-changes s "codex" id)))
+        (flet ((refused (&rest more)
+                 (apply #'refused-over-http s service "token-codex" "op" "draft" "do" "accept"
+                        "draft" id more)))
+          (let ((draft-part (getf shown :seen))
+                (space-part (getf shown :space-seen)))
+            (ok (equal (format nil "~d-~d" draft-part space-part) seen))
+            (dolist (wrong (list (format nil "~d-~d" (1+ draft-part) space-part)
+                                 (format nil "~d-~d" (1- draft-part) space-part)
+                                 (format nil "~d-~d" draft-part (1+ space-part))
+                                 (format nil "~d-~d" draft-part (1- space-part))
+                                 (format nil "~d-~d" space-part draft-part)))
+              (let ((text (refused "seen" wrong)))
+                (ok (and text (search "not what you have looked at" text))
+                    (format nil "another one: ~a" wrong))))
+            (testing "what a client sends that knows only the number of the draft, and what is no value"
+              (dolist (call (list '()
+                                  (list "seen" draft-part)
+                                  (list "seen" (princ-to-string draft-part))
+                                  (list "seen" (format nil "~d-" draft-part))
+                                  (list "seen" (format nil "-~d" space-part))
+                                  (list "seen" (format nil "~a-1" seen))
+                                  (list "seen" (format nil " ~a" seen))
+                                  (list "seen" (format nil "~d-+~d" draft-part space-part))
+                                  (list "seen" (format nil "~d-nil" draft-part))
+                                  (list "seen" "") (list "seen" "all") (list "seen" 0)))
+                (let ((text (apply #'refused call)))
+                  (ok (and text (search "do show" text)) (format nil "~s is told what to send" call))
+                  (ok (and text (not (search seen text))) "and not the value itself")))))
+          (write-in-draft service "token-win" id "collab/tasks" "(\"d\")")
+          (let ((text (refused "seen" seen)))
+            (ok text "a write after the look")
+            (ok (and text (not (search (princ-to-string (seen-over-http service "token-codex" id))
+                                       text)))
+                "and the value to accept it with is not in the answer"))))
       (ok (eq :open (state-of s id))))))
+
+(deftest a-list-that-somebody-added-to-meanwhile-is-not-accepted-over-http
+  ;; a merge rule joins collab/tasks, so the draft is not behind
+  (with-draft-service (s service)
+    (let ((id (open-over-http service "token-win")))
+      (write-in-draft service "token-win" id "collab/tasks" "(\"c\")")
+      (let ((seen (seen-over-http service "token-codex" id)))
+        (call-over-http service "token-owner" "op" "write" "key" "collab/tasks" "value" "(\"d\")")
+        (settle s)
+        (let ((text (refused-over-http s service "token-codex" "op" "draft" "do" "accept" "draft" id
+                                       "seen" seen)))
+          (ok (and text (search "Show it again" text)) "codex was not shown that list")
+          (ok (equal '("a" "b" "d") (space:space-read s "owner" :collab/tasks)))
+          (when text
+            (let* ((content (draft-do service "token-codex" "show" "draft" id))
+                   (now (gethash "seen" content)))
+              (ok (not (equal seen now)))
+              (ok (not (search (princ-to-string now) text)) "the new value is not told")
+              (ok (find "collab/tasks" (gethash "moved" content) :test #'equal))
+              (ok (equalp #() (gethash "behind" content)))
+              (testing "what has nothing to do with the draft does not count"
+                (call-over-http service "token-owner" "op" "write" "key" "plan" "value" "\"theirs\"")
+                (ok (equal now (seen-over-http service "token-codex" id)))
+                (ok (equal "accepted" (gethash "state" (draft-do service "token-codex" "accept" "draft" id
+                                                                 "seen" now))))
+                (ok (equal '("a" "b" "c" "d")
+                           (sort (copy-list (space:space-read s "owner" :collab/tasks)) #'string<)))))))))))
+
+(defun room-left (tasks secret)
+  "An expert's function: made from a section that only the owner reads."
+  (- (length secret) (length tasks)))
+
+(deftest a-change-that-may-not-be-read-is-not-told-by-seen
+  (space:register-expert-function "d3-room" 'room-left)
+  (with-draft-service (s service :entries ((section-entry "room")
+                                           (function-entry "roomer" "d3-room"
+                                                           '("collab/tasks" "secrets/limit") "room")))
+    (let ((id (open-over-http service "token-win")))
+      (write-in-draft service "token-win" id "collab/tasks" "(\"c\")")
+      (flet ((shown (token)
+               (told-over-http service token "op" "draft" "do" "show" "draft" id))
+             (owner-writes (value)
+               (call-over-http service "token-owner" "op" "write" "key" "secrets/limit" "value" value)
+               (settle s))
+             (refused (token seen)
+               (refused-over-http s service token "op" "draft" "do" "accept" "draft" id "seen" seen)))
+        (let ((codex (shown "token-codex"))
+              (seen (seen-over-http service "token-codex" id))
+              (owners (seen-over-http service "token-owner" id)))
+          (testing "room comes out the same"
+            (owner-writes "\"hunter5\"")
+            (ok (equal codex (shown "token-codex")) "the same answer, its seen too")
+            (ok (not (equal owners (seen-over-http service "token-owner" id))) "who may read it is told")
+            (ok (refused "token-owner" owners)))
+          (testing "room comes out otherwise: codex may read that"
+            (owner-writes "\"hunter55\"")
+            (ok (not (equal seen (seen-over-http service "token-codex" id))))
+            (let ((text (refused "token-codex" seen)))
+              (ok (says-no-secret-p text))
+              (ok (and text (search "Show it again" text)))))
+          (testing "no refusal tells it either"
+            (let ((seen (seen-over-http service "token-codex" id)))
+              (owner-writes "\"hunter56\"")
+              (ok (equal "accepted" (gethash "state" (draft-do service "token-codex" "accept" "draft" id
+                                                               "seen" seen)))))))))))
+
+(deftest what-a-change-rests-on-and-may-not-be-read-is-behind-over-http
+  ;; seen does not tell it: hiddenBehind does, and the draft is refused for it
+  (with-draft-service (s service)
+    (let ((id (open-over-http service "token-win")))
+      (write-in-draft service "token-win" id "s5f/memo" "\"fine\"")
+      (let ((seen (seen-over-http service "token-codex" id)))
+        (call-over-http service "token-owner" "op" "write" "key" "secrets/limit" "value" "\"hunter5\"")
+        (ok (equal seen (seen-over-http service "token-codex" id)))
+        (let ((text (refused-over-http s service "token-codex" "op" "draft" "do" "accept" "draft" id
+                                       "seen" seen)))
+          (ok (says-no-secret-p text))
+          (ok (and text (search "\"hiddenBehind\":1" text))))))))
 
 (deftest a-draft-that-moved-is-not-accepted-over-http
   (with-draft-service (s service)
@@ -186,7 +286,7 @@ does not fit the schema of the tool is one of the protocol."
     ("ask" "expert" "counter" "prompt" "hi") ("read" "key" "plan" "workspace" "w")
     ("watch" "timeout" 0) ("draft" "do" "show") ("draft" "do" "ready" "note" "x")
     ("draft" "do" "ready") ("draft" "do" "refresh") ("draft" "do" "refresh" "choices" :choices)
-    ("draft" "do" "accept" "seen" 3) ("draft" "do" "accept") ("draft" "do" "reject" "reason" "x")
+    ("draft" "do" "accept" "seen" "3-3") ("draft" "do" "accept") ("draft" "do" "reject" "reason" "x")
     ("draft" "do" "reject") ("draft" "do" "return" "reason" "x") ("draft" "do" "return")
     ("draft" "do" "close"))
   "A call of each op that takes a draft, right ones and wrong ones.")
@@ -227,7 +327,7 @@ does not fit the schema of the tool is one of the protocol."
                                                                  "draft" id "key" "plan"))))
       (dolist (call '(("write" "key" "collab/tasks" "value" "(\"z\")") ("remove" "key" "collab/tasks")
                       ("draft" "do" "ready" "note" "x") ("draft" "do" "refresh")
-                      ("draft" "do" "accept" "seen" 0) ("draft" "do" "reject" "reason" "x")
+                      ("draft" "do" "accept" "seen" "0-0") ("draft" "do" "reject" "reason" "x")
                       ("draft" "do" "return" "reason" "x") ("draft" "do" "close")))
         (ok (apply #'refused-over-http s service "token-reader" "op" (first call) "draft" id
                    (rest call))
@@ -430,7 +530,7 @@ does not fit the schema of the tool is one of the protocol."
       (settle s)
       (testing "it is decided"
         (dolist (call '(("write" "key" "best" "value" "\"z\"") ("read" "key" "best")
-                        ("draft" "do" "accept" "seen" 1) ("draft" "do" "refresh") ("draft" "do" "close")))
+                        ("draft" "do" "accept" "seen" "1-1") ("draft" "do" "refresh") ("draft" "do" "close")))
           (let ((text (apply #'refused-over-http s service "token-codex" "op" (first call) "draft" id
                              (rest call))))
             (ok (and text (search "not open" text)) (format nil "~s" call))))
@@ -499,17 +599,17 @@ does not fit the schema of the tool is one of the protocol."
                   (ok (equal "owner" (gethash "by" conflict)))
                   (ok (gethash "draftValue" conflict))
                   (ok (gethash "spaceValue" conflict))))
-              (ok (eql before (seen-over-http service "token-win" id)))))
+              (ok (equal before (seen-over-http service "token-win" id)))))
           (testing "a choice that is none"
             (dolist (choice (list "mine" 1 (mcp:json-object "value" "(") (mcp:json-object)))
               (ok (nth-value 1 (refresh "plan" choice "s5f/limit" "space"))))
-            (ok (eql before (seen-over-http service "token-win" id))))
+            (ok (equal before (seen-over-http service "token-win" id))))
           (let ((content (refresh "plan" (mcp:json-object "value" "\"both\"") "s5f/limit" "space"
                                   "best" "draft")))
             (ok (equal '("plan") (json-keys content "changes")))
             (ok (equalp #() (gethash "behind" content)))
             (ok (equalp #("best") (gethash "unused" content)) "a choice nobody asked for")
-            (ok (not (eql before (gethash "seen" content)))))))
+            (ok (not (equal before (gethash "seen" content)))))))
       (ok (equal "both" (space:space-read (space:draft-space s id) "owner" :plan)))
       (ok (equal "theirs" (space:space-read s "owner" :plan)))
       (ok (null (nth-value 1 (draft-do service "token-owner" "accept" "draft" id

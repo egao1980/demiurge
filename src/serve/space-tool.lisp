@@ -752,8 +752,8 @@ of this program is logged by its type, and the client is told only that."
         "title"
         (text "What the new draft is for")
         "seen"
-        (object "type" "integer" "minimum" 0
-                "description" "To accept a draft: the seen of the do show you looked at")
+        (object "type" (vector "string" "integer")
+                "description" "To accept a draft: the seen of the do show you looked at, as it is, such as \"41-2071\". It is for the draft and for the space; a number alone is refused")
         "choices"
         (object "type" "object"
                 "description" "To refresh a draft: for a section that changed in both, by its key, which holds: \"draft\", \"space\" or {\"value\": \"<another>\"}")
