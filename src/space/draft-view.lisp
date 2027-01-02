@@ -41,7 +41,7 @@
                                      (list :changes (list (list :write key value))) :in))))
     (task-protocol:redact-event (task-protocol:journal-redaction-policy journal) event)
     (third (first (getf (%code-step journal step
-                                    (getf (task-protocol:event-plist event) :result) :out)
+                                    (task-protocol:step-result event) :out)
                         :changes)))))
 
 (defun %hidden-by-journal-p (draft key value)
