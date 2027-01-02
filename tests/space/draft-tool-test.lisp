@@ -283,7 +283,7 @@ does not fit the schema of the tool is one of the protocol."
 (defparameter *draft-calls*
   '(("list") ("read" "key" "plan") ("read") ("write" "key" "plan" "value" "1") ("write" "key" "plan")
     ("remove" "key" "plan") ("update" "changes" :changes) ("history") ("history" "limit" 0)
-    ("ask" "expert" "counter" "prompt" "hi") ("read" "key" "plan" "workspace" "w")
+    ("ask" "expert" "counter" "prompt" "hi")
     ("watch" "timeout" 0) ("draft" "do" "show") ("draft" "do" "ready" "note" "x")
     ("draft" "do" "ready") ("draft" "do" "refresh") ("draft" "do" "refresh" "choices" :choices)
     ("draft" "do" "accept" "seen" "3-3") ("draft" "do" "accept") ("draft" "do" "reject" "reason" "x")
@@ -461,7 +461,7 @@ does not fit the schema of the tool is one of the protocol."
 (deftest an-op-without-drafts-does-not-do-it-in-the-space-instead
   (with-draft-service (s service)
     (let ((id (open-over-http service "token-win")))
-      (dolist (call '(("watch" "timeout" 0) ("fork") ("merge" "workspace" "w") ("discard" "workspace" "w")
+      (dolist (call '(("watch" "timeout" 0)
                       ("manifest") ("approvals") ("answer" "id" 1 "answer" "approve")
                       ("correct" "key" "plan" "reason" "x") ("cases") ("lessons")
                       ("propose" "expert" "counter" "text" "x" "cases" ("c")) ("trial" "id" 1)

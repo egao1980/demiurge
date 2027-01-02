@@ -39,5 +39,14 @@ jobs:
       - uses: egao1980/cl-repository/.github/actions/setup-roswell@main
       - uses: egao1980/cl-repository/.github/actions/ci@main
         with: { phase: install, system: demiurge/console/tests }
-      - uses: egao1980/cl-repository/.github/actions/ci@main
-        with: { phase: test, system: demiurge/console/tests }
+      - name: the tests that need a browser
+        run: |
+          ros -e '(progn (asdf:load-system "demiurge/console/tests")
+                         (uiop:quit
+                          (if (every (lambda (name)
+                                       (rove:run-test (uiop:find-symbol* name "DEMIURGE/CONSOLE/TESTS")))
+                                     (list "THE-CONSOLE-DEMO-IN-A-BROWSER"
+                                           "THE-DRAFTS-DEMO-IN-A-BROWSER"
+                                           "THE-ASSISTANT-DEMO-IN-A-BROWSER"
+                                           "A-PERSON-SIGNS-IN-WITH-A-BROWSER"))
+                              0 1)))'
