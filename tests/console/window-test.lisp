@@ -43,19 +43,29 @@ and only with DEMIURGE_WINDOW_TESTS=1."))
              (space:close-space space)))
       (uiop:delete-directory-tree directory :validate t))))
 
-(defun call-with-window (function space &rest options)
-  "Call FUNCTION with the run of a console in a window, and close it. Returns what ended the thread
-of the run: an error, or NIL."
+(defun call-with-window (function space &rest options &key browser &allow-other-keys)
+  "Call FUNCTION with the run of a console in a window, and close it. BROWSER: where there is no
+window, take the restart that goes on in a browser. Returns the error that ended it, or NIL."
   (let* ((name (format nil "console-window-~36r" (random (expt 36 8) (make-random-state t))))
          (failure nil)
          (thread (bt2:make-thread
                   (lambda ()
                     (handler-case
-                        (apply #'window:run-window-console space "owner" :name name options)
+                        (handler-bind ((webview:webview-mode-unavailable
+                                         (lambda (condition)
+                                           (when browser
+                                             (invoke-restart
+                                              (find-restart 'webview:use-browser condition))))))
+                          (apply #'window:run-window-console space "owner" :name name
+                                 (uiop:remove-plist-key :browser options)))
                       (error (condition) (setf failure condition))))
                   :name name)))
     (unwind-protect
-         (let ((run (soon (lambda () (or failure (ui:find-ui-run name))))))
+         (let ((run (soon (lambda ()
+                            (or failure
+                                (let ((run (ui:find-ui-run name)))
+                                  (and run (webview:webview-backend-url (ui:ui-run-backend run))
+                                       run)))))))
            (unless failure (funcall function run)))
       (let ((run (ui:find-ui-run name))) (when run (ui:ui-stop run)))
       (bt2:join-thread thread))
@@ -102,11 +112,10 @@ of the run: an error, or NIL."
            (ok (typep (call-with-window #'identity space) 'webview:webview-mode-unavailable))
            (testing "the restart goes on in a browser"
              (let ((address nil))
-               (handler-bind ((webview:webview-mode-unavailable
-                                (lambda (condition)
-                                  (invoke-restart (find-restart 'webview:use-browser condition)))))
-                 (window:run-window-console space "owner"
-                                            :open (lambda (url)
-                                                    (setf address url)
-                                                    (ui:ui-stop ui:*ui*))))
-               (ok (eql 0 (search "http://127.0.0.1:" address))))))))))
+               (ok (null (call-with-window
+                          (lambda (run)
+                            (ok (eq :browser (webview:webview-backend-mode (ui:ui-run-backend run))))
+                            (ok (soon (lambda () (says-p run "The build takes two minutes."))))
+                            (ok (eql 0 (search "http://127.0.0.1:" address))))
+                          space :browser t :agent-access :read
+                          :open (lambda (url) (setf address url))))))))))))
