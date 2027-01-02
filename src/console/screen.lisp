@@ -409,11 +409,25 @@ asked of it in one row, what changes it in the next."
     (:ran (format nil "Why did ~a run?" name))
     (:lesson (format nil "Suggestion ~d" name))))
 
-(defun detail-pane (model snapshot)
-  "The item or the suggestion that is open. It scrolls: a long one does not push the line at
-the foot of the window out of sight."
+(defun long-detail-p (model snapshot)
+  "Is what is open longer than a screen has room for: a text of many lines, or an explanation
+with many steps?"
   (destructuring-bind (&optional kind name) (model-detail model)
-    (ui:scroll
+    (let ((text (case kind
+                  (:show (let ((entry (find-entry snapshot name)))
+                           (and entry (entry-value entry))))
+                  (:lesson (getf (find name (snapshot-lessons snapshot)
+                                       :key (lambda (lesson) (getf lesson :id)))
+                                 :text)))))
+      (or (and (stringp text) (< 800 (length text)))
+          (< 16 (length (snapshot-lines snapshot)))))))
+
+(defun detail-pane (model snapshot)
+  "The item or the suggestion that is open. A long one scrolls, so that it does not push the
+line at the foot of the window out of sight."
+  (destructuring-bind (&optional kind name) (model-detail model)
+    (funcall
+     (if (long-detail-p model snapshot) #'ui:scroll #'ui:stack)
      (if (null kind)
          (list (ui:text "Pick an item to read it, to ask how we know it, or to change it."
                         :key "none"))

@@ -181,6 +181,8 @@ A person may put their own suggestion in force, as with other lessons
 ## 5. On the screen
 
 - The line is the last thing in the window, under the Lisp pane. Ctrl+G goes there.
+- A long text on the right side, such as the prompt, scrolls in place, so the line stays in
+  sight. A suggested prompt first says what it adds and takes out, then the whole text.
 - The answer is where the console speaks to the person, under the commands: what was
   asked, the answer, what is behind it, and a proposal with "Do it" and "Cancel".
 - One question at a time. An answer that takes longer than two minutes is given up.

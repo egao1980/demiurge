@@ -184,10 +184,12 @@ not read** (since 0.12.1, #84):
   `(manifest-for-member space member manifest)` makes the one from the other.
 
 - `(space-read space member key &key default)` → the value. Goes through the gate.
-- `(space-write space member key value &key support)` → the stored value. Goes through the
+- `(space-write space member key value &key support seen)` → the stored value. Goes through the
   gate, applies the merge rule of the section, checks the schema on the merged
   value, writes, records the author. A value that fails the schema signals
-  `section-schema-error` (key, value, schema name) and nothing is written.
+  `section-schema-error` (key, value, schema name) and nothing is written. `seen` (0.33.0) is
+  the version the member saw, from `(section-version space key)`: a section that changed since
+  signals `section-stale` and is not written.
 - `(section-author space key)` → name of the member who wrote or removed the
   section last, or nil. Where the entry came from and what it rests on:
   `entry-justification`, [S5b](SPACE-S5B.md).
