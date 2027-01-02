@@ -59,7 +59,9 @@ grounds alone."
                                 (string= (car *grounds*) (%change-name change))))
                        (cdr *grounds*))))
     (if member
-        (%metadata space (%member-name member) grounds)
+        (let ((asked (%asked-writes space member changes)))
+          (%metadata space (%member-name member)
+                     (if asked (list* :asked asked grounds) grounds)))
         grounds)))
 
 (defun %current-event (space name)

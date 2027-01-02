@@ -18,10 +18,11 @@ facts. space/control/rating holds rules.")
           '(("space/control/goal" :relation "goal")
             ("space/impasse")
             ("space/lesson")
+            ("space/draft")
             ("space/assistant/prompt" :schema "string")))
   "All the sections under space/ that a manifest may declare. The last ones are for
-impasses (impasses.lisp), lessons (learning.lisp) and the assistant (assistant.lisp), and
-take no part in a choice.")
+impasses (impasses.lisp), lessons (learning.lisp), drafts (drafts.lisp) and the assistant
+(assistant.lisp), and take no part in a choice.")
 
 (defparameter *control-argument-types*
   '((:strategy real string) (:focus string) (:handoff string) (:goal string))

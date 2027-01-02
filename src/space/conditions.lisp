@@ -221,6 +221,19 @@ another one, VERSION. Nothing was written.")
 (define-condition lesson-repeated (lesson-error) ()
   (:documentation "The same lesson was proposed before; the ID is that one's."))
 
+(define-condition draft-error (space-error)
+  ((id :initarg :id :initform nil :reader draft-error-id)
+   (reason :initarg :reason :reader draft-error-reason))
+  (:report (lambda (c s)
+             (format s "Draft~@[ ~a~]~@[ of ~a~]: ~a"
+                     (draft-error-id c)
+                     (%space-label (space-error-space c))
+                     (draft-error-reason c))))
+  (:documentation "What was asked of a draft cannot be done."))
+
+(define-condition draft-not-open (draft-error) ()
+  (:documentation "It was closed, it is decided, it expired, or there is none."))
+
 (define-condition invalid-support (space-error)
   ((key :initarg :key :reader invalid-support-key)
    (entry :initarg :entry :reader invalid-support-entry))

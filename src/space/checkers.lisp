@@ -134,9 +134,10 @@ goes when one is accepted. Like ENTRY-JUSTIFICATION it asks no gate."
 (defun %ask-checker (space section checker value inputs)
   "Does CHECKER accept VALUE for SECTION, with INPUTS, the values of what it watches?
 Second value: the counterexample, when it does not."
-  (if (checker-function checker)
-      (apply (find-section-checker (checker-function checker)) value inputs)
-      (%check-proposal space section checker value inputs)))
+  (%in-draft (space)
+             (if (checker-function checker)
+                 (apply (find-section-checker (checker-function checker)) value inputs)
+                 (%check-proposal space section checker value inputs))))
 
 (defun %run-checker (space section checker value versions)
   "The verdict of CHECKER on VALUE for SECTION, as it is kept: (:CHECKER name :VERDICT
