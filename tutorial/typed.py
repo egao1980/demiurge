@@ -90,7 +90,9 @@ class Console:
     def end(self):
         """Ctrl+C, as the tutorial says; on Windows nobody can press it here."""
         if WINDOWS:
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.process.pid)], check=True)
+            # a process of the tree that is gone already makes taskkill fail
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.process.pid)], check=False)
+            self.process.wait(60)
             return
         os.write(self.ours, b"\x03")
         if self.process.wait(60):
