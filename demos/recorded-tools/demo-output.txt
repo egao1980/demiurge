@@ -47,4 +47,19 @@
    (WRITES NETWORK)  owner        chat/post          (:TEXT "hello")
       => failed: the chat server is down
 
+8. An expert that posts each note does so once, however often the space is opened
+   owner writes a note
+   [chat/post runs]
+      posts made: 1
+   closed and opened
+      posts made: 0
+   another note, closed before the expert ran, and opened
+   [chat/post runs]
+      posts made: 1
+   (WRITES NETWORK)  announcer    chat/post          (:TEXT
+                                                      "The build is green.")
+      => "posted, idempotency key d657eeb7707ad3cfad6081bea2146edb42dbefc9eaf55cdbfc56473eb945af89"  sha256 30628044cf82...
+   (WRITES NETWORK)  announcer    chat/post          (:TEXT "0.8.0 is out.")
+      => "posted, idempotency key de8cd3cf4acd9e4172e6c62215b33226916541e993491beab51cea2c193f0588"  sha256 5b216677e14d...
+
 Done.

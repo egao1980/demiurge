@@ -26,5 +26,22 @@ grants = ["run-tests"]
 catalogue = "chat"
 grants = ["post"]
 
+[[section]]
+key = "note"
+schema = "string"
+
+[[section]]
+key = "announced"
+schema = "string"
+
+# Posts each note to the chat.
+[[expert]]
+name = "announcer"
+kind = "function"
+roles = ["announcer"]
+function = "announce"
+watch = ["note"]
+section = "announced"
+
 [policy]
 rules = "rules/space.policy"

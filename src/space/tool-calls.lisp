@@ -269,6 +269,23 @@ REQUEST-ID belongs to another call. Called with the lock of LOG held."
 (defun %fresh-request-id ()
   (format nil "call/~36,12,'0r" (random (expt 36 12) (make-random-state t))))
 
+(defun %repeatable-p (effects)
+  "Does a tool that declares EFFECTS only look? Then it is called again by an expert that runs
+again: what it would say may be another thing now."
+  (and (intersection '(:pure :reads) effects)
+       (null (intersection '(:writes :runs) effects))))
+
+(defun %id-in-run (log call)
+  "The request id of CALL in this thread's run of an expert (%RUN-CALL-ID); a new one after
+each time it failed."
+  (let ((id (%run-call-id call)))
+    (bordeaux-threads-2:with-lock-held ((%log-lock log))
+      (loop for attempt from 1
+            for request = id then (format nil "~a/~d" id attempt)
+            for seen = (gethash request (%log-by-request log))
+            while (and seen (tool-call-error seen))
+            finally (return request)))))
+
 (defun %run-tool (log request-id facts function)
   "Run the tool and record what came of it, a failure too. FACTS is the payload so
 far. Returns the result and the recorded call."
@@ -337,7 +354,10 @@ the journal can keep. EFFECTS is what the tool declares: one of :PURE :READS
 
 A REQUEST-ID runs once: a second call with it is answered from the record. For
 another call, or while the first still runs, it signals TOOL-REQUEST-CONFLICT.
-Without one the call gets a new id.
+Without one the call gets a new id. In the function of an expert, on its thread, a
+call that may have an effect gets the id it had when the expert ran for the same
+inputs before, unless it failed then: an expert that has to run again does not
+repeat what is in the record.
 
 Returns the result, the recorded TOOL-CALL, and true when the answer came from
 the record (see WITH-TOOL-REPLAY). An error of the tool is recorded and goes on;
@@ -352,7 +372,12 @@ that is :PURE does). The restarts are RUN-TOOL and USE-VALUE."
            (arguments (task-protocol:canonicalize-value arguments))
            (arguments-hash (%value-hash arguments))
            (pure-p (equal effects '(:pure)))
-           (request-id (or request-id (%fresh-request-id)))
+           (counted (and (null request-id) *expert-run* (eq space (%run-space *expert-run*))
+                         (not (%repeatable-p effects))
+                         (list author tool arguments-hash)))
+           (request-id (cond (request-id)
+                             (counted (%id-in-run log counted))
+                             (t (%fresh-request-id))))
            (facts (list :author author :tool tool :arguments arguments
                         :arguments-hash arguments-hash :effects effects)))
       (flet ((gate ()
@@ -370,7 +395,10 @@ that is :PURE does). The restarts are RUN-TOOL and USE-VALUE."
                      (%run-tool log request-id facts function)
                    (values result call nil))))
           (unwind-protect
-               (if (or call (and replay (not pure-p)))
-                   (%answer space call tool #'run)
-                   (run))
+               (multiple-value-prog1
+                   (if (or call (and replay (not pure-p)))
+                       (%answer space call tool #'run)
+                       (run))
+                 (when counted
+                   (%count-call counted)))
             (%release-request log request-id)))))))

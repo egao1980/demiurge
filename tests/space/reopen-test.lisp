@@ -323,10 +323,11 @@ the experts ran."
       (let ((expected (if snapshot 2 1)))
         (with-open-space (again (reopen s dir))
           (ok (= 1 (bb:agenda-size (space:space-board again)))
-              "only the derived section is computed again, once")
+              "only the derived section is looked at again, once")
           (let ((calls (car *calls*)))
             (settle again)
-            (ok (= (1+ calls) (car *calls*))))
+            (ok (= (if snapshot (1+ calls) calls) (car *calls*))
+                "its function runs when what it reads is not what it was"))
           (ok (eql expected (bb:read-section (space:space-board again) :count)))
           (ok (equal "counter" (space:section-author again :count))))))))
 
