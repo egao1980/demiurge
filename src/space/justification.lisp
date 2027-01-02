@@ -66,16 +66,19 @@ first changed them, as references (NAME EVENT). NIL for a write to the board of 
 (defun %write-metadata (space written changes)
   "The metadata of the event of CHANGES to the board WRITTEN, for the journal of SPACE:
 who this thread writes as, and the grounds it gave. The instance's own writes have
-the grounds alone. A write in a workspace has its :BASE too (%WRITE-BASE)."
+the grounds alone. A write in a workspace has its :BASE too (%WRITE-BASE), one in a draft
+what the journal hides of it (:REDACTED)."
   (let* ((member (cdr (%writer space)))
          (change (first changes))
          (base (%write-base space written changes))
+         (redacted (and (draft-parent space) (%redacted-names space changes)))
          (grounds (append (and *grounds*
                                (or (eq t (car *grounds*))
                                    (and (null (rest changes))
                                         (eq :write (blackboard-protocol:section-change-kind change))
                                         (string= (car *grounds*) (%change-name change))))
                                (cdr *grounds*))
+                          (and redacted (list :redacted redacted))
                           (and base (list :base base)))))
     (if member
         (let ((asked (%asked-writes space member changes)))
@@ -130,13 +133,39 @@ journal. The caller holds the lock of SPACE."
             (remove name (blackboard-protocol:read-section board *authors-key*)
                     :key #'car :test #'string=)))))
 
+(defun %own-metadata (name metadata event)
+  "What METADATA, of the event number EVENT, says about the section NAME. Sections that were
+written together have what differs in :EACH, a plist with :ENTRY for each; a reference to
+one of the same event is (NAME :SAME) there, its number was not known yet."
+  (labels ((here (references)
+             (loop for reference in references
+                   collect (if (eq :same (second reference))
+                               (list (first reference) event)
+                               reference)))
+           (numbered (field value)
+             (case field
+               ((:from :support) (here value))
+               (:checks (loop for check in value
+                              collect (loop for (key datum) on check by #'cddr
+                                            collect key
+                                            collect (if (eq :from key) (here datum) datum))))
+               (t value))))
+    (let ((own (find name (getf metadata :each)
+                     :key (lambda (part) (getf part :entry)) :test #'equal)))
+      (append (loop for (field value) on own by #'cddr
+                    unless (eq :entry field)
+                      collect field and collect (numbered field value))
+              (loop for (field value) on metadata by #'cddr
+                    unless (eq :each field)
+                      collect field and collect value)))))
+
 (defun %entry-metadata (space name)
   "The metadata of the last write or removal of the section NAME of SPACE, NIL
 when nothing is known. Second value: the number of its event."
   (let ((board (%require-open space)))
     (multiple-value-bind (event metadata)
         (blackboard-journal:section-last-event board (%section-keyword name))
-      (values (or metadata
+      (values (or (%own-metadata name metadata event)
                   (let ((kept (cdr (assoc name (blackboard-protocol:read-section
                                                 board *authors-key*)
                                           :test #'string=))))
@@ -226,7 +255,7 @@ Like SECTION-AUTHOR it asks no gate: a wire that serves it does."
                  :support (%shown-references space (getf metadata :support))
                  :because (getf metadata :because)
                  :checks (%shown-checks space checks)
-                 (loop for key in '(:program :answer :impasse)
+                 (loop for key in '(:program :answer :impasse :draft :written-by)
                                         for value = (getf metadata key)
                                         when value
                                           append (list key value))))))))

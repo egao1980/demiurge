@@ -1,11 +1,10 @@
 # Drafts: a sandboxed copy of a space, accepted as one update
 
-**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5; what came out otherwise is in section 15. Accepting, refreshing, the tool and the console are not. Part of [SPACES.md](SPACES.md).
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, and accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7; what came out otherwise is in sections 15 and 16. The tool, the console and agent experts are not. Part of [SPACES.md](SPACES.md).
 
 A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
 
 ```lisp
-;; ACCEPT-DRAFT does not exist yet
 (space:open-draft s "claude-win" :title "Two more builds a day")        ; => 3
 (space:space-write (space:draft-space s 3) "claude-win" :plan '("…"))   ; the draft is a space
 (space:run-space (space:draft-space s 3))                               ; its experts run there
@@ -310,7 +309,7 @@ Each is a queue item; the queue ranks them.
 |---|---|---|
 | #160, done in 0.36.0 | a result of an impasse does not overwrite what changed meanwhile (a defect found here). For #162: `%behind-p`, `%settle-behind`, `result-behind` in `src/space/impasses.lisp` ([S5e](SPACE-S5E.md)) | |
 | #161, done in 0.35.0 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
-| #162 | accepting, turning down, refreshing; the shared commit | #160, #161 |
+| #162, done in 0.38.0 | accepting, turning down, refreshing; the shared commit | #160, #161 |
 | #163 | over the tool `space`, with a demo | #162 |
 | #164 | in the console, with a film | #162, #127 |
 | #100 | an impasse is worked in a draft | #162 |
@@ -390,3 +389,95 @@ days = 7                 # since the last work in it; 0.5 is half a day
   never a tree. With a link on the way, as `drafts/`, `drafts/<n>/` or in between, nothing is
   removed and no draft opens there. A file nobody knows stays, with its directory.
 - A number is not used twice.
+
+---
+
+## 16. As built (#162, 0.38.0)
+
+`src/space/draft-view.lisp` (what a draft is at one moment), `src/space/accept.lisp`, and the
+shared commit `%commit-changes` in `src/space/impasses.lisp`. Tests:
+`tests/space/accept-test.lisp`.
+
+| | |
+|---|---|
+| `(accept-draft space member n :seen seen)` | the names of the sections. `seen` is the `:seen` of `draft-changes`; without it nothing is accepted |
+| `(reject-draft space member n reason)` | the record |
+| `(refresh-draft space member n)` | as `draft-changes`, and `:refused`: what the checkers do not accept as things are now |
+| `(draft-record space member n)` | what was decided, as the member may see it: `:decided-by :decided :reason :changes :hidden :intended` |
+| `draft-changes` | has also `:behind`, `:hidden-behind`, and `:lost` in a change |
+
+| Condition | Readers | Restarts |
+|---|---|---|
+| `draft-changed` | `draft-changed-seen`, `draft-changed-now` | |
+| `draft-behind` | `draft-behind-sections`, `draft-behind-hidden` (a number) | `refresh-draft`, `abandon`; both return `NIL` |
+| `draft-conflict`, from `refresh-draft` | `draft-conflict-key`, `-kind`, `-value`, `-space-value`, `-by`, `-removed-p` | `use-draft`, `use-space`, `use-value` |
+
+All are `draft-error`s. The other refusals are those of a write: `space-forbidden`,
+`space-approval-required`, `section-schema-error`, `section-check-failed` (its member is who
+wrote the value) and `section-check-stale`.
+
+**Who**
+
+- `another-accepts-a-draft`: `own-draft` holds for the opener and for every author in the
+  draft's journal, also of what was written over since. An assistant and its person are one:
+  the assistant cannot accept what the person wrote. The person may accept what the assistant
+  wrote, as a person may accept their own.
+- `accepts-what-it-reads`: nobody accepts a draft that changes a section they may not read.
+  They are told how many, by `space-forbidden` and by `:hidden` of `draft-changes`.
+- Turning down needs `accept` too, but not that all can be read.
+- A section in a member's own namespace (`member.<name>/`) is written by that member only. A
+  draft that changes one can be accepted by nobody else: leave notes to the space.
+- The gate is asked again at the commit. A policy accepted while the checkers ran holds.
+
+**What is accepted**
+
+- The value the draft shows. A merge rule is applied only when the section moved in the space,
+  and only when the draft did nothing but add to it (`rule(was, value) = value`). A list from
+  which the draft took something out is `draft-behind` then: `union` would bring it back.
+- A section a value rests on counts through derived ones: support by `count` is behind when
+  `collab/tasks` moved, also before the space derived `count` again.
+- A section that was not there when the draft began, and is not there now, has not moved.
+- A checker sees the derived sections as the draft shows them.
+- With a merge rule that joins, a value is of everybody who wrote in it. One model among them,
+  and it is checked.
+
+**One event**
+
+- The changes, the record and the list of drafts are one update. What differs for each section
+  is in `:each` of its metadata: `:written-by`, `:support`, `:from`, `:checks`. A reference to
+  a section of the same update is `(NAME :SAME)`; `%own-metadata` gives it the number. An
+  impasse writes its verdicts the same way now, and no second event for them.
+- The directory goes afterwards. When the process dies in between, opening the space removes it.
+- `space/draft/<n>` names no section. What was changed is in `space/drafted/<n>`, which nobody
+  reads; `draft-record` shows of it what the member may read. Of a draft turned down it has
+  the values, but for secrets.
+
+**Secrets**
+
+The journal hides them: after a reopen the draft has `(:secret-ref …)` in place of what was
+written, or `[REDACTED]` inside a text. Tried: a changed password inside a value was no change
+any more after a reopen, because the hidden old one is equal to the hidden new one; with
+another change beside it the reference would have been accepted.
+
+- Each write in a draft has in its metadata the names of what the journal hid (`:redacted`).
+  Read back from the journal, such a change is shown as `:lost`, and `accept-draft` and
+  `refresh-draft` are `draft-error` until the section is written again or the draft is closed.
+- While the draft stays open nothing is lost. A section with a sensitive name, written alone,
+  is kept by the journal and is not lost ([S2](SPACE-S2.md), section 10).
+- Of a draft begun before 0.38.0 it is not known: after a reopen each change has to be written
+  again.
+- In the space the accepted value is on the board as it was written. Its journal hides it like
+  any value that is written together with others.
+
+**Refreshing**
+
+- It is one update in the draft. What the draft did not change gets the value of the space; the
+  base in `space/base` is the new one, with `:values` for what the draft has otherwise.
+- It counts as work: `:seen` is another number, a ready draft is open again, and the days of
+  the limit start anew. It makes nobody an author.
+- `use-value` is a write of the member in the draft, with the gate and the checkers, and makes
+  them an author.
+- A conflict in a section the member may not read is a `draft-error` with the number.
+
+**Locks.** The space first, then the draft. Checkers and merge rules run with no lock held. Two
+who accept at once: one wins, the other gets `draft-not-open`.

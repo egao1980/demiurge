@@ -313,7 +313,25 @@
    #:result-behind-by
    #:result-behind-removed-p
    #:use-result
-   #:use-space)
+   #:use-space
+   #:accept-draft
+   #:reject-draft
+   #:refresh-draft
+   #:draft-record
+   #:draft-changed
+   #:draft-changed-seen
+   #:draft-changed-now
+   #:draft-behind
+   #:draft-behind-sections
+   #:draft-behind-hidden
+   #:draft-conflict
+   #:draft-conflict-key
+   #:draft-conflict-kind
+   #:draft-conflict-value
+   #:draft-conflict-space-value
+   #:draft-conflict-by
+   #:draft-conflict-removed-p
+   #:use-draft)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

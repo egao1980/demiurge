@@ -249,6 +249,33 @@ the attempt has for this section, USE-SPACE keeps what the board has.")
 (define-condition draft-not-open (draft-error) ()
   (:documentation "It was closed, it is decided, it expired, or there is none."))
 
+(define-condition draft-changed (draft-error)
+  ((seen :initarg :seen :initform nil :reader draft-changed-seen)
+   (now :initarg :now :initform nil :reader draft-changed-now))
+  (:documentation "What was to be accepted is not the state that was shown: SEEN is the number
+the caller gave, NOW the one the draft has (:SEEN of DRAFT-CHANGES). Nothing was written."))
+
+(define-condition draft-behind (draft-error)
+  ((sections :initarg :sections :initform '() :reader draft-behind-sections)
+   (hidden :initarg :hidden :initform 0 :reader draft-behind-hidden))
+  (:documentation "The space moved under the draft: SECTIONS, names, were written or removed in the
+space since the draft began, and accepting it would undo that, or what it would write was
+worked out from them. HIDDEN is how many more there are that the member may not read.
+Nothing was written. Restarts: REFRESH-DRAFT brings the draft up to date, and somebody has
+to look at it again; ABANDON leaves it as it is."))
+
+(define-condition draft-conflict (draft-error)
+  ((key :initarg :key :reader draft-conflict-key)
+   (kind :initarg :kind :reader draft-conflict-kind)
+   (value :initarg :value :initform nil :reader draft-conflict-value)
+   (space-value :initarg :space-value :initform nil :reader draft-conflict-space-value)
+   (by :initarg :by :initform nil :reader draft-conflict-by)
+   (removed-p :initarg :removed-p :initform nil :reader draft-conflict-removed-p))
+  (:documentation "A draft is brought up to date, and the section KEY changed in it and in the
+space. In the draft: KIND, :WRITE or :REMOVE, and VALUE. In the space: SPACE-VALUE, or
+REMOVED-P, by the member BY. Restarts: USE-DRAFT, USE-SPACE, and USE-VALUE with another
+value, which is then a write of the member in the draft."))
+
 (define-condition invalid-support (space-error)
   ((key :initarg :key :reader invalid-support-key)
    (entry :initarg :entry :reader invalid-support-entry))

@@ -21,6 +21,14 @@
              :when (drafts-full)
              :feedback "Close one of your drafts, or wait until one is accepted.")
      (forbid :id "draft-expired" :action "accept" :when (draft-expired))
+     ;; who opened it or wrote in it; an assistant and its person are one
+     (forbid :id "another-accepts-a-draft" :action "accept"
+             :when (and (own-draft) (not (kind "person")))
+             :feedback "Somebody else, or a person, looks at it and accepts it.")
+     (forbid :id "accepts-what-it-reads" :action "accept" :when (unreadable-changes)
+             :feedback "Who accepts a draft has to be able to read all that it changes.")
+     ;; it names the sections a draft changed; DRAFT-RECORD shows a member what it may read
+     (forbid :id "drafted-is-the-instances" :action "read" :resource "space/drafted/*")
      ;; it names every section, as space/authors does
      (forbid :id "base-is-the-instances" :action "read" :resource (:exact "space/base"))
      ;; with the arguments of everybody's calls
@@ -250,7 +258,7 @@ strings) with ARGUMENTS."
                   ((string= action "accept")
                    (append (%lesson-facts space member arguments)
                            (%assistant-lesson-facts space resource)
-                           (%accepting-facts space resource)))
+                           (%accepting-facts space member resource arguments)))
                   ((and (string= action "open") (string= resource "space/draft"))
                    (%opening-facts space member))
                   ((member action '("start-image" "attach-instance") :test #'string=)

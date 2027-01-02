@@ -151,6 +151,11 @@ sections it reads."))
                :documentation "(:SEED . ENTRIES) before its first opening: what it starts from.")
    (draft-base :initform '() :accessor %draft-base
                :documentation "What it started from, a list of (NAME VALUE EVENT).")
+   (draft-replayed :initform 0 :accessor %draft-replayed
+                   :documentation "The number of the last event its journal had when it was opened: what was
+written up to there is as the journal keeps it.")
+   (draft-noted-p :initform t :accessor %draft-noted-p
+                  :documentation "Does its journal say of each write whether it hid something (:REDACTED)?")
    (guarded-policy :initform nil :accessor %space-guarded-policy
                    :documentation "The policy with the layer of a draft: (LAYERS . POLICY).")
    (lock :initform (bordeaux-threads-2:make-recursive-lock :name "demiurge/space")
