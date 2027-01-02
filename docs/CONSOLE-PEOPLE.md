@@ -209,12 +209,16 @@ missing for it.
 ## Layout
 
 From the top: what the space is for and who you are; the commands that need no
-item (Let the helpers work, All commands, Exact terms); what the console last
-said to you; then the tabs on the left and the chosen item on the right. The
-line of commands has room for one more switch: the Lisp console (#129) is
-toggled from there. The foot of the window is kept free: the Lisp console opens
-there, and the line where a person writes to the assistant in their own words
-(#150) goes below everything, so neither moves what is described here.
+item (Let the helpers work, All commands, Exact terms, Lisp); what the console
+last said to you; then the tabs on the left and the chosen item on the right.
+
+"Lisp" (Ctrl+L) opens the [Lisp console](IMAGES.md) under them: a pane with a
+REPL on an image of the person's own. With it on, the tabs and the item
+(`"body"`) and the pane (`"lisp"`) are the two halves of a vertical split
+(`"work"`); off, `"body"` is a child of the window again and nothing of the pane
+is in the tree. The line where a person writes to the assistant in their own
+words (#150) goes below everything, the pane included: the last child of
+`"main"` before the forms and the palette.
 
 ## Agents
 
@@ -236,5 +240,5 @@ Split off as queue items: a form part made from a `schema-protocol` class in
 `ui-protocol` (the console makes its own from exported parts until then); a
 line of text and objects that wraps, in `ui-protocol` (the console breaks its
 sentences at a fixed width until then); plain words in what the space itself
-says about an impasse or a refusal; the Lisp console (#129); working an impasse
+says about an impasse or a refusal; working an impasse
 from the console (#101); typed questions as forms (#79).

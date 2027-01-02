@@ -91,6 +91,10 @@ may not read and the bookkeeping of the space are not told."
           ((string= name "space/control/goal")
            (make-line 0 (getf metadata :author) " asked the space for "
                       (value-line value :width 60) "."))
+          ((string= name "space/evaluation")
+           (and (plist-p value)
+                (make-line 0 (format nil "~a, in the instance itself: ~a" (getf value :who)
+                                     (cut-at-word (getf value :form) 90)))))
           ((instance-section-p name) nil)
           ((string-equal name *rejections*) (correction-happening value))
           (t (item-happening space member name value metadata)))))

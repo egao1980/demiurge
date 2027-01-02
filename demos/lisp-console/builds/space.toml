@@ -1,0 +1,31 @@
+# The demo space: ada works on slow builds and likes Lisp; the owner decides where it runs.
+
+[space]
+name = "builds"
+description = "Why is the build slow?"
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "ada"
+kind = "person"
+roles = ["builder"]
+
+[[section]]
+key = "report"
+schema = "string"
+
+[[section]]
+key = "timings"
+relation = "timing"
+fields = ["step", "seconds"]
+
+[[section]]
+key = "plan"
+schema = "string"
+
+[policy]
+rules = "rules/space.policy"

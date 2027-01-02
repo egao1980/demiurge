@@ -21,6 +21,8 @@
      (forbid :id "approvals-are-the-instances" :action "write" :when (namespace "approval"))
      (forbid :id "approvals-are-for-persons" :action "read"
              :when (and (namespace "approval") (not (kind "person"))))
+     (forbid :id "evaluations-are-for-persons" :action "read"
+             :resource (:exact "space/evaluation") :when (not (kind "person")))
      (forbid :id "only-a-person-answers" :action "answer" :when (not (kind "person")))
      (forbid :id "derived-section" :action "write" :when (derived))
      (forbid :id "chronicle-of-another" :action "write"
@@ -28,6 +30,14 @@
      (forbid :id "undeclared-section" :action "write"
              :when (and (section) (not (declared)) (not (own-namespace))))
      (forbid :id "tool-not-granted" :action "call" :when (not (granted)))
+     (forbid :id "repl-image-is-for-persons" :action "start-image" :resource "repl/*"
+             :when (not (kind "person")))
+     (forbid :id "remote-image-is-named" :action "start-image" :resource (:exact "repl/remote")
+             :when (not (named))
+             :feedback "An operator rule has to name start-image on repl/remote.")
+     (forbid :id "instance-is-for-persons" :action "attach-instance" :when (not (kind "person")))
+     (forbid :id "instance-is-named" :action "attach-instance" :when (not (named))
+             :feedback "An operator rule has to name attach-instance on what is asked for.")
      (default (forbid :id "no-role"))))
   "The envelope of every space. Its forbids hold for the owner too.")
 
@@ -147,16 +157,42 @@ and grant its operation?"
           (and (or (space-anonymous-p space) (%tool-granted-p space resource))
                (list (list "granted")))))
 
+(defun %names-p (pattern name)
+  "Is PATTERN, the action or the resource of a rule, NAME spelled out?"
+  (let ((text (if (and (consp pattern) (eq :exact (first pattern))) (second pattern) pattern)))
+    (and (stringp text) (string= text name))))
+
+(defun %named-p (space action resource facts)
+  "Do the operator rules that spell out ACTION and RESOURCE, by themselves, let the request
+with the context FACTS through, at once or after asking? A rule with no action, or a *, lets
+all the rest through and does not say this."
+  (let ((rules (remove-if-not (lambda (rule)
+                                (and (%names-p (policy-protocol:policy-rule-action rule) action)
+                                     (%names-p (policy-protocol:policy-rule-resource rule)
+                                               resource)))
+                              (policy-protocol:policy-rules (%space-operator-policy space)))))
+    (and rules
+         (member (policy-protocol:decision-effect
+                  (policy-protocol:evaluate-policy
+                   (policy-protocol:make-policy :name "named" :rules rules :default :forbid)
+                   (policy-protocol:make-policy-request
+                    :action action :resources (list resource) :context facts)))
+                 '(:permit :ask))
+         t)))
+
 (defun %request-facts (space member action resource arguments)
   "The facts the policy sees for MEMBER doing ACTION on RESOURCE (lowercase
 strings) with ARGUMENTS."
-  (append (%member-facts space member)
-          (cond ((member action '("read" "write") :test #'string=)
-                 (%section-facts space member resource))
-                ((string= action "call")
-                 (%tool-facts space resource))
-                ((string= action "accept")
-                 (%lesson-facts space member arguments)))))
+  (let ((facts (%member-facts space member)))
+    (append facts
+            (cond ((member action '("read" "write") :test #'string=)
+                   (%section-facts space member resource))
+                  ((string= action "call")
+                   (%tool-facts space resource))
+                  ((string= action "accept")
+                   (%lesson-facts space member arguments))
+                  ((member action '("start-image" "attach-instance") :test #'string=)
+                   (and (%named-p space action resource facts) '(("named"))))))))
 
 ;;; The gate
 

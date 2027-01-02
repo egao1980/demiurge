@@ -351,26 +351,46 @@ expert already did is not done again."
 
 ;;; Open and close
 
+(defun call-at-close (space key function)
+  "Have FUNCTION, of no arguments, called once when SPACE closes, before its journal is
+released: what was started for the space ends with it. KEY names it (EQUAL): another FUNCTION
+under the same KEY takes its place, and NIL takes it back. An error in it is a warning.
+Returns KEY. A closed space signals SPACE-NOT-OPEN."
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (%require-open space)
+    (setf (%space-closers space) (remove key (%space-closers space) :key #'car :test #'equal))
+    (when function
+      (push (cons key function) (%space-closers space))))
+  key)
+
+(defun %run-closers (space)
+  (loop while (%space-closers space)
+        do (destructuring-bind (key . function) (pop (%space-closers space))
+             (handler-case (funcall function)
+               (error (condition)
+                 (warn "Closing ~a: ~s failed: ~a" (space-name space) key condition))))))
+
 (defun %teardown (space)
   "Stop what was started, release the journal file, leave SPACE closed."
   (let ((board (%space-board space)))
-    (unwind-protect
-         (loop while (%space-started space)
-               do (let ((expert (pop (%space-started space))))
-                    (stop-expert space expert (expert-entry-kind expert))))
+    (unwind-protect (%run-closers space)
       (unwind-protect
-           (when (and board (blackboard-protocol:scheduler-running-p board))
-             (blackboard-protocol:stop-scheduler board))
-        (let ((connection (%space-connection space)))
-          (setf (%space-started space) '()
-                (%space-connection space) nil
-                (%space-board space) nil)
-          (%withdraw-approvals space)
-          (when board
-            (%forget-board-space board)
-            (blackboard-journal:disable-blackboard-journal board))
-          (when connection
-            (sql-protocol:disconnect connection)))))))
+           (loop while (%space-started space)
+                 do (let ((expert (pop (%space-started space))))
+                      (stop-expert space expert (expert-entry-kind expert))))
+        (unwind-protect
+             (when (and board (blackboard-protocol:scheduler-running-p board))
+               (blackboard-protocol:stop-scheduler board))
+          (let ((connection (%space-connection space)))
+            (setf (%space-started space) '()
+                  (%space-connection space) nil
+                  (%space-board space) nil)
+            (%withdraw-approvals space)
+            (when board
+              (%forget-board-space board)
+              (blackboard-journal:disable-blackboard-journal board))
+            (when connection
+              (sql-protocol:disconnect connection))))))))
 
 (defun %open (space)
   ;; Experts start before the sections are replayed: a knowledge source

@@ -2,6 +2,8 @@
   (:use #:cl)
   (:local-nicknames (#:space #:demiurge/space)
                     (#:improve #:demiurge/improve)
+                    (#:images #:demiurge/images)
+                    (#:repl #:repl-protocol)
                     (#:bb #:blackboard-protocol)
                     (#:journal #:blackboard-journal)
                     (#:policy #:policy-protocol)
@@ -50,6 +52,12 @@
    #:not-a-member
    #:not-a-member-name
    #:not-a-member-space
-   #:run-app)
+   #:run-app
+   #:lisp-console
+   #:evaluate-form
+   #:restart-lisp
+   #:use-instance
+   #:leave-instance
+   #:console-remote-p)
   (:documentation
    "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))

@@ -142,6 +142,29 @@
   (:documentation "Withdraw a suggestion that is in force") (:label "Withdraw...")
   (:groups space-console))
 
+(command:define-command lisp-console ()
+  (:documentation "Show or hide a Lisp of your own, on this space") (:label "Lisp")
+  (:groups space-console) (:shortcut "Ctrl+L") (:enabled-when (policy for-people)))
+
+(command:define-command evaluate-form
+    ((form string :min-length 1 :description "A form"))
+  (:documentation "Evaluate a form in your own Lisp") (:label "Evaluate...")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command restart-lisp ()
+  (:documentation "End your Lisp, with all that was defined in it, and start a new one")
+  (:label "Start it again")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command use-instance ()
+  (:documentation "Use Lisp in the instance itself, in place of your own. It is recorded")
+  (:label "Use the instance...")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command leave-instance ()
+  (:documentation "Go back from the instance to your own Lisp") (:label "Leave the instance")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
 (defun presented-type (argument)
   "The type of the objects on the screen that fit ARGUMENT, or NIL."
   (getf (getf (getf (rest (command:argument-schema argument)) :annotations) :console) :presents))

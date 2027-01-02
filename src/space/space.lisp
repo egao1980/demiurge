@@ -106,6 +106,8 @@ sections it reads."))
    (board :initform nil :accessor %space-board)
    (connection :initform nil :accessor %space-connection)
    (started :initform '() :accessor %space-started)
+   (closers :initform '() :accessor %space-closers
+            :documentation "What to call when the space closes, newest first: (KEY . FUNCTION).")
    ;; the control board (control.lisp): alist from the id of a watcher to the
    ;; name of its expert, and the KSAR it chose last
    (watcher-owners :initform '() :accessor %space-watcher-owners)

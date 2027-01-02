@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.31.0.
+All systems have one version, 0.32.0.
 
 | System | Role |
 |--------|------|
@@ -14,7 +14,9 @@ All systems have one version, 0.31.0.
 | `demiurge/observe` | Span/metric taxonomy, `/healthz` + `/readyz`, profiles |
 | `demiurge/serve` | MCP / A2A / AG-UI Clack app + feedback; spaces over HTTP and stdio |
 | `demiurge/collab`, `demiurge/collab-server` | The tool `collab` on a space, and the program that serves it |
-| `demiurge/console`, `/console/terminal`, `/console/wire` | The console of a space, in this terminal and over `ui-wire` |
+| `demiurge/images` | Lisp images beside the instance, started for a space: a person's REPL, a worker ([docs/IMAGES.md](docs/IMAGES.md)) |
+| `demiurge/client` | A served space from another image, as one of its members. Loads nothing else of demiurge |
+| `demiurge/console`, `/console/terminal`, `/console/wire` | The console of a space, in this terminal and over `ui-wire`, with a Lisp of one's own ([demo](demos/lisp-console/README.md)) |
 | `demiurge/ingest` | Durable file / IMAP / object-store ingest |
 | `demiurge/workflows` | Durable project workflows + deep-research fan-out |
 | `demiurge/bundle` | Expert-bundle pack / hash-verified install / rollback (local OCI layout), `expert.toml` |
@@ -92,7 +94,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.31.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.32.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered

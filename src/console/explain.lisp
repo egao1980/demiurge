@@ -26,6 +26,7 @@ which are spliced; NIL is left out."
 (defun part-text (part)
   (cond ((stringp part) part)
         ((eq :lesson (first part)) (format nil "suggestion ~d" (second part)))
+        ((eq :request (first part)) (format nil "request ~d" (second part)))
         (t (second part))))
 
 (defun line-text (line)

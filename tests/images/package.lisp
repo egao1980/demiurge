@@ -1,0 +1,11 @@
+(defpackage #:demiurge/images/tests
+  (:use #:cl #:rove)
+  (:local-nicknames (#:images #:demiurge/images)
+                    (#:client #:demiurge/client)
+                    (#:serve #:demiurge/serve)
+                    (#:space #:demiurge/space)
+                    (#:repl #:repl-protocol)
+                    (#:sup #:supervisor-protocol)
+                    (#:pp #:process-protocol)
+                    (#:policy #:policy-protocol)
+                    (#:bb #:blackboard-protocol)))
