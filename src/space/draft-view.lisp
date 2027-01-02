@@ -404,6 +404,7 @@ space/intended in SPACE."
     (loop for call in calls
           for (arguments . shown) = (let ((shown (copy-list call)))
                                       (remf shown :arguments)
+                                      (remf shown :run)
                                       ;; it has a hash of the arguments
                                       (when (remf shown :as-in-space)
                                         (setf shown (append shown (list :as-in-space t))))

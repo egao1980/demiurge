@@ -124,44 +124,65 @@ written."
 
 (defun %keep-answer (ks board)
   "Solve for what is on BOARD now and write the answer, or the reasons there is none. The
-solver runs with no lock held. When it fails all sections of KS are removed."
+solver runs with no lock held. When it fails all sections of KS are removed. One that may
+call something does not solve for what it has an answer to."
   (let* ((solver (%solver-ks-solver ks))
+         (space (%solver-ks-space ks))
          (derived (%solver-ks-derived ks))
+         (keys (cons (%solver-ks-reason ks) (mapcar #'section-key derived)))
+         (by (%made-by ks))
          (done nil))
     (unwind-protect
          (multiple-value-bind (facts references) (%board-facts board (%solver-ks-watched ks))
-           (unless (equal (list references) (%solver-ks-solved ks))
-             (multiple-value-bind (program detail answer) (%solve solver facts)
-               ;; DETAIL: the support of the answer, or the reasons there is none
-               (let* ((conclusions (loop for section in derived
-                                         collect (and program
-                                                      (logic-protocol:program-facts
-                                                       program
-                                                       :relation (section-relation section)))))
-                      (contents (cons (list (%solver-ks-reason ks) (if program '() detail))
-                                      (loop for section in derived
-                                            for facts in conclusions
-                                            collect (list (section-key section)
-                                                          (%unproject section facts)))))
-                      (grounds (list :from (loop for (section entry event) in references
-                                                 when (member (section-relation section)
-                                                              (%solver-reads solver))
-                                                   collect (list entry event))
-                                     :because (and program
-                                                   (loop for facts in conclusions
-                                                         append (mapcar (lambda (fact)
-                                                                          (%answer-because
-                                                                           program fact detail))
-                                                                        facts)))
-                                     :program (%solver-file solver)
-                                     :answer answer)))
-                 (setf (%solver-ks-solved ks)
-                       (and (%commit-answer ks board references contents grounds)
-                            (list references))))))
+           ;; read after the facts: when an input changed in between, the answer is not
+           ;; written and KS runs again
+           (let* ((mark (and by (blackboard-protocol:update-sections
+                                 board
+                                 (lambda (sections)
+                                   (%computed-mark by board sections
+                                                   (mapcar #'section-key
+                                                           (%solver-ks-watched ks)))))))
+                  (computed (and mark (%computed-from space keys mark))))
+             (cond
+               ((equal (list references) (%solver-ks-solved ks)))
+               (computed
+                (when (eq :values computed)
+                  (%note-computed space keys mark)))
+               (t
+                (multiple-value-bind (program detail answer)
+                    (%call-in-run space (blackboard-protocol:ks-name ks) mark
+                                  (lambda () (%solve solver facts)))
+                  ;; DETAIL: the support of the answer, or the reasons there is none
+                  (let* ((conclusions (loop for section in derived
+                                            collect (and program
+                                                         (logic-protocol:program-facts
+                                                          program
+                                                          :relation (section-relation section)))))
+                         (contents (cons (list (%solver-ks-reason ks) (if program '() detail))
+                                         (loop for section in derived
+                                               for facts in conclusions
+                                               collect (list (section-key section)
+                                                             (%unproject section facts)))))
+                         (grounds (list* :from (loop for (section entry event) in references
+                                                     when (member (section-relation section)
+                                                                  (%solver-reads solver))
+                                                       collect (list entry event))
+                                         :because (and program
+                                                       (loop for facts in conclusions
+                                                             append (mapcar (lambda (fact)
+                                                                              (%answer-because
+                                                                               program fact detail))
+                                                                            facts)))
+                                         :program (%solver-file solver)
+                                         :answer answer
+                                         (and mark (list :computed mark)))))
+                    (setf (%solver-ks-solved ks)
+                          (and (%commit-answer ks board references contents grounds)
+                               (list references))))))))
            (setf done t))
       (unless done
         (setf (%solver-ks-solved ks) nil)
-        (dolist (key (cons (%solver-ks-reason ks) (mapcar #'section-key derived)))
+        (dolist (key keys)
           ;; an expert the policy does not let write may not remove either
           (handler-case (when (blackboard-protocol:section-bound-p board key)
                           (blackboard-protocol:remove-section board key))

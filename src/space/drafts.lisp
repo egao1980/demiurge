@@ -101,11 +101,31 @@ asked in it, and who accepts it is."
                             (space-request space member :write name)))
                collect name)))
 
+(defun %noted-before (draft calls call)
+  "The one of CALLS that is CALL, a row for them of this thread's run of an expert, from an
+earlier run for the same inputs, or NIL. A row of an older version does not say of which run
+it is: it is the same when the inputs were there before DRAFT was opened, unless the expert
+has run for others since."
+  (destructuring-bind (&key by tool arguments run &allow-other-keys) call
+    (loop for row in (reverse calls)
+          for (its-run nth) = (getf row :run)
+          when (string= by (getf row :by))
+            do (cond ((and its-run (not (equal its-run (first run))))
+                      (return nil))
+                     ((and (string= tool (getf row :tool))
+                           (%same-value-p arguments (getf row :arguments))
+                           (if its-run
+                               (eql nth (second run))
+                               (<= (reduce #'max (%run-inputs *expert-run*))
+                                   (%draft-replayed draft))))
+                      (return row))))))
+
 (defun %note-intended (space member tool arguments)
   "The call of TOOL of SPACE was refused because this is a draft: keep it for who accepts.
 One that the space forbids outside of a draft too was never going to run. One an expert
 makes for what the draft did not change has :AS-IN-SPACE, the hash of its arguments, or T
-when they have none (%CALLS-NOT-MADE)."
+when they have none (%CALLS-NOT-MADE). One of an expert's function has :RUN, for which
+inputs it is and the how manieth such call, and is kept once when that runs again."
   (let* ((draft (%draft-at-work space))
          (board (%space-board draft))
          (name (%member-name member)))
@@ -120,24 +140,39 @@ when they have none (%CALLS-NOT-MADE)."
             (task-protocol:task-serialization-error ()
               (values (%arguments-text arguments) t)))
         (let ((inputs (and (or (eq space draft) (eq space (draft-parent draft)))
-                           (%expert-inputs draft name))))
+                           (%expert-inputs draft name)))
+              (run (and *expert-run* (eq draft (%run-space *expert-run*))
+                        (list (%value-hash (list (%run-expert *expert-run*)
+                                                 (%run-inputs *expert-run*)))
+                              (%count-call (list :intended name tool
+                                                 (if (stringp hash) hash arguments)))))))
           (%as-instance (draft)
             (blackboard-protocol:update-sections
              board
              (lambda (sections)
-               (let ((calls (blackboard-protocol:read-section sections *intended-key*)))
-                 (blackboard-protocol:write-section
-                  sections *intended-key*
-                  (append calls
-                          (list (append
-                                 (list :id (1+ (length calls))
-                                       :tool tool
-                                       :by name
-                                       :arguments arguments
-                                       :at (get-universal-time))
-                                 (and inputs
-                                      (%as-in-base-p draft sections inputs)
-                                      (list :as-in-space hash)))))))))))))))
+               (let* ((calls (blackboard-protocol:read-section sections *intended-key*))
+                      (call (append (list :id (1+ (length calls))
+                                          :tool tool
+                                          :by name
+                                          :arguments arguments
+                                          :at (get-universal-time))
+                                    (and run (list :run run))))
+                      (before (and run (%noted-before draft calls call))))
+                 (cond
+                   ((null before)
+                    (blackboard-protocol:write-section
+                     sections *intended-key*
+                     (append calls
+                             (list (append call
+                                           (and inputs
+                                                (%as-in-base-p draft sections inputs)
+                                                (list :as-in-space hash)))))))
+                   ((null (getf before :run))
+                    ;; now it is known of which run it is
+                    (blackboard-protocol:write-section
+                     sections *intended-key*
+                     (substitute (append before (list :run run)) before calls
+                                 :test #'eq)))))))))))))
 
 ;;; The records
 

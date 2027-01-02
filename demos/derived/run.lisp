@@ -148,8 +148,8 @@
 
 (defun run ()
   (space:register-section-schema "checklist" '(list string))
-  (space:register-expert-function "progress" 'progress)
-  (space:register-expert-function "headline" 'headline)
+  (space:register-expert-function "progress" 'progress :effects :pure)
+  (space:register-expert-function "headline" 'headline :effects :pure)
   (let ((root (copy-space-directory))
         (s nil))
     (unwind-protect

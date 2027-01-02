@@ -12,7 +12,7 @@ are those of [../console-wire](../console-wire/README.md), the script is
 Everything listens on 127.0.0.1. The browsers are headless and the terminal is in memory: no
 window opens, and nobody's mouse or keyboard is used. It needs Chrome, Chromium or Edge. Run it
 here, in this directory (on Windows with `cl-repo.cmd`); `demiurge` is the published one then,
-0.50.0 or later:
+0.51.0 or later:
 
 ```sh
 cd demos/console-web

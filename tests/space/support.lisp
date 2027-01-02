@@ -3,9 +3,13 @@
 (defvar *sink* nil
   "Receives the value of a call under SIGNALS, so the compiler keeps the call.")
 
+(defvar *names* (make-random-state t)
+  "For UNIQUE. The random state a Lisp starts with is the same in each process: two runs on one
+machine had the same names, and removed each other's directories.")
+
 (defun unique (tag)
-  "A name no other test uses."
-  (format nil "s1-~a-~(~36r~)" tag (random (expt 36 8))))
+  "A name no other test uses, nor another process."
+  (format nil "s1-~a-~(~36r~)" tag (random (expt 36 8) *names*)))
 
 (defun lines (&rest lines)
   (format nil "~{~a~%~}" lines))

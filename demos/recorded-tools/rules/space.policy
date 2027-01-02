@@ -2,4 +2,6 @@
   (permit :id owner :when (role owner))
   (permit :id agents-count :action call :resource "text/*" :when (role agent))
   (permit :id agents-test :action call :resource "ci/*" :when (role agent))
+  (permit :id announcers-post :action call :resource "chat/post" :when (role announcer))
+  (permit :id announcers-say-so :action write :resource "announced" :when (role announcer))
   (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

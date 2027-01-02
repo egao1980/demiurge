@@ -22,8 +22,10 @@ writes the result to its result key."))
 
 (defun %inputs (ks board)
   "The values of the watched sections of KS on BOARD, all read at one moment.
-Second value: are they all there? Third: references to them, (ENTRY EVENT)."
-  (let ((watch (function-ks-watch ks)))
+Second value: are they all there? Third: references to them, (ENTRY EVENT). Fourth: what a
+result is made from now (%COMPUTED-MARK), NIL for a KS that can call nothing."
+  (let ((watch (function-ks-watch ks))
+        (by (%made-by ks)))
     (blackboard-protocol:update-sections
      board
      (lambda (sections)
@@ -36,8 +38,9 @@ Second value: are they all there? Third: references to them, (ENTRY EVENT)."
                              (list (%lower key)
                                    (values (blackboard-journal:section-last-event
                                             board key))))
-                           watch))
-           (values '() nil '()))))))
+                           watch)
+                   (and by (%computed-mark by board sections watch)))
+           (values '() nil '() nil))))))
 
 (defun %compute (ks inputs)
   (let ((function (find-expert-function (function-ks-function ks))))
@@ -59,36 +62,53 @@ Second value: are they all there? Third: references to them, (ENTRY EVENT)."
 (defclass %derived-ks (function-ks)
   ((space :initarg :space :reader %derived-ks-space)))
 
+(defmethod %made-by ((ks %derived-ks))
+  (multiple-value-bind (function version effects)
+      (find-expert-function (function-ks-function ks))
+    (declare (ignore function))
+    (unless (equal '(:pure) effects)
+      (%value-hash (list :function (function-ks-function ks) version
+                         (mapcar #'%lower (function-ks-watch ks)))))))
+
 (defun %derive (ks board)
   "Bring the derived section of KS up to date. It is removed when an input is
 missing and when the function or the write of its value fails: a derived
 section never holds a value its inputs do not give. An EQUAL value is not
 written again, so what is derived from it does not run; it is justified by the
-inputs that gave it now."
+inputs that gave it now. A function that may call something does not run when
+the section has its value for these inputs."
   (let* ((key (function-ks-result-key ks))
-         (name (%lower key)))
+         (name (%lower key))
+         (space (%derived-ks-space ks))
+         (author (blackboard-protocol:ks-name ks)))
     (flet ((withdraw ()
              (when (blackboard-protocol:section-bound-p board key)
                (blackboard-protocol:remove-section board key))))
-      (multiple-value-bind (inputs present references) (%inputs ks board)
-        (if (not present)
-            (withdraw)
-            (let ((derived nil)
-                  (grounds (list :from references)))
-              (unwind-protect
-                   (let ((value (%compute ks inputs)))
-                     (if (and (blackboard-protocol:section-bound-p board key)
-                              (equal value (blackboard-protocol:read-section board key)))
-                         (%justify (%derived-ks-space ks) name
-                                   (blackboard-protocol:ks-name ks) grounds)
-                         (let ((*grounds* (cons name grounds)))
-                           (blackboard-protocol:write-section board key value)))
-                     (setf derived t))
-                (unless derived
-                  ;; an expert the policy does not let write may not remove
-                  ;; either; the refusal of its write is on its way out
-                  (handler-case (withdraw)
-                    (space-forbidden () nil))))))))))
+      (multiple-value-bind (inputs present references mark) (%inputs ks board)
+        (let ((computed (and mark (%computed-from space (list key) mark))))
+          (cond
+            ((not present)
+             (withdraw))
+            (computed
+             (when (eq :values computed)
+               (%note-computed space (list key) mark)))
+            (t
+             (let ((derived nil)
+                   (grounds (list* :from references (and mark (list :computed mark)))))
+               (unwind-protect
+                    (let ((value (%call-in-run space author mark
+                                               (lambda () (%compute ks inputs)))))
+                      (if (and (blackboard-protocol:section-bound-p board key)
+                               (equal value (blackboard-protocol:read-section board key)))
+                          (%justify space name author grounds)
+                          (let ((*grounds* (cons name grounds)))
+                            (blackboard-protocol:write-section board key value)))
+                      (setf derived t))
+                 (unless derived
+                   ;; an expert the policy does not let write may not remove
+                   ;; either; the refusal of its write is on its way out
+                   (handler-case (withdraw)
+                     (space-forbidden () nil))))))))))))
 
 (defmethod blackboard-protocol:ks-execute ((ks %derived-ks) board)
   (call-with-space-expert (%derived-ks-space ks) (blackboard-protocol:ks-name ks)
@@ -148,7 +168,8 @@ board's lock held: the activation reads the board after it."
 withdraw. Opening replays sections and not activations, and a derived section
 may be behind: the space was closed before its expert ran, or its function or
 its rules are others now. One that waits already, as in a draft that was just given its
-sections, is not activated again."
+sections, is not activated again, nor is one that may call something and has its result
+for what is there (%SETTLED-P): it would call again."
   (let* ((board (space-board space))
          (waiting (loop for ksar in (blackboard-protocol:agenda-contents board)
                         collect (%watcher-expert space ksar))))
@@ -160,6 +181,7 @@ sections, is not activated again."
                    (or (some #'bound-p (%derived-keys expert))
                        ;; a function needs all it watches, a rule may do with none
                        (not (eq :function (expert-entry-kind expert)))
-                       (every #'bound-p (expert-entry-watch expert))))
+                       (every #'bound-p (expert-entry-watch expert)))
+                   (not (%settled-p space expert)))
           (%enqueue-derivation (blackboard-protocol:get-ks board (expert-entry-name expert))
                                board))))))
