@@ -785,6 +785,8 @@
                (:version "html-protocol" "0.7.1")
                (:version "html-backend-plump" "0.2.0")
                "log-protocol"
+               (:version "browser-protocol" "0.5.0")
+               "browser-protocol/launch"
                "encoding-protocol"
                "http-backend-async"
                "http-protocol"
@@ -803,6 +805,7 @@
                (:file "people-test")
                (:file "wire-test")
                (:file "web-test")
+               (:file "web-scenario-test")
                (:file "lisp-test")
                (:file "assistant-test")
                (:file "draft-test")
