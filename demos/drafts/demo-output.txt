@@ -24,7 +24,7 @@
    claude-win {"do":"ready","draft":1,"note":"Four builds, and the team is told.","op":"draft"}
              => {"by":"claude-win","draft":1,"note":"Four builds, and the team is told.","state":"ready","title":"Build on Windows and ARM too"}
    owner      {"do":"show","draft":1,"op":"draft"}
-             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"note","new":true,"op":"write","value":"\"Four builds from Monday.\""},{"by":"claude-win","key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\" \"arm\")","was":"(\"linux\" \"mac\")"}],"draft":1,"follows":[{"by":"announcer","key":"announced","new":true,"op":"write","value":"\"not posted\""},{"by":"counter","key":"load","op":"write","value":"4","was":"2"}],"hidden":0,"hiddenBehind":0,"intended":[{"arguments":"(:TEXT \"Four builds from Monday.\")","by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"note":"Four builds, and the team is told.","seen":"15-53290503788343","state":"ready","title":"Build on Windows and ARM too"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"note","new":true,"op":"write","value":"\"Four builds from Monday.\""},{"by":"claude-win","key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\" \"arm\")","was":"(\"linux\" \"mac\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":1,"follows":[{"by":"announcer","key":"announced","new":true,"op":"write","value":"\"not posted\""},{"by":"counter","key":"load","op":"write","value":"4","was":"2"}],"hidden":0,"hiddenBehind":0,"intended":[{"arguments":"(:TEXT \"Four builds from Monday.\")","by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"note":"Four builds, and the team is told.","seen":"15-53290503788343","state":"ready","title":"Build on Windows and ARM too"}
 
 3. What is refused
    Its own draft:
@@ -51,9 +51,9 @@
 
 4. Somebody else looks at it and accepts it: one update
    codex      {"do":"show","draft":1,"op":"draft"}
-             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"note","new":true,"op":"write","value":"\"Four builds from Monday.\""},{"by":"claude-win","key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\")","was":"(\"linux\" \"mac\")"}],"draft":1,"follows":[{"by":"announcer","key":"announced","new":true,"op":"write","value":"\"not posted\""},{"by":"counter","key":"load","op":"write","value":"3","was":"2"}],"hidden":0,"hiddenBehind":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"note":"Four builds, and the team is told.","seen":"21-242482456843460","state":"open","title":"Build on Windows and ARM too"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"note","new":true,"op":"write","value":"\"Four builds from Monday.\""},{"by":"claude-win","key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\")","was":"(\"linux\" \"mac\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":1,"follows":[{"by":"announcer","key":"announced","new":true,"op":"write","value":"\"not posted\""},{"by":"counter","key":"load","op":"write","value":"3","was":"2"}],"hidden":0,"hiddenBehind":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"note":"Four builds, and the team is told.","seen":"21-242482456843460","state":"open","title":"Build on Windows and ARM too"}
    codex      {"do":"accept","draft":1,"op":"draft","seen":"21-242482456843460"}
-             => {"by":"claude-win","changes":[{"by":["claude-win"],"key":"note","op":"write"},{"by":["claude-win"],"key":"plan","op":"write"}],"decidedBy":"codex","draft":1,"hidden":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"note":"Four builds, and the team is told.","state":"accepted","title":"Build on Windows and ARM too"}
+             => {"by":"claude-win","changes":[{"by":["claude-win"],"key":"note","op":"write"},{"by":["claude-win"],"key":"plan","op":"write"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"decidedBy":"codex","draft":1,"hidden":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"note":"Four builds, and the team is told.","state":"accepted","title":"Build on Windows and ARM too"}
    plan and note have the same event in the history: yes
    owner      {"key":"plan","op":"read"}
              => {"key":"plan","value":"(\"linux\" \"mac\" \"windows\")"}
@@ -66,7 +66,7 @@
    codex      {"do":"refresh","draft":2,"op":"draft"}
              => {"conflict":{"by":"codex","draftValue":"(\"linux\")","key":"plan","spaceValue":"(\"linux\" \"mac\" \"windows\")"},"error":"plan was changed in the draft and in the space; nothing was done. Say in \"choices\" which holds"}
    codex      {"choices":{"plan":{"value":"(\"linux\" \"windows\")"}},"do":"refresh","draft":2,"op":"draft"}
-             => {"behind":[],"by":"codex","changes":[{"by":"codex","key":"plan","op":"write","value":"(\"linux\" \"windows\")","was":"(\"linux\" \"mac\" \"windows\")"}],"draft":2,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""},{"by":"counter","key":"load","op":"write","value":"2","was":"3"}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":[],"refused":[],"seen":"21-172909392572077","state":"open","title":"Save a build"}
+             => {"behind":[],"by":"codex","changes":[{"by":"codex","key":"plan","op":"write","value":"(\"linux\" \"windows\")","was":"(\"linux\" \"mac\" \"windows\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":2,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""},{"by":"counter","key":"load","op":"write","value":"2","was":"3"}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":[],"refused":[],"seen":"21-172909392572077","state":"open","title":"Save a build"}
    The announcer looked at the note of the space here too, and its call was refused. It is not
    under intended: draft 2 did not change the note, and the space has made the call.
 
@@ -78,7 +78,7 @@
    codex      {"do":"ready","draft":2,"note":"One build less. Nobody tests on the Mac.","op":"draft"}
              => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","draft":2,"note":"One build less. Nobody tests on the Mac.","state":"ready","title":"Save a build"}
    owner      {"do":"reject","draft":2,"op":"draft","reason":"We need the Mac."}
-             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","changes":[{"by":["codex"],"key":"plan","op":"write","value":"(\"linux\" \"windows\")"}],"decidedBy":"owner","draft":2,"hidden":0,"intended":[],"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}
+             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","changes":[{"by":["codex"],"key":"plan","op":"write","value":"(\"linux\" \"windows\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"decidedBy":"owner","draft":2,"hidden":0,"intended":[],"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}
    claude-win {"do":"list","op":"draft"}
              => {"drafts":[{"by":"claude-win","decidedBy":"codex","draft":1,"note":"Four builds, and the team is told.","state":"accepted","title":"Build on Windows and ARM too"},{"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","decidedBy":"owner","draft":2,"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}]}
    owner      {"key":"plan","op":"read"}
@@ -93,7 +93,7 @@
    claude-win {"draft":3,"key":"wishes","op":"write","value":"(\"signed\")"}
              => {"ok":true}
    codex      {"do":"show","draft":3,"op":"draft"}
-             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"wishes","op":"write","value":"(\"faster\" \"signed\")","was":"(\"faster\")"}],"draft":3,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":[],"seen":"9-53658433804156","state":"open","title":"A wish"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"wishes","op":"write","value":"(\"faster\" \"signed\")","was":"(\"faster\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":3,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":[],"seen":"9-53658433804156","state":"open","title":"A wish"}
    owner      {"key":"wishes","op":"write","value":"(\"smaller\")"}
              => {"ok":true}
    codex      {"do":"accept","draft":3,"op":"draft","seen":"9-53658433804156"}
@@ -103,29 +103,66 @@
              => {"error":"\"seen\" is the text that do show answered as seen, two numbers with a - between them, sent as it is: the draft and the space as you have looked at them. Nothing was done; look with do show"}
    Looked at again, and accepted:
    codex      {"do":"show","draft":3,"op":"draft"}
-             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"wishes","op":"write","value":"(\"faster\" \"signed\")","was":"(\"faster\")"}],"draft":3,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":["wishes"],"seen":"9-71852375124986","state":"open","title":"A wish"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"wishes","op":"write","value":"(\"faster\" \"signed\")","was":"(\"faster\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":3,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":["wishes"],"seen":"9-71852375124986","state":"open","title":"A wish"}
    codex      {"do":"accept","draft":3,"op":"draft","seen":"9-71852375124986"}
-             => {"by":"claude-win","changes":[{"by":["claude-win"],"key":"wishes","op":"write"}],"decidedBy":"codex","draft":3,"hidden":0,"intended":[],"state":"accepted","title":"A wish"}
+             => {"by":"claude-win","changes":[{"by":["claude-win"],"key":"wishes","op":"write"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"decidedBy":"codex","draft":3,"hidden":0,"intended":[],"state":"accepted","title":"A wish"}
    owner      {"key":"wishes","op":"read"}
              => {"key":"wishes","value":"(\"faster\" \"smaller\" \"signed\")"}
 
-8. A draft that is behind, in Lisp, with its restarts
-   (space:accept-draft s "owner" 4 :seen ...)
-             => draft-behind: Draft 4 of space "builds": the space moved since: note
+8. An expert that asks a model, in a draft only
+   It costs, so a rule says who may name one. Who may not learns no name from it:
+   claude-win {"do":"open","experts":["advisor"],"op":"draft","title":"Which build next?"}
+             => {"error":"you may not have \"advisor\" asked in a draft, or there is no such expert. One that asks no model runs in every draft and is not named"}
+   claude-win {"do":"open","experts":["wizard"],"op":"draft","title":"Which build next?"}
+             => {"error":"you may not have \"wizard\" asked in a draft, or there is no such expert. One that asks no model runs in every draft and is not named"}
+   codex may:
+   codex      {"do":"open","experts":["advisor"],"op":"draft","title":"Which build next?"}
+             => {"by":"codex","draft":4,"experts":["advisor"],"state":"open","title":"Which build next?"}
+   codex      {"draft":4,"expert":"advisor","op":"ask","prompt":"Which build next?"}
+             => {"expert":"advisor","key":"answer","value":"\"Windows: most crashes come from there.\""}
+   The space has neither the question nor the answer:
+   owner      {"key":"answer","op":"read"}
+             => {"key":"answer"}
+   A refresh says whom it may ask. Nothing the advisor answers has changed, so it does not:
+   codex      {"do":"refresh","draft":4,"op":"draft"}
+             => {"behind":[],"by":"codex","changes":[{"by":"advisor","key":"answer","new":true,"op":"write","value":"\"Windows: most crashes come from there.\""},{"by":"codex","key":"question","new":true,"op":"write","value":"\"Which build next?\""}],"cost":{"input":120,"output":9,"turns":1,"unknown":0},"draft":4,"experts":["advisor"],"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""}],"hidden":0,"hiddenBehind":0,"intended":[],"mayAsk":["advisor"],"moved":[],"refused":[],"seen":"12-27858278566896","state":"open","title":"Which build next?"}
+   The answer is a section like others: who may not write it does not accept it.
+   claude-win {"do":"accept","draft":4,"op":"draft","seen":"12-27858278566896"}
+             => {"reason":"\"claude-win\" may not write \"answer\" in space \"builds\".\nDecision: forbid.\nDeciding layer: operator.\nNo rule decided; the layer's default no-operator-rule (forbid) applies.\nFeedback: No operator rule permits this.\n","refused":[{"key":"answer","op":"draft"}]}
+   owner      {"do":"accept","draft":4,"op":"draft","seen":"12-27858278566896"}
+             => {"by":"codex","changes":[{"by":["advisor"],"key":"answer","op":"write"},{"by":["codex"],"key":"question","op":"write"}],"cost":{"input":120,"output":9,"turns":1,"unknown":0},"decidedBy":"owner","draft":4,"experts":["advisor"],"hidden":0,"intended":[],"state":"accepted","title":"Which build next?"}
+   owner      {"key":"answer","op":"read"}
+             => {"key":"answer","value":"\"Windows: most crashes come from there.\""}
+   The advisor of the space was not asked again. Turns of the model: 1
+
+9. A call that is not because of the draft
+   The chat is down, so the space has not posted its note. In a draft the announcer tries too:
+   owner      {"key":"note","op":"write","value":"\"Windows is next.\""}
+             => {"ok":true}
+   claude-win {"do":"open","op":"draft","title":"A wish more"}
+             => {"by":"claude-win","draft":5,"state":"open","title":"A wish more"}
+   owner      {"do":"show","draft":5,"op":"draft"}
+             => {"behind":[],"by":"claude-win","changes":[],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":5,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"failed\""}],"hidden":0,"hiddenBehind":0,"intended":[{"arguments":"(:TEXT \"Windows is next.\")","asInSpace":true,"by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"seen":"8-70131081141428","state":"open","title":"A wish more"}
+   claude-win {"do":"close","draft":5,"op":"draft"}
+             => {"ok":true}
+
+10. A draft that is behind, in Lisp, with its restarts
+   (space:accept-draft s "owner" 6 :seen ...)
+             => draft-behind: Draft 6 of space "builds": the space moved since: note
                 restarts: refresh-draft, abandon
                 restart refresh-draft
              => draft-conflict in note: "ARM from Tuesday." here, "No builds on Sunday." in the space; restart use-draft
              => NIL: nothing was accepted, and it has to be looked at again
-   (space:accept-draft s "owner" 4 :seen ...)
+   (space:accept-draft s "owner" 6 :seen ...)
              => ("note")
-   note is by owner, written by claude-win in draft space/draft/4
+   note is by owner, written by claude-win in draft space/draft/6
 
-9. On a wire without tokens nobody accepts
+11. On a wire without tokens nobody accepts
    anybody    {"do":"open","op":"draft","title":"Mine"}
-             => {"by":"local","draft":5,"state":"open","title":"Mine"}
-   anybody    {"draft":5,"key":"plan","op":"write","value":"()"}
+             => {"by":"local","draft":7,"state":"open","title":"Mine"}
+   anybody    {"draft":7,"key":"plan","op":"write","value":"()"}
              => {"ok":true}
-   anybody    {"do":"accept","draft":5,"op":"draft","seen":"11-91790814699277"}
+   anybody    {"do":"accept","draft":7,"op":"draft","seen":"11-204917099712764"}
              => {"error":"a draft is decided by a member the wire has authenticated; this one authenticates nobody"}
 
 Done.
