@@ -477,6 +477,67 @@
                :message (format nil "~a" err)
                :cause err))))
 
+(defparameter *corporate-strings*
+  '(("oidc" "issuer" "client-id") ("ldap" "url" "base-dn") ("postgres" "dsn")
+    ("otlp" "endpoint") ("tenant" "id"))
+  "The tables of [profile.corporate] and their keys that hold one string.")
+
+(defun %check-corporate-section (section path)
+  "Signal EXPERT-CONFIG-ERROR for a value of [profile.corporate] that is not what
+its key takes. The text has the key and never the value: it may be a password."
+  (labels ((refuse (wanted &rest keys)
+             (error 'expert-config-error
+                    :path path
+                    :message (format nil "profile.corporate~{.~a~} must be ~a" keys wanted)))
+           (text-p (value)
+             (and (stringp value) (plusp (length value))))
+           (check-table (table &rest keys)
+             (unless (hash-table-p table)
+               (apply #'refuse "a table" keys)))
+           (check-text (value &rest keys)
+             (unless (text-p value)
+               (apply #'refuse "a string that is not empty" keys)))
+           (check-operations (value &rest keys)
+             (unless (or (text-p value)
+                         (null value)
+                         (and (typep value '(and sequence (not string)))
+                              (every #'text-p value)))
+               (apply #'refuse "a list of operations" keys))))
+    (check-table section)
+    (maphash
+     (lambda (name table)
+       (check-table table name)
+       (let ((strings (rest (assoc name *corporate-strings* :test #'string-equal))))
+         (maphash (lambda (key value)
+                    (cond ((member key strings :test #'string-equal)
+                           (check-text value name key))
+                          ((string-equal name "role-grants")
+                           (check-operations value name key))
+                          ((string-equal key "group-role-map")
+                           (check-table value name key)
+                           (maphash (lambda (group role)
+                                      (check-text role name key group))
+                                    value))))
+                  table)))
+     section)))
+
+(defun %check-profile-section (table path)
+  "The kind is one there is, and [profile.corporate] is there only for its kind."
+  (let ((profile (%table-get table "profile")))
+    (when (hash-table-p profile)
+      (let* ((kind (%table-get profile "kind"))
+             (corporate (%table-get profile "corporate")))
+        (unless (member kind '(nil "personal" "corporate") :test #'equal)
+          (error 'expert-config-error
+                 :path path
+                 :message (format nil "profile.kind is ~s; it is corporate or personal" kind)))
+        (when corporate
+          (%check-corporate-section corporate path)
+          (unless (equal kind "corporate")
+            (error 'expert-config-error
+                   :path path
+                   :message "profile.corporate is only for profile.kind = \"corporate\"")))))))
+
 (defun parse-expert-config (source &key path)
   "Parse SOURCE (hash-table, pathname, or TOML string) → EXPERT-CONFIG.
    Unknown keys signal UNKNOWN-EXPERT-CONFIG-KEY with a CONTINUE restart
@@ -498,6 +559,7 @@
                                              (type-of source)))))))
     (%normalize-config-table table)
     (%strip-unknown-keys 'expert-config table)
+    (%check-profile-section table path)
     (handler-case
         (let* ((config (schema:parse 'expert-config table :coerce t))
                (improve (expert-config-improve config)))
@@ -518,14 +580,10 @@
     (string-downcase (string-trim '(#\: #\Space) raw))))
 
 (defun %profile-kind (config)
-  (let* ((p (expert-config-profile config))
-         (kind (and p (expert-config-profile-kind p))))
-    (cond
-      ((null kind) :personal)
-      ((member kind '("corporate" :corporate) :test #'equal)
-       :corporate)
-      ((eq kind :corporate) :corporate)
-      (t :personal))))
+  (let ((p (expert-config-profile config)))
+    (if (and p (equal "corporate" (expert-config-profile-kind p)))
+        :corporate
+        :personal)))
 
 (defun %maybe (object reader)
   (and object (ignore-errors (funcall reader object))))
@@ -599,14 +657,47 @@
                   (web:make-mock-websearch-backend))))
       web:*websearch-backend*)))
 
-(defun %config-profile (config &key hitl)
-  (let ((kind (%profile-kind config))
+(defun %apply-corporate-section (cfg section)
+  "Put every value of SECTION, [profile.corporate], into CFG."
+  (flet ((pairs (table function)
+           (let ((pairs '()))
+             (when table
+               (maphash (lambda (key value)
+                          (push (cons (string key) (funcall function value)) pairs))
+                        table))
+             (nreverse pairs))))
+    (let ((oidc (expert-config-corporate-oidc section))
+          (ldap (expert-config-corporate-ldap section)))
+      (setf (demiurge-config-corporate-oidc-issuer cfg)
+            (%maybe oidc #'expert-config-oidc-issuer)
+            (demiurge-config-corporate-oidc-client-id cfg)
+            (%maybe oidc #'expert-config-oidc-client-id)
+            (demiurge-config-corporate-ldap-url cfg)
+            (%maybe ldap #'expert-config-ldap-url)
+            (demiurge-config-corporate-ldap-base-dn cfg)
+            (%maybe ldap #'expert-config-ldap-base-dn)
+            (demiurge-config-corporate-ldap-group-role-map cfg)
+            (pairs (%maybe ldap #'expert-config-ldap-group-role-map) #'identity)
+            (demiurge-config-corporate-postgres-dsn cfg)
+            (%maybe (expert-config-corporate-postgres section) #'expert-config-dsn-dsn)
+            (demiurge-config-corporate-otlp-endpoint cfg)
+            (%maybe (expert-config-corporate-otlp section) #'expert-config-endpoint-endpoint)
+            (demiurge-config-corporate-tenant-id cfg)
+            (%maybe (expert-config-corporate-tenant section) #'expert-config-tenant-id)
+            (demiurge-config-corporate-role-grants cfg)
+            (pairs (expert-config-corporate-role-grants section) #'as-string-list))
+      cfg)))
+
+(defun %config-profile (config &key hitl kind)
+  (let ((kind (or kind (%profile-kind config)))
         (p (expert-config-profile config)))
     (if (or hitl (%profile-has-overrides-p p) (eq kind :corporate)
             (%llm-catalog-entries config)
             (expert-config-workspace config))
         (let ((cfg (make-instance 'demiurge-config)))
           (%apply-llm-section cfg config)
+          (when (%maybe p #'expert-config-profile-corporate)
+            (%apply-corporate-section cfg (expert-config-profile-corporate p)))
           (when p
             (let ((ag (expert-config-profile-agenda p))
                   (ks (expert-config-profile-ksar p))
@@ -630,7 +721,7 @@
                 (setf (demiurge-config-improve-enabled cfg)
                       (expert-config-improve-overrides-enabled im)))))
           (if (eq kind :corporate)
-              (make-corporate-profile :config cfg :require-hitl-p (and hitl t))
+              (make-configured-corporate-profile :config cfg :require-hitl-p (and hitl t))
               (make-personal-profile :config cfg :require-hitl-p (and hitl t))))
         kind)))
 
@@ -819,6 +910,8 @@
 (defun load-expert-config (path &key profile llm (register nil) base-dir)
   "Load expert.toml at PATH → the same EXPERT-DOMAIN DEFEXPERT builds.
    Return [serve] options as a second value for the CLI.
+   PROFILE, a profile made in Lisp or :PERSONAL, is used instead of the one the
+   file describes; :CORPORATE makes the corporate one from what the file says.
    Unknown keys signal UNKNOWN-EXPERT-CONFIG-KEY; CONTINUE ignores them
    and lists valid keys. Config may only reference declared ops/tools."
   (let* ((pathname (cond
@@ -837,7 +930,9 @@
                                              pathname))))
          (improve (%maybe config #'expert-config-improve))
          (hitl (and improve (%maybe improve #'expert-config-improve-hitl)))
-         (profile (or profile (%config-profile config :hitl hitl)))
+         (profile (if (member profile '(nil :corporate))
+                      (%config-profile config :hitl hitl :kind profile)
+                      profile))
          (workspace-root (%workspace-root-from-config config base))
          (llm (or llm (%llm-for profile nil) (llm:make-mock-llm-backend)))
          (skills (%skills-from-config config base))

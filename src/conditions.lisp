@@ -106,6 +106,13 @@
              (format s "corporate auth error~@[: ~A~]"
                      (demiurge-error-message c)))))
 
+(define-condition corporate-configuration-error (corporate-auth-error)
+  ((keys :initarg :keys :reader corporate-configuration-error-keys :initform nil
+         :documentation "The keys that are missing or that nothing here can honour."))
+  (:documentation "A configuration says corporate and does not give a corporate profile.")
+  (:report (lambda (c s)
+             (format s "corporate profile refused~@[: ~A~]" (demiurge-error-message c)))))
+
 (define-condition weak-session-secret (corporate-auth-error)
   ((provided :initarg :provided :reader weak-session-secret-provided
              :initform :missing))

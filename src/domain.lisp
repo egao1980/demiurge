@@ -31,9 +31,7 @@
   (cond
     ((deployment-profile-p profile) profile)
     ((eq profile :personal) profile)
-    ((eq profile :corporate)
-     (require-extension :profile :corporate)
-     profile)
+    ((eq profile :corporate) (make-configured-corporate-profile))
     (t
      (restart-case
          (error 'invalid-expert

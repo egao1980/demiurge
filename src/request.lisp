@@ -231,9 +231,10 @@
                 (or (gethash role grants)
                     (gethash (string role) grants)
                     (gethash (string-downcase (string role)) grants)))
-               ((listp grants)
-                (or (cdr (assoc role grants :test #'string-equal))
-                    (getf grants (intern (string-upcase (string role)) :keyword)))))))
+               ((keywordp (first grants))
+                (getf grants (intern (string-upcase (string role)) :keyword)))
+               (t
+                (cdr (assoc role grants :test #'string-equal))))))
       (dolist (role roles ops)
         (let ((g (granted role)))
           (when (or (eq g t) (eq g :all))

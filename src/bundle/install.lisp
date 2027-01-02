@@ -151,23 +151,21 @@
       (and (deployment-profile-p profile) (profile-journal profile))
       (task:make-in-memory-journal)))
 
-(defun %skill-store-for (profile skill-store)
-  (or skill-store
-      (and (deployment-profile-p profile) (profile-skill-store profile))))
-
-(defun %ensure-profile (profile &key skill-store journal rag-store)
-  "file-skill-store lives on the profile, never on expert-domain :steering.
-   coerce-steering signals STEER-ERROR for a skill store."
-  (when (eq profile :corporate)
-    (require-extension :profile :corporate))
-  (let ((p (if (deployment-profile-p profile)
-               profile
-               (make-instance 'personal-profile
-                              :kind (if (eq profile :corporate)
-                                        :corporate
-                                        :personal)
-                              :journal (and (deployment-profile-p profile)
-                                            (profile-journal profile))))))
+(defun %ensure-profile (profile manifest &key skill-store journal rag-store)
+  "The profile to install under: PROFILE, or what the MANIFEST says without one.
+The stores given win over those of the profile. file-skill-store lives on the
+profile, never on expert-domain :steering: coerce-steering signals STEER-ERROR."
+  (let* ((says (getf (%read-sexp (expert-bundle-manifest-profile-defaults manifest)) :kind))
+         (p (cond
+              ((deployment-profile-p profile) profile)
+              ((or (eq profile :corporate)
+                   (and (null profile) (eq says :corporate)))
+               (apply #'make-configured-corporate-profile
+                      (append (when journal (list :journal journal))
+                              (when rag-store (list :rag-store rag-store)))))
+              ((member profile '(nil :personal)) (make-instance 'personal-profile))
+              (t (error 'invalid-expert
+                        :message "profile must be :personal, :corporate, or a deployment-profile")))))
     (when skill-store
       (setf (profile-skill-store p) skill-store))
     (when journal
@@ -176,10 +174,14 @@
       (setf (profile-rag-store p) rag-store))
     p))
 
-(defun %rag-store-for (profile store)
-  (or store
-      (and (deployment-profile-p profile) (profile-rag-store profile))
-      (rag:make-mock-vector-store)))
+(defun %installed-domain (name requested profile)
+  "The domain registered as NAME when an install goes on after it, unless it has
+another profile than the one asked for now."
+  (let ((domain (find-expert name)))
+    (and domain
+         (or (eq profile (expert-profile domain))
+             (and (null requested) (personal-profile-p profile)))
+         domain)))
 
 (defun %llm-for (profile llm)
   (or (resolve-profile-llm profile llm)
@@ -491,25 +493,17 @@ read."
     the domain, then ingest corpus sources. No skip-verification restart."))
 
 (defmethod install-expert (ref &key profile journal task-id store
-                           skill-store llm embedder)
+                                 skill-store llm embedder)
   (let* ((layout (%layout-from-ref ref))
-         (journal (%journal-for profile journal))
+         (task-journal (%journal-for profile journal))
          (task (task:make-durable-task
                 :id (or task-id
                         (format nil "bundle/install/~a"
                                 (file-namestring
                                  (uiop:ensure-directory-pathname layout))))
-                :journal journal))
-         (skill-store (%skill-store-for profile skill-store))
-         (rag-store (%rag-store-for profile store))
-         (profile (%ensure-profile profile
-                                   :skill-store skill-store
-                                   :journal journal
-                                   :rag-store rag-store))
-         (llm (%llm-for profile llm))
-         (embedder (or embedder llm))
+                :journal task-journal))
          (result nil))
-    (task:with-durable-task (task journal)
+    (task:with-durable-task (task task-journal)
       (let* ((pulled (task:with-durable-step
                          ("pull" :idempotency-key "bundle/pull")
                        (unless (probe-file (merge-pathnames "oci-layout" layout))
@@ -525,7 +519,20 @@ read."
                            manifest
                            (%parse-manifest-plist manifest)))
              (name (expert-bundle-manifest-name manifest))
-             (version (expert-bundle-manifest-version manifest)))
+             (version (expert-bundle-manifest-version manifest))
+             (requested profile)
+             (profile (%ensure-profile requested manifest
+                                       :skill-store skill-store
+                                       :journal journal
+                                       :rag-store store))
+             (skill-store (profile-skill-store profile))
+             (rag-store (or (profile-rag-store profile)
+                            (setf (profile-rag-store profile)
+                                  (rag:make-mock-vector-store))))
+             (journal (or (profile-journal profile)
+                          (setf (profile-journal profile) task-journal)))
+             (llm (%llm-for profile llm))
+             (embedder (or embedder llm)))
         (task:with-durable-step
             ("skills" :idempotency-key "bundle/skills")
           (dolist (ref (expert-bundle-manifest-skill-refs manifest))
@@ -534,17 +541,17 @@ read."
               (%install-skill skill-store ref text)))
           t)
         (let ((domain
-               (let ((registered
-                      (task:with-durable-step
-                          ("register" :idempotency-key "bundle/register")
-                        (expert-name
-                         (register-expert
-                          (%domain-from-manifest
-                           manifest :profile profile :llm llm))))))
-                 (or (find-expert registered)
-                     (register-expert
-                      (%domain-from-manifest
-                       manifest :profile profile :llm llm))))))
+                (let ((registered
+                        (task:with-durable-step
+                            ("register" :idempotency-key "bundle/register")
+                          (expert-name
+                           (register-expert
+                            (%domain-from-manifest
+                             manifest :profile profile :llm llm))))))
+                  (or (%installed-domain registered requested profile)
+                      (register-expert
+                       (%domain-from-manifest
+                        manifest :profile profile :llm llm))))))
           (let* ((snap-root (merge-pathnames
                              (format nil "bundle-snap-~a-~a/" name version)
                              (uiop:temporary-directory)))
@@ -595,19 +602,15 @@ read."
     on the A4 / steer-protocol file skill store."))
 
 (defmethod rollback-expert (name version &key profile journal task-id
-                            skill-store llm)
-  (let* ((journal (%journal-for profile journal))
+                                           skill-store llm)
+  (let* ((task-journal (%journal-for profile journal))
          (task (task:make-durable-task
                 :id (or task-id
                         (format nil "bundle/rollback/~a/~a"
                                 (%install-key name) version))
-                :journal journal))
-         (skill-store (%skill-store-for profile skill-store))
-         (profile (%ensure-profile profile
-                                   :skill-store skill-store
-                                   :journal journal))
+                :journal task-journal))
          (result nil))
-    (task:with-durable-task (task journal)
+    (task:with-durable-task (task task-journal)
       (let* ((rec (or (find-bundle-install name version)
                       (error 'bundle-error
                              :message (format nil "no installed bundle ~s ~s"
@@ -617,16 +620,21 @@ read."
                          (getf rec :manifest)))
              (manifest (if (expert-bundle-manifest-p manifest)
                            manifest
-                           (%parse-manifest-plist manifest))))
+                           (%parse-manifest-plist manifest)))
+             (profile (%ensure-profile profile manifest
+                                       :skill-store skill-store
+                                       :journal journal)))
+        (unless (profile-journal profile)
+          (setf (profile-journal profile) task-journal))
         (task:with-durable-step
             ("rollback-skills" :idempotency-key "bundle/rollback/skills")
-          (%rollback-skills skill-store rec manifest)
+          (%rollback-skills (profile-skill-store profile) rec manifest)
           t)
         (let ((domain
-               (register-expert
-                (%domain-from-manifest manifest
-                                       :profile profile
-                                       :llm (%llm-for profile llm)))))
+                (register-expert
+                 (%domain-from-manifest manifest
+                                        :profile profile
+                                        :llm (%llm-for profile llm)))))
           (setf result (list :name (expert-name domain)
                              :version (expert-bundle-manifest-version manifest)
                              :domain (expert-name domain)))

@@ -29,14 +29,34 @@
    a weak session secret, as before:
      corporate profile requires a strong external session secret (DEFAULT): refusing corporate startup (DEFAULT secret)
 
-5. The app of an expert under it: a login first
+5. [profile.corporate] of expert.toml: everything it says, or a refusal
+   a key with a typing mistake; no role grants, which would be every tool for everybody;
+   a directory nothing here can open; a database that does not answer:
+   $ demiurge serve --config typo.toml
+     unknown expert.toml key "isuer" in oidc; valid keys: issuer, client-id: unknown key "isuer"; valid keys: issuer, client-id
+     exit 1
+   $ demiurge serve --config no-grants.toml
+     corporate profile refused: corporate.role-grants is missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
+     exit 1
+   $ demiurge serve --config ldap.toml
+     corporate profile refused: corporate.ldap.url is set, and nothing here opens an LDAP directory from it: give the directory to make-corporate-profile as :ldap-directory, or leave corporate.ldap out and take the roles from the token
+     exit 1
+   $ demiurge serve --config database.toml
+     corporate profile refused: no connection to the database of corporate.postgres.dsn
+     exit 1
+   the keyword, where no configuration says more:
+     corporate profile refused: corporate.oidc.issuer, corporate.oidc.client-id, corporate.role-grants are missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
+
+6. An expert made from expert.toml: a login first
+   => a corporate-profile, tenant acme, grants reader: lookup-symbol, search-corpus
    GET /healthz => 200
    GET /mcp => 302 /login
    GET /login => 302 to idp.example
    GET /callback with a state nobody was given => 400
-   GET /callback => 302, a session cookie: yes
+   GET /callback, the issuer says tenant globex => 403, a session cookie: no
+   GET /callback, the issuer says tenant acme => 302, a session cookie: yes
 
-6. The directory gives the role, the role what may be called
+7. The directory gives the role, the role what may be called
      alice of tenant acme, roles reader
      lookup-symbol ran
      capability denied for DEMIURGE:RUN-TESTS on :LISP-DEV (principal "alice"): operation DEMIURGE:RUN-TESTS is not granted
