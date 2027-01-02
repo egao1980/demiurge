@@ -82,6 +82,20 @@ text is said to be there."
                                            (error () :omit))))
                                    :omit)))
 
+(defun %seen-text (draft)
+  "What DRAFT, a plist of DRAFT-CHANGES, was made from, as do accept takes it: the state of the
+draft and that of the space, as one value, so that nobody can send the one without the other."
+  (format nil "~d-~d" (getf draft :seen) (getf draft :space-seen)))
+
+(defun %seen-argument (arguments)
+  "The two states in the argument seen."
+  (let* ((text (%argument arguments "seen"))
+         (parts (and (stringp text) (uiop:split-string text :separator "-"))))
+    (unless (and (= 2 (length parts))
+                 (every (lambda (part) (and (string/= "" part) (every #'digit-char-p part))) parts))
+      (%bad-request "\"seen\" is the text that do show answered as seen, two numbers with a - between them, sent as it is: the draft and the space as you have looked at them. Nothing was done; look with do show"))
+    (values-list (mapcar #'parse-integer parts))))
+
 (defun %draft-json (draft)
   "DRAFT, a plist of SPACE-DRAFTS, DRAFT-CHANGES or DRAFT-RECORD."
   (flet ((objects (function items)
@@ -112,7 +126,7 @@ text is said to be there."
                        "intended" (objects #'%intended-json (getf draft :intended))))
             ;; of one that is open, and was looked at: SPACE-DRAFTS has another :SEEN
             (and (get-properties draft '(:follows))
-                 (list "seen" (getf draft :seen)
+                 (list "seen" (%seen-text draft)
                        "follows" (objects #'%draft-change-json (getf draft :follows))
                        "moved" (%json-list (getf draft :moved))
                        "behind" (%json-list (getf draft :behind))
@@ -153,9 +167,8 @@ text is said to be there."
   (mcp:json-object "ok" t))
 
 (defun %accept-draft (space member id arguments)
-  (let ((seen (or (%integer-argument arguments "seen" 0 most-positive-fixnum nil)
-                  (%bad-request "\"seen\" is the number that do show answered: what you have looked at"))))
-    (space:accept-draft space member id :seen seen)
+  (multiple-value-bind (seen space-seen) (%seen-argument arguments)
+    (space:accept-draft space member id :seen seen :space-seen space-seen)
     (%draft-json (space:draft-record space member id))))
 
 (defun %reject-draft (space member id arguments)
@@ -271,7 +284,7 @@ member the wire authenticated.")
         (handler-case (%data-result (%call-draft-act server space member arguments act))
           ;; the number it is at now is not told: with it one would accept without a look
           (space:draft-changed ()
-            (%error-result "the draft is not what you have looked at; nothing was done. Show it again"))
+            (%error-result "the draft, or what it is about in the space, is not what you have looked at; nothing was done. Show it again"))
           (space:draft-behind (condition)
             (%data-result
              (mcp:json-object

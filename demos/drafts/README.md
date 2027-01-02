@@ -34,6 +34,10 @@ What to look for:
    It brings the note of draft 1 along, and the announcer looks at it: its call is refused, and is
    not under `intended`, because the space has made it and draft 2 never changed the note.
 6. Sent back with a question, then turned down with a reason. The plan is as before.
-7. The failure path in Lisp: `draft-behind`, its restart `refresh-draft`, and in it
+7. Somebody adds to the same list while codex looks at a draft. A merge rule joins the two, so
+   the draft is not behind, and it is refused all the same: `seen` is for the draft and for the
+   space. A client that sends only the number of the draft, as before 0.44.0, is told what to
+   send.
+8. The failure path in Lisp: `draft-behind`, its restart `refresh-draft`, and in it
    `draft-conflict` with `use-draft`. Then it is looked at again and accepted.
-8. Without tokens everybody is the same member, so nobody accepts.
+9. Without tokens everybody is the same member, so nobody accepts.

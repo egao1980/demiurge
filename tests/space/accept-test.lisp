@@ -404,6 +404,44 @@ DRAFT, number ID."
           (space:space-write s "owner" :plan "another")
           (ok (equal '("collab/tasks") (try s id shown))))))))
 
+(defun longest-left (tasks secret)
+  "An expert's function: made from a section that only the owner reads."
+  (- (length secret) (length tasks)))
+
+(deftest what-a-member-may-not-read-is-not-in-space-seen
+  (space:register-expert-function "d2-room" 'longest-left)
+  (with-accepting (s draft id (section-entry "room") (section-entry "secrets/limit")
+                     (function-entry "roomer" "d2-room" '("collab/tasks" "secrets/limit")
+                                     "room"))
+    (flet ((space-seen (member)
+             (getf (space:draft-changes s member id) :space-seen))
+           (owner-writes (value)
+             (space:space-write s "owner" :secrets/limit value)
+             (settle s)))
+      (owner-writes "hunter2")
+      (space:refresh-draft s "claude-win" id)
+      (space:space-write draft "claude-win" :collab/tasks '("c"))
+      (space:run-space draft)
+      (ok (not (space:section-readable-p s "codex" "secrets/limit")))
+      (let ((codex (space-seen "codex"))
+            (owner (space-seen "owner")))
+        (ok (notany (lambda (name) (eql codex (space:section-version s name)))
+                    '("room" "collab/tasks" "count" "secrets/limit"))
+            "it is not the number of an event")
+        (owner-writes "hunter5")
+        (ok (eql codex (space-seen "codex")) "room is the same")
+        (ok (not (eql owner (space-seen "owner"))) "who may read it is told")
+        (ok (refused 'space:draft-changed s
+                     (lambda () (space:accept-draft s "owner" id :seen (seen s id) :space-seen owner))))
+        (owner-writes "hunter55")
+        (ok (not (eql codex (space-seen "codex"))) "room is another one")
+        (ok (refused 'space:draft-changed s
+                     (lambda () (space:accept-draft s "codex" id :seen (seen s id) :space-seen codex))))
+        (let ((codex (space-seen "codex")))
+          (owner-writes "hunter56")
+          (ok (equal '("collab/tasks")
+                     (space:accept-draft s "codex" id :seen (seen s id) :space-seen codex))))))))
+
 (deftest a-write-while-the-checkers-run-is-not-accepted
   (with-accepting (s draft id)
     (space:space-write draft "claude-win" :s5f/note "short")

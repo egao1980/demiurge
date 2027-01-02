@@ -49,6 +49,11 @@ schema = "string"
 [[section]]
 key = "announced"
 
+# What people wish for, a list everybody adds to.
+[[section]]
+key = "wishes"
+merge = "union"
+
 # How many builds are paid for. Only the owner reads it.
 [[section]]
 key = "accounts"

@@ -279,13 +279,21 @@ would undo a change of, and those it rests on that changed."
                    collect name))
           #'string<)))
 
-(defun %space-seen (space view versions)
-  "The state of SPACE as far as VIEW is about it: the number of the last event that wrote or
-removed a section it changes, one that those rest on or are checked against (VERSIONS), or one
-that what follows is made from. Any change of one of them gives another number."
-  (loop for name in (append (mapcar #'first versions)
-                            (%with-origins space (mapcar #'drafted-name (view-follows view))))
-        maximize (or (section-version space name) 0)))
+(defun %space-seen (space member view versions)
+  "A number for the state of SPACE as far as VIEW is about it and MEMBER may read it: the
+versions of the sections it changes, of those that these rest on or are checked against
+(VERSIONS), of what follows and of what that is made from. A write to one of them gives
+another number. One to a section MEMBER may not read does not, unless a section they may read
+comes out otherwise; and it is a hash, because the number of an event would tell how many
+others there were."
+  (let ((names (remove-duplicates
+                (append (mapcar (lambda (version) (%lower (first version))) versions)
+                        (%with-origins space (mapcar #'drafted-name (view-follows view))))
+                :test #'string=)))
+    (parse-integer (%value-hash (loop for name in (sort names #'string<)
+                                      when (section-readable-p space member name)
+                                        collect (list name (section-version space name))))
+                   :end 12 :radix 16)))
 
 ;;; For the gate
 
@@ -412,7 +420,9 @@ opened it or needs the action read on space/draft/<n>.
   :SEEN      the number of the last event in the draft: the state that is shown here, for
              ACCEPT-DRAFT
   :SPACE-SEEN  another number when a section of SPACE changed that the draft changes, that
-             its changes rest on, or that what follows is made from: for ACCEPT-DRAFT too
+             its changes rest on, that follows or that what follows is made from, and that
+             MEMBER may read: for ACCEPT-DRAFT by MEMBER too. It is a number for MEMBER only,
+             and not that of an event
   :CHANGES   the sections that are not what they were when the draft was opened, a list of
              plists: :KEY, :KIND (:WRITE or :REMOVE), :VALUE, :WAS or :NEW, :BY (who wrote
              it in the draft), :ASKED when the policy asks about that write: nobody was
@@ -459,7 +469,7 @@ opened it or needs the action read on space/draft/<n>.
                   :note (getf record :note)
                   :asked-for (getf record :asked-for)
                   :seen (view-seen view)
-                  :space-seen (%space-seen space view versions)
+                  :space-seen (%space-seen space member view versions)
                   :changes (shown (view-changes view))
                   :follows (shown (view-follows view))
                   :hidden (count-if-not #'readable-p (view-changes view) :key #'drafted-name)

@@ -513,7 +513,7 @@ who accept at once: one wins, the other gets `draft-not-open`.
 ```json
 {"op": "write", "draft": 3, "key": "plan", "value": "\"Ship S2 too.\""}
 {"op": "draft", "do": "refresh", "draft": 3, "choices": {"plan": "draft", "note": {"value": "\"Both.\""}}}
-{"op": "draft", "do": "accept", "draft": 3, "seen": 41}
+{"op": "draft", "do": "accept", "draft": 3, "seen": "41-131894175053383"}
 ```
 
 **Who**
@@ -530,8 +530,15 @@ who accept at once: one wins, the other gets `draft-not-open`.
 
 **What is told**
 
-- `seen` is needed to accept. When the draft is at another state the answer says so, and not
-  which number it has now: with that one could accept without a look.
+- `seen` is needed to accept. Since 0.44.0 (#209) it is a text of two numbers, such as
+  `41-131894175053383`: the state of the draft, and the state of the space as far as the draft is
+  about it (`:seen` and `:space-seen` of `draft-changes`, as in section 19). Before, it was the
+  first number alone, and a list that a merge rule joins was accepted as something nobody had
+  been shown. It is one value and not two arguments so that a client which sends back what it got
+  has both, and none can leave one out. The number alone is refused, and the answer says what to
+  send.
+- When either is another one the answer says so, and not what it is now: with that one could
+  accept without a look.
 - A checker can say in its counterexample what it read. It is told to who may read all that the
   checker watches (`checker-readable-p`); the others are told which checker it was. So also on a
   write in the space. A checker that reads something it does not declare is not covered.
@@ -661,12 +668,21 @@ ui-wire. Demo with a film: [demos/console-drafts](../demos/console-drafts/README
 
 **The click is for what was on the screen**
 
-- The state of a page is two numbers, such as `41-77`: `:seen` of `draft-changes`, and
+- The state of a page is two numbers, such as `41-131894175053383`: `:seen` of `draft-changes`, and
   `:space-seen`, which is another number when a section of the space changed that the draft
   changes, that its changes rest on, or that what follows is made from. `accept-draft` takes both
   (`:space-seen` is optional there) and is `draft-changed` for another one, asked again at the
   commit. Without the second a list that a merge rule joins was accepted as something nobody had
   seen.
+- Since 0.44.0 (#209) `:space-seen` is for the member who asks: it counts the sections they may
+  read. Before, it was the number of the last event in any of them, the same for everybody, and
+  told a member that something changed which they may not read. Now such a change gives another
+  number only when a section they may read comes out otherwise by it. It is a hash and not the
+  number of an event, which would tell how many other events there were.
+- What a change rests on and the member may not read is `draft-behind` when it moved, with the
+  number (`:hidden-behind`); a draft that changes what they may not read is refused by
+  `accepts-what-it-reads`. What only follows, from a section they may not read, and comes out the
+  same in the space, no longer stops them.
 - The button has the state in its arguments and in its key. A click that was on its way while
   something changed is for a button that is gone, or for the old state: nothing is written, and the
   draft is shown as it is now.
