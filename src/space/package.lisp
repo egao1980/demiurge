@@ -332,7 +332,9 @@
    #:draft-conflict-space-value
    #:draft-conflict-by
    #:draft-conflict-removed-p
-   #:use-draft)
+   #:use-draft
+   #:draft-readable-p
+   #:checker-readable-p)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

@@ -1,0 +1,104 @@
+   Space builds at http://127.0.0.1:<port>/mcp, a token for each member
+
+1. Two drafts of one space, side by side
+   claude-win {"do":"open","op":"draft","title":"Build on Windows and ARM too"}
+             => {"by":"claude-win","draft":1,"state":"open","title":"Build on Windows and ARM too"}
+   claude-win {"draft":1,"key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\" \"arm\")"}
+             => {"ok":true}
+   codex      {"do":"open","op":"draft","title":"Save a build"}
+             => {"by":"codex","draft":2,"state":"open","title":"Save a build"}
+   codex      {"draft":2,"key":"plan","op":"write","value":"(\"linux\")"}
+             => {"ok":true}
+   The owner compares; load is what the expert counter makes of each plan:
+           space                draft 1                            draft 2
+     plan  ("linux" "mac")      ("linux" "mac" "windows" "arm")    ("linux")
+     load  2                    4                                  1
+
+2. An effect does not happen in a draft
+   claude-win {"draft":1,"key":"note","op":"write","value":"\"Four builds from Monday.\""}
+             => {"ok":true}
+   The expert announcer posts each note to the chat. In the draft it was refused:
+   claude-win {"draft":1,"key":"announced","op":"read"}
+             => {"key":"announced","value":"\"not posted\""}
+   Posted: 0. Who looks at the draft sees what it wanted to do:
+   claude-win {"do":"ready","draft":1,"note":"Four builds, and the team is told.","op":"draft"}
+             => {"by":"claude-win","draft":1,"note":"Four builds, and the team is told.","state":"ready","title":"Build on Windows and ARM too"}
+   owner      {"do":"show","draft":1,"op":"draft"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"note","new":true,"op":"write","value":"\"Four builds from Monday.\""},{"by":"claude-win","key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\" \"arm\")","was":"(\"linux\" \"mac\")"}],"draft":1,"follows":[{"by":"announcer","key":"announced","new":true,"op":"write","value":"\"not posted\""},{"by":"counter","key":"load","op":"write","value":"4","was":"2"}],"hidden":0,"hiddenBehind":0,"intended":[{"arguments":"(:TEXT \"Four builds from Monday.\")","by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"note":"Four builds, and the team is told.","seen":15,"state":"ready","title":"Build on Windows and ARM too"}
+
+3. What is refused
+   Its own draft:
+   claude-win {"do":"accept","draft":1,"op":"draft","seen":15}
+             => {"reason":"\"claude-win\" may not accept \"space/draft/1\" in space \"builds\".\nDecision: forbid.\nDeciding layer: instance.\nDeciding rule: another-accepts-a-draft (forbid) on resource \"space/draft/1\".\nCondition: (and (own-draft) (not (kind person))).\nFeedback: Somebody else, or a person, looks at it and accepts it.\n","refused":[{"op":"draft"}]}
+   Without a look, and after another write:
+   codex      {"do":"accept","draft":1,"op":"draft"}
+             => {"error":"\"seen\" is the number that do show answered: what you have looked at"}
+   claude-win {"draft":1,"key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\")"}
+             => {"ok":true}
+   codex      {"do":"accept","draft":1,"op":"draft","seen":15}
+             => {"error":"the draft is not what you have looked at; nothing was done. Show it again"}
+   A checker, which read what the agent may not read:
+   claude-win {"draft":1,"key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\" \"arm\" \"bsd\")"}
+             => {"error":"the checker \"affordable\" did not accept the value for \"plan\": it reads a section that you may not read, so what it found is not shown"}
+   Who may read no draft is told the same of draft 1 and of one that never was:
+   visitor    {"do":"show","draft":1,"op":"draft"}
+             => {"error":"there is no draft 1 for you"}
+   visitor    {"do":"show","draft":9,"op":"draft"}
+             => {"error":"there is no draft 9 for you"}
+   An op without drafts does not do it in the space instead:
+   claude-win {"draft":1,"op":"fork"}
+             => {"error":"op fork takes no draft; list, read, write, remove, update, history, ask do"}
+
+4. Somebody else looks at it and accepts it: one update
+   codex      {"do":"show","draft":1,"op":"draft"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"note","new":true,"op":"write","value":"\"Four builds from Monday.\""},{"by":"claude-win","key":"plan","op":"write","value":"(\"linux\" \"mac\" \"windows\")","was":"(\"linux\" \"mac\")"}],"draft":1,"follows":[{"by":"announcer","key":"announced","new":true,"op":"write","value":"\"not posted\""},{"by":"counter","key":"load","op":"write","value":"3","was":"2"}],"hidden":0,"hiddenBehind":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"note":"Four builds, and the team is told.","seen":21,"state":"open","title":"Build on Windows and ARM too"}
+   codex      {"do":"accept","draft":1,"op":"draft","seen":21}
+             => {"by":"claude-win","changes":[{"by":["claude-win"],"key":"note","op":"write"},{"by":["claude-win"],"key":"plan","op":"write"}],"decidedBy":"codex","draft":1,"hidden":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"note":"Four builds, and the team is told.","state":"accepted","title":"Build on Windows and ARM too"}
+   plan and note have the same event in the history: yes
+   owner      {"key":"plan","op":"read"}
+             => {"key":"plan","value":"(\"linux\" \"mac\" \"windows\")"}
+   The intended call was not run. The announcer of the space saw the new note and made
+   its own, at the gate: ("Four builds from Monday.")
+
+5. The space moved under the other draft
+   owner      {"do":"accept","draft":2,"op":"draft","seen":11}
+             => {"behind":["plan"],"error":"the space moved since the draft was begun; nothing was accepted. Use do refresh, and look at it again","hiddenBehind":0}
+   codex      {"do":"refresh","draft":2,"op":"draft"}
+             => {"conflict":{"by":"codex","draftValue":"(\"linux\")","key":"plan","spaceValue":"(\"linux\" \"mac\" \"windows\")"},"error":"plan was changed in the draft and in the space; nothing was done. Say in \"choices\" which holds"}
+   codex      {"choices":{"plan":{"value":"(\"linux\" \"windows\")"}},"do":"refresh","draft":2,"op":"draft"}
+             => {"behind":[],"by":"codex","changes":[{"by":"codex","key":"plan","op":"write","value":"(\"linux\" \"windows\")","was":"(\"linux\" \"mac\" \"windows\")"}],"draft":2,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""},{"by":"counter","key":"load","op":"write","value":"2","was":"3"}],"hidden":0,"hiddenBehind":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"refused":[],"seen":21,"state":"open","title":"Save a build"}
+
+6. Sent back, and turned down
+   codex      {"do":"ready","draft":2,"note":"One build less.","op":"draft"}
+             => {"by":"codex","draft":2,"note":"One build less.","state":"ready","title":"Save a build"}
+   owner      {"do":"return","draft":2,"op":"draft","reason":"Who tests on the Mac then?"}
+             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","draft":2,"note":"One build less.","state":"open","title":"Save a build"}
+   codex      {"do":"ready","draft":2,"note":"One build less. Nobody tests on the Mac.","op":"draft"}
+             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","draft":2,"note":"One build less. Nobody tests on the Mac.","state":"ready","title":"Save a build"}
+   owner      {"do":"reject","draft":2,"op":"draft","reason":"We need the Mac."}
+             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","changes":[{"by":["codex"],"key":"plan","op":"write","value":"(\"linux\" \"windows\")"}],"decidedBy":"owner","draft":2,"hidden":0,"intended":[{"arguments":"(:TEXT \"Four builds from Monday.\")","by":"announcer","id":1,"tool":"chat/post"}],"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}
+   claude-win {"do":"list","op":"draft"}
+             => {"drafts":[{"by":"claude-win","decidedBy":"codex","draft":1,"note":"Four builds, and the team is told.","state":"accepted","title":"Build on Windows and ARM too"},{"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","decidedBy":"owner","draft":2,"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}]}
+   owner      {"key":"plan","op":"read"}
+             => {"key":"plan","value":"(\"linux\" \"mac\" \"windows\")"}
+
+7. The same refusal in Lisp, with its restarts
+   (space:accept-draft s "owner" 3 :seen ...)
+             => draft-behind: Draft 3 of space "builds": the space moved since: note
+                restarts: refresh-draft, abandon
+                restart refresh-draft
+             => draft-conflict in note: "ARM from Tuesday." here, "No builds on Sunday." in the space; restart use-draft
+             => NIL: nothing was accepted, and it has to be looked at again
+   (space:accept-draft s "owner" 3 :seen ...)
+             => ("note")
+   note is by owner, written by claude-win in draft space/draft/3
+
+8. On a wire without tokens nobody accepts
+   anybody    {"do":"open","op":"draft","title":"Mine"}
+             => {"by":"local","draft":4,"state":"open","title":"Mine"}
+   anybody    {"draft":4,"key":"plan","op":"write","value":"()"}
+             => {"ok":true}
+   anybody    {"do":"accept","draft":4,"op":"draft","seen":11}
+             => {"error":"a draft is decided by a member the wire has authenticated; this one authenticates nobody"}
+
+Done.

@@ -420,9 +420,9 @@ is done, NIL when the space or the draft is not as it was looked at."
                                                       (list change))))
         when refused
           collect (destructuring-bind (name refusal cause) refused
-                    (declare (ignore cause))
-                    (list :key name :checker (getf refusal :checker)
-                          :counterexample (getf refusal :counterexample)))))
+                    (append (list :key name :checker (getf refusal :checker)
+                                  :counterexample (getf refusal :counterexample))
+                            (and cause (list :failed t))))))
 
 (defun refresh-draft (space member id)
   "Bring the draft ID of SPACE up to date, as MEMBER, who has opened it or needs the actions
@@ -432,11 +432,12 @@ SPACE: the draft is another one than was seen, and somebody has to look at it ag
 
 A section that changed in both, and that no merge rule joins, is DRAFT-CONFLICT, one at a
 time and before anything is done. Its restarts are USE-DRAFT, USE-SPACE, and USE-VALUE with
-another value, which MEMBER writes in the draft. When MEMBER may not read one of them,
-DRAFT-ERROR says how many.
+another value, which MEMBER writes in the draft once every conflict is decided. When MEMBER
+may not read one of them, DRAFT-ERROR says how many.
 
 Returns what DRAFT-CHANGES does, and :REFUSED, the changes a checker does not accept as
-things are now: a list of plists with :KEY, :CHECKER and :COUNTEREXAMPLE."
+things are now: a list of plists with :KEY, :CHECKER and :COUNTEREXAMPLE, and :FAILED when
+the checker itself failed."
   (%stay-in-draft space :work (%draft-name id))
   (let ((board (%require-open space))
         (decided '()))                  ; (NAME EVENT CHOICE), a choice for that event
@@ -465,29 +466,37 @@ things are now: a list of plists with :KEY, :CHECKER and :COUNTEREXAMPLE."
                                       read them: somebody who may has to bring it up to date"
                             hidden (%member-name member)))
             (if open
-                (let* ((name (drafted-name open))
-                       (version (%version-of name versions))
-                       (choice (%ask-conflict space id open version)))
-                  (when (consp choice)
-                    (space-write (draft-space space id) member name (second choice))
-                    (setf choice :draft))
-                  (push (list name (third version) choice) decided))
-                (let ((dropped (loop for entry in conflicts
+                (let ((version (%version-of (drafted-name open) versions)))
+                  (push (list (drafted-name open) (third version)
+                              (%ask-conflict space id open version))
+                        decided))
+                (let ((values (loop for entry in conflicts
+                                    for decision = (assoc (drafted-name entry) decided :test #'string=)
+                                    when (consp (third decision))
+                                      collect decision))
+                      (dropped (loop for entry in conflicts
                                      for name = (drafted-name entry)
                                      when (eq :space (third (assoc name decided :test #'string=)))
-                                       collect name))
-                      (joined (loop for entry in (view-changes view)
-                                    for name = (drafted-name entry)
-                                    for version = (%version-of name versions)
-                                    for rule = (%section-rule (find-section space name))
-                                    when (and rule (%moved-p view version)
-                                              (not (member entry conflicts))
-                                              (not (%same-value-p (second version)
-                                                                  (drafted-value entry))))
-                                      collect (cons entry (funcall rule (second version)
-                                                                   (drafted-value entry))))))
-                  (when (%rebase-draft space board id view fresh dropped joined)
-                    (return)))))))
+                                       collect name)))
+                  (flet ((joined ()
+                           (loop for entry in (view-changes view)
+                                 for name = (drafted-name entry)
+                                 for version = (%version-of name versions)
+                                 for rule = (%section-rule (find-section space name))
+                                 when (and rule (%moved-p view version)
+                                           (not (member entry conflicts))
+                                           (not (%same-value-p (second version)
+                                                               (drafted-value entry))))
+                                   collect (cons entry (funcall rule (second version)
+                                                                (drafted-value entry))))))
+                    (cond (values
+                           ;; all is decided: now they are written, and the draft is looked at again
+                           (loop for decision in values
+                                 for (name nil (nil value)) = decision
+                                 do (space-write (draft-space space id) member name value)
+                                    (setf (third decision) :draft)))
+                          ((%rebase-draft space board id view fresh dropped (joined))
+                           (return)))))))))
       (let* ((draft (draft-space space id))
              (running (%require-open draft)))
         (unless (blackboard-protocol:scheduler-running-p running)

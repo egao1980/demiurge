@@ -186,7 +186,9 @@ ARGUMENTS name. Second value: is it a fork?"
         (values (bb:workspace-blackboard
                  (%fork-workspace (%find-fork server space member name)))
                 t)
-        (values (space:space-board space) nil))))
+        (values (or (space:space-board space)
+                    (error 'space:space-not-open :space space))
+                nil))))
 
 (defun %refuse-changes (changes refusal)
   "Signal the refusal of CHANGES, for blackboard-wire: the one REFUSAL is about,
@@ -212,19 +214,18 @@ or all of them."
     (space:section-check-stale (space:section-check-stale-key condition))
     (space:section-check-required (space:section-check-required-key condition))))
 
-(defun %check-error-result (condition key)
-  "The answer to a write that the checkers of the section KEY (a name, or NIL
-when the member may not know it) did not let through (docs/SPACE-S5F.md)."
+(defun %check-error-result (space member condition key)
+  "The answer to MEMBER, whose write the checkers of the section KEY (a name, or NIL when
+MEMBER may not know it) did not let through (docs/SPACE-S5F.md)."
   (%error-result
    (etypecase condition
      (space:section-check-failed
-      (format nil "the checker ~s did not accept the value~@[ for ~s~]~@[: ~a~]"
-              (space:section-check-failed-checker condition)
-              key
-              ;; what went wrong inside a checker is not for the client
-              (if (space:section-check-failed-cause condition)
-                  "the checker failed"
-                  (space:section-check-failed-counterexample condition))))
+      (let ((checker (space:section-check-failed-checker condition)))
+        (format nil "the checker ~s did not accept the value~@[ for ~s~]~@[: ~a~]"
+                checker key
+                (%counterexample-text space member checker
+                                      (space:section-check-failed-counterexample condition)
+                                      (space:section-check-failed-cause condition)))))
      (space:section-check-stale
       (format nil "what the checkers~@[ of ~s~] read kept changing; try again" key))
      (space:section-check-required
@@ -274,7 +275,7 @@ when the member may not know it) did not let through (docs/SPACE-S5F.md)."
                         space:section-check-required)
                        (condition)
                      (return-from %section-op
-                       (%check-error-result condition (%key-text (%checked-key condition)))))
+                       (%check-error-result space member condition (%key-text (%checked-key condition)))))
                    (space:section-schema-error (condition)
                      (return-from %section-op
                        (%error-result
@@ -299,7 +300,7 @@ when the member may not know it) did not let through (docs/SPACE-S5F.md)."
 (defun %list-op (server space member arguments)
   "Without the argument space: the spaces of MEMBER. With it: the sections MEMBER
 may read."
-  (if (%argument arguments "space")
+  (if (or (%argument arguments "space") (%argument arguments "draft"))
       (%section-op server space member arguments)
       (%data-result
        (mcp:json-object
@@ -541,7 +542,7 @@ MEMBER does not know of."
           (%error-result (format nil "the board has another value~@[ for ~s~]; nothing was merged"
                                  key))))
       (space:section-check-required (condition)
-        (%check-error-result condition
+        (%check-error-result space member condition
                              (%name-if-readable space member
                                                 (%key-text (%checked-key condition)))))
       (space:section-schema-error (condition)
@@ -672,9 +673,10 @@ first: a write of the value that is there is no change, and wakes no expert."
     ("update" %section-op "changes: all or none, stored as given")
     ("history" %history-op "key or keys, limit: the last changes")
     ("watch" %watch-op "after (a cursor), key or keys, timeout: wait for changes")
-    ("fork" %fork-op "a workspace of your own; pass it as workspace to list, read, write, remove, update")
+    ("fork" %fork-op "a workspace of your own; pass it as workspace to list, read, write, remove, update. On its way out, with merge and discard: use a draft")
     ("merge" %merge-op "workspace, strategy: overwrite, union or fail-on-conflict")
     ("discard" %discard-op "workspace")
+    ("draft" %draft-op "do, draft (its number): a copy of the space to work in, accepted as one update by somebody else who looked at it. Pass draft to list, read, write, remove, update, history. do: open (title); list (state); show: what it would change, and seen; ready (note); refresh (choices): take what changed in the space since; accept (seen); reject (reason); return (reason): ask for changes; close. No tool with an effect runs in it. What changes member.<name>/ nobody but that member can accept")
     ("approvals" %approvals-op "the open approvals you may answer")
     ("answer" %answer-op "id, answer (approve or deny), note: persons only")
     ("ask" %ask-op "expert, prompt, timeout: the expert's answer")
@@ -693,12 +695,16 @@ the description says.")
   (let* ((op (%argument arguments "op"))
          (entry (or (assoc op *space-ops* :test #'equal)
                     (%bad-request "\"op\" is one of ~{~a~^, ~}" (mapcar #'first *space-ops*))))
+         (function (second entry))
          (member (or (server-member server)
                      (%bad-request "the wire says nobody asks")))
-         (space (if (and (string= op "list") (null (%argument arguments "space")))
+         (draft (%argument arguments "draft"))
+         (space (if (and (string= op "list") (null draft) (null (%argument arguments "space")))
                     nil
                     (%requested-space server member arguments))))
-    (funcall (second entry) server space member arguments)))
+    (if (and draft (string/= op "draft"))
+        (%call-in-draft server space member arguments function)
+        (funcall function server space member arguments))))
 
 (defun call-space-tool (server arguments)
   "One call of the tool `space`: ARGUMENTS (a JSON object) to a tool result. What
@@ -709,8 +715,13 @@ of this program is logged by its type, and the client is told only that."
     (space:space-forbidden (refusal)
       (%refused-result (list (list (%argument arguments "op") nil))
                        (princ-to-string refusal)))
-    (space:space-not-open () (%error-result "the space is closed"))
+    (space:space-not-open (condition)
+      (let ((space (space:space-error-space condition)))
+        (%error-result (if (and space (space:draft-parent space))
+                           (format nil "draft ~d is not open any more" (space:draft-id space))
+                           "the space is closed"))))
     (space:lesson-error (condition) (%error-result (princ-to-string condition)))
+    (space:draft-error (condition) (%error-result (princ-to-string condition)))
     (space:section-schema-error () (%error-result "the value does not fit the schema of its section"))
     (%bad-request (condition) (%error-result (princ-to-string condition)))
     (wire:wire-error (condition) (%error-result (princ-to-string condition)))
@@ -732,6 +743,20 @@ of this program is logged by its type, and the client is told only that."
         "op" (object "type" "string" "enum" (map 'vector #'first *space-ops*))
         "space" (text "Name of the space; not needed when you have one")
         "workspace" (text "A workspace from op fork")
+        "draft"
+        (object "type" "integer" "minimum" 1
+                "description" "Number of a draft: do it there and not in the space")
+        "do"
+        (object "type" "string" "enum" (map 'vector #'first *draft-acts*)
+                "description" "What op draft does")
+        "title"
+        (text "What the new draft is for")
+        "seen"
+        (object "type" "integer" "minimum" 0
+                "description" "To accept a draft: the seen of the do show you looked at")
+        "choices"
+        (object "type" "object"
+                "description" "To refresh a draft: for a section that changed in both, by its key, which holds: \"draft\", \"space\" or {\"value\": \"<another>\"}")
         "key" key
         "keys" (object "type" "array" "items" (object "type" "string"))
         "value" value
@@ -749,17 +774,18 @@ of this program is logged by its type, and the client is told only that."
                            "enum" (vector "overwrite" "union" "fail-on-conflict"))
         "id" (object "type" "integer" "description" "Number of an approval, or of a lesson")
         "answer" (object "type" "string" "enum" (vector "approve" "deny"))
-        "note" (text "What the asker is told with the answer")
+        "note" (text "What the asker is told with the answer; of a draft that is ready, what it does and why")
         "expert" (text "Name of an expert of the space")
         "prompt" (text "What the expert is asked")
-        "reason" (text "Why: what is wrong with the value or the lesson, or what the lesson is for")
+        "reason" (text "Why: what is wrong with the value, the lesson or the draft, or what the lesson is for")
         "expect" (text "What the value should be, a list of (:is value), (:not value), (:has entry), (:lacks entry), e.g. ((:has (:build \"ci-7\" :action \"retry\")))")
         "text" (text "For an expert of kind rules one rule, (rule name head :- literal...); for one of kind agent a text put before what it is asked")
         "cases" (object "type" "array" "items" (object "type" "string")
                         "description" "Names of the cases the lesson is made from, at least one")
         "replaces" (text "Name of the rule the lesson takes the place of")
         "state" (object "type" "string"
-                        "enum" (vector "proposed" "passed" "failed" "accepted" "rejected" "retired"))
+                        "enum" (vector "proposed" "passed" "failed" "accepted" "rejected" "retired"
+                                       "open" "ready" "expired"))
         "trials" (object "type" "integer"
                          "description" "How often a skill is tried, 1 to 20"))))))
 

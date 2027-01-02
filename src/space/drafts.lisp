@@ -451,7 +451,16 @@ since: that is seen here and not written, a write in a draft writes nothing in i
     (setf (getf record :state) (%draft-state space record))
     record))
 
-(defun space-drafts (space &key state)
+(defun draft-readable-p (space member id)
+  "May MEMBER see the draft ID of SPACE, open or decided, without asking anybody? Who opened
+it, or needs the action read on space/draft/<n>. NIL also for a number that is no draft's:
+the gate is asked for it too, so that what is done does not tell one from the other."
+  (%require-open space)
+  (let* ((record (find id (%draft-records space) :key (lambda (record) (getf record :id))))
+         (admitted-p (%admitted-p space id (getf record :by) member "read")))
+    (and record admitted-p t)))
+
+(defun space-drafts (space &key state member)
   "The drafts of SPACE, oldest first, a list of plists; those in STATE, when given:
 
   :ID      its number
@@ -464,11 +473,13 @@ since: that is seen here and not written, a write in a draft writes nothing in i
   :SEEN    of one that was said to be ready: the number of its last event then
   :ASKED-FOR  what was asked for by RETURN-DRAFT, oldest first: :BY, :AT, :TEXT of each
 
-It asks no gate: who shows this to a member does."
+MEMBER: only those this one may see (DRAFT-READABLE-P). Without it no gate is asked: who
+shows this to a member does."
   (%require-open space)
   (loop for record in (%draft-records space)
-        for shown = (%shown-draft space record)
-        when (or (null state) (eq state (getf shown :state)))
+        for shown = (and (or (null member) (draft-readable-p space member (getf record :id)))
+                         (%shown-draft space record))
+        when (and shown (or (null state) (eq state (getf shown :state))))
           collect shown))
 
 ;;; Open, say it is ready, close
