@@ -18,29 +18,32 @@
                               (nonce "n1")
                               (sub "alice")
                               (tenant "acme")
+                              roles
                               (iat (jwt:unix-time))
                               (exp (+ (jwt:unix-time) 3600))
                               (kid "k1"))
-  "IAT NIL: a token without the claim."
+  "TENANT, ROLES or IAT NIL: a token without the claim."
   (jwt:encode
    :hs256 (%corporate-hs-key)
    `(("iss" . ,iss)
      ("aud" . ,aud)
      ("nonce" . ,nonce)
      ("sub" . ,sub)
-     ("tenant" . ,tenant)
+     ,@(when tenant `(("tenant" . ,tenant)))
+     ,@(when roles `(("roles" . ,(coerce roles 'vector))))
      ,@(when iat `(("iat" . ,iat)))
      ("exp" . ,exp))
    :headers `(("kid" . ,kid))))
 
 (defun %corporate-cfg (&key (issuer "https://idp.example")
-                            (client "app")
-                            (dsn "postgres://demiurge:demiurge@127.0.0.1:5432/demiurge")
-                            (tenant "acme"))
+                         (client "app")
+                         dsn
+                         (tenant "acme"))
+  "A complete [corporate]. Without DSN it names no database."
   (let* ((path (%write-tmp-toml
                 (format nil "
 [corporate]
-postgres.dsn = ~S
+~@[postgres.dsn = ~S~%~]
 otlp.endpoint = \"http://127.0.0.1:4318\"
 tenant.id = ~S
 
@@ -90,26 +93,25 @@ audience = \"demiurge-session\"
                  ("cn" "readers")
                  ("member" "cn=alice,ou=people,dc=example,dc=com"))))))
 
-(defun %memory-corporate (tmp &rest keys &key config tenant oidc-algorithms &allow-other-keys)
-  "An in-memory corporate profile; KEYS go to MAKE-CORPORATE-PROFILE."
+(defun %memory-corporate (tmp &rest keys &key &allow-other-keys)
+  "A corporate profile of %CORPORATE-CFG with its stores and its directory in
+memory; KEYS go to MAKE-CORPORATE-PROFILE and win."
   (apply #'make-corporate-profile
-         :data-dir tmp
-         :config (or config (current-demiurge-config))
-         :tenant (or tenant "acme")
-         :force-recording t
-         :journal (task-protocol:make-in-memory-journal)
-         :session-store (conv:make-in-memory-conversation-store)
-         :rag-store (rag-backend-memory:make-memory-vector-store)
-         :chunker (rag-backend-text:make-recursive-character-chunker
-                   :size 200 :overlap 20)
-         :oidc-algorithms (or oidc-algorithms '("HS256"))
-         :session-secret (%corporate-hs-key)
-         (loop for (k v) on keys by #'cddr
-               unless (member k '(:config :tenant :oidc-algorithms))
-                 collect k and collect v)))
+         (append keys
+                 (list :data-dir tmp
+                       :config (%corporate-cfg)
+                       :ldap-directory (%corporate-ldap)
+                       :force-recording t
+                       :journal (task-protocol:make-in-memory-journal)
+                       :session-store (conv:make-in-memory-conversation-store)
+                       :rag-store (rag-backend-memory:make-memory-vector-store)
+                       :chunker (rag-backend-text:make-recursive-character-chunker
+                                 :size 200 :overlap 20)
+                       :oidc-algorithms '("HS256")
+                       :session-secret (%corporate-hs-key)))))
 
 (deftest corporate-config-parses-issuer-dsn-tenant
-  (let ((cfg (%corporate-cfg)))
+  (let ((cfg (%corporate-cfg :dsn "postgres://demiurge:demiurge@127.0.0.1:5432/demiurge")))
     (ok (equal "https://idp.example" (demiurge-config-corporate-oidc-issuer cfg)))
     (ok (equal "app" (demiurge-config-corporate-oidc-client-id cfg)))
     (ok (equal "postgres://demiurge:demiurge@127.0.0.1:5432/demiurge"
@@ -148,13 +150,17 @@ issuer = \"https://file.example\"
                (demiurge-config-corporate-postgres-dsn cfg)))))
 
 (deftest corporate-profile-factory-without-postgres
+  "No DSN: the stores given, or SQLite files in the data directory."
   (with-tmp-dir (tmp)
-    (let ((profile (%memory-corporate tmp :config (%corporate-cfg))))
+    (let ((profile (%memory-corporate tmp)))
       (ok (corporate-profile-p profile))
       (ok (eq :corporate (profile-kind profile)))
       (ok (equal "acme" (profile-tenant profile)))
       (ok (search "FOR UPDATE SKIP LOCKED"
-                  (postgres-claimable-lease-sql))))))
+                  (postgres-claimable-lease-sql))))
+    (%memory-corporate tmp :journal nil :session-store nil :rag-store nil)
+    (ok (every (lambda (name) (probe-file (merge-pathnames name tmp)))
+               '("sessions.sqlite" "journal.sqlite" "rag.sqlite")))))
 
 (deftest corporate-authz-denial-is-audited
   (let ((demiurge::*capability-denial-audit* nil)
@@ -556,9 +562,13 @@ The KS runs on a KSAR worker; the principal is bound here."
   (ok t "docker compose corporate profile is a manual/CI-compose check; default CI does not require Docker"))
 
 (defun %bare-corporate-keys (&key session-secret)
+  "All that a corporate profile needs but the session secret."
   (append
    (list :data-dir "/tmp/demiurge-h3-unused"
-         :config (make-instance 'demiurge-config)
+         :config (make-instance 'demiurge-config
+                                :corporate-oidc-issuer "https://idp.example"
+                                :corporate-oidc-client-id "app")
+         :role-grants '(("reader" . ("lookup-symbol")))
          :journal (task-protocol:make-in-memory-journal)
          :session-store (conv:make-in-memory-conversation-store)
          :rag-store (rag-backend-memory:make-memory-vector-store)
@@ -592,34 +602,17 @@ The KS runs on a KSAR worker; the principal is bound here."
 
 (deftest corporate-accepts-config-and-env-secret
   (with-tmp-dir (tmp)
-    (let* ((cfg (%corporate-cfg))
-           (profile (make-corporate-profile
-                     :data-dir tmp
-                     :config cfg
-                     :force-recording t
-                     :journal (task-protocol:make-in-memory-journal)
-                     :session-store (conv:make-in-memory-conversation-store)
-                     :rag-store (rag-backend-memory:make-memory-vector-store)
-                     :chunker (rag-backend-text:make-recursive-character-chunker
-                               :size 200 :overlap 20))))
+    (let ((profile (%memory-corporate tmp :session-secret nil)))
       (ok (corporate-profile-p profile))
       (ok (equal (%corporate-hs-key)
                  (corporate-profile-session-secret profile))))
     (let ((*session-secret-environ*
-           `(("DEMIURGE_CORPORATE__SESSION__SECRET" . ,(%corporate-hs-key))))
+            `(("DEMIURGE_CORPORATE__SESSION__SECRET" . ,(%corporate-hs-key))))
           (demiurge::*demiurge-config* nil))
-      (with-tmp-dir (tmp)
-        (let ((profile (make-corporate-profile
-                        :data-dir tmp
-                        :config (make-instance 'demiurge-config)
-                        :force-recording t
-                        :journal (task-protocol:make-in-memory-journal)
-                        :session-store (conv:make-in-memory-conversation-store)
-                        :rag-store (rag-backend-memory:make-memory-vector-store)
-                        :chunker (rag-backend-text:make-recursive-character-chunker
-                                  :size 200 :overlap 20))))
-          (ok (equal (%corporate-hs-key)
-                     (corporate-profile-session-secret profile))))))))
+      (ok (equal (%corporate-hs-key)
+                 (corporate-profile-session-secret
+                  (apply #'make-corporate-profile :data-dir tmp :force-recording t
+                         (%bare-corporate-keys))))))))
 
 (deftest corporate-session-rejects-expired-tampered-and-incomplete
   "H7 gate 5: expired/tampered/incomplete tokens are not sessions."

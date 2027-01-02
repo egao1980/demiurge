@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.36.0.
+All systems have one version, 0.37.0.
 
 | System | Role |
 |--------|------|
@@ -54,7 +54,9 @@ system to load; the restart `retry` (`invoke-retry`) looks again.
 
 ```lisp
 (asdf:load-system "demiurge/corporate")
-(stack-demiurge:make-corporate-profile :data-dir "/srv/demiurge/")
+(stack-demiurge:make-corporate-profile :data-dir "/srv/demiurge/"
+                                       :role-grants '(("reader" . ("lookup-symbol"))))
+;; issuer, client id, session secret: from the configuration, see below
 ```
 
 Code that used it before only has to load the system: the names are still those of
@@ -71,7 +73,7 @@ profile. For the command line, load it first: `sbcl --eval '(asdf:load-system
 kind = "corporate"
 
 [profile.corporate]
-tenant.id = "acme"                       # only this tenant is let in; left out: "default", and the token says the tenant
+tenant.id = "acme"                       # only who has the claim tenant = "acme" is let in; left out: see Tenant
 
 [profile.corporate.oidc]                 # needed
 issuer = "https://idp.example"
@@ -86,13 +88,28 @@ endpoint = "http://127.0.0.1:4318"
 
 | Also read | |
 |---|---|
-| `ldap.url`, `ldap.base-dn`, `ldap.group-role-map` | Need a directory given in Lisp (`:ldap-directory` of `make-corporate-profile`): `ldap-protocol` has no client that opens one yet, so `url` without it is refused. Without `ldap` the roles are those of the token |
-| `postgres.dsn` | Refused when there is no connection, not replaced by SQLite |
+| `ldap.url`, `ldap.base-dn`, `ldap.group-role-map` | Need a directory given in Lisp (`:ldap-directory` of `make-corporate-profile`): `ldap-protocol` has no client that opens one yet, so `url` without it is refused. Without a directory the roles are those of the token (`roles`, or else `groups`) |
+| `postgres.dsn` | Refused when there is no connection, or no pgvector and no `:rag-store`; never replaced by SQLite. Without a DSN: SQLite files in the data directory |
 
 - **Refused:** an unknown key, a value of the wrong type, an empty string, an unknown `kind`, `[profile.corporate]` under another `kind` (`expert-config-error`); no issuer, client id or role grants, and what cannot be done (`corporate-configuration-error`, `corporate-configuration-error-keys`). The text never repeats a value of `[profile.corporate]`.
 - **Secrets stay out of the file.** There is no key for the session secret, and a DSN with a password belongs in the environment: `DEMIURGE_CORPORATE__SESSION__SECRET`, `DEMIURGE_CORPORATE__POSTGRES__DSN`. What `expert.toml` leaves open is taken from `*demiurge-config*` (`load-demiurge-config`), then from the environment and the file `DEMIURGE_CONFIG` names.
 - **Served:** an expert that says corporate is not served without a login on any address, loopback and `--insecure-local` included, nor under a profile with other role grants than its own (`serve-error`).
-- A profile made in Lisp with `make-corporate-profile` is as before: no role grants there means the whole catalogue for whoever logs in. `make-configured-corporate-profile` makes the strict one ([#192](https://github.com/egao1980/demiurge/issues/192) asks whether it should be the only one).
+- **In Lisp:** `make-corporate-profile` has the same rules (since 0.37.0). A `:config` is completed in the same way, and arguments count as said: `:role-grants`, `:ldap-directory`, `:group-role-map`, `:tenant`, `:session-secret`, and the stores `:session-store`, `:journal`, `:rag-store`. `make-configured-corporate-profile` is the same function under its older name.
+- **Tenant:** a tenant with a name (`tenant.id` or `:tenant`) lets in only who has that name in the claim `tenant` of the token. Another tenant, or a token without the claim, is answered 403 and gets no session. With no tenant named, everybody the issuer logs in is let in: each is served in the scope of the tenant in the token, and who has no claim in the scope `default`. Name the tenant when the issuer knows people who are not yours.
+- **Roles:** a directory is the authority. Whom it gives no role has none, whatever `roles` or `groups` the token claims; the same when it does not answer.
+
+**Broken on purpose in 0.37.0** ([#192](https://github.com/egao1980/demiurge/issues/192)). Up to 0.36.0 all of this held for `make-corporate-profile` called in Lisp. Three points held for a configuration that says corporate too: no pgvector, a token without a tenant, and the roles when the directory gives none. Sessions from before the update keep the roles they have for up to 24 hours; a new session secret ends them.
+
+| Before, without a word | Now | Write |
+|---|---|---|
+| No role grants: every tool for whoever logs in | `corporate-configuration-error` | `:role-grants '(("admin" . :all))` for every tool, and give people that role; or the operations by name |
+| No issuer or client id: a profile nobody can log in to | `corporate-configuration-error` | Both in the configuration: `[corporate.oidc]`, or `:corporate-oidc-issuer` and `:corporate-oidc-client-id` of `demiurge-config` |
+| A DSN nobody answers: SQLite. Postgres without pgvector: vectors in SQLite | `corporate-configuration-error` | No DSN for SQLite. `CREATE EXTENSION vector`, or a store as `:rag-store`. In a test, no DSN and the stores as arguments |
+| `ldap.url` without a directory: the roles of the token | `corporate-configuration-error` | `:ldap-directory` with a directory object, which also needs a group-role map; or no `ldap` at all for the roles of the token |
+| A named tenant was the default: in Lisp others were let in too, and a token without the claim was taken for it everywhere | 403 | Let the issuer send the claim `tenant`; or name no tenant, and the scope is `default` |
+| The directory gives no role: the roles of the token | No role | Put the person in a group of the map; or no directory |
+
+There is no argument that turns the rules off.
 
 **Changed in 0.34.0: who was affected.**
 
@@ -102,7 +119,7 @@ endpoint = "http://127.0.0.1:4318"
 
 All three now need a complete configuration, or are refused. To install such a bundle as a personal expert, say `:profile :personal`.
 
-`(make-corporate-profile &key data-dir)` refuses to start without a strong external session secret/keyset (`corporate.session.secret` / `DEMIURGE_CORPORATE__SESSION__SECRET`; default `"demiurge-corporate-dev"`, empty, and short secrets signal `weak-session-secret`). OIDC login (`cl-stack-oauth2` + `cl-stack-jwt`) on the Clack app (session cookie = subject + tenant, `exp`/`iat`/`nbf`/`iss`/`aud` validated, kid rotation accepts the previous key; `Secure` cookie unless `insecure-local`; `/callback` answers 400 unless its `state` is a login the same browser started at `/login` in the last 10 minutes (`:oidc-login-ttl`) and has not used yet, checked before the token is read; `/healthz` and `/readyz` stay open); LDAP group → role → filtered capability catalogue (`capability-denied` on invoke, never mutate the root); `*tenant*` threaded into session / journal / corpus / budget ids (`tenant-isolation-error` on a cross-tenant reference); Postgres when `corporate.postgres.dsn` is set (sessions, journal, pgvector + hybrid), otherwise sqlite/memory; local `SELECT … FOR UPDATE SKIP LOCKED` claim helper; `sql-migrate` revisions per tenant schema; `apply-corporate-observability` with `otlp.endpoint`. Compose: `ops/docker-compose.corporate.yml` (pgvector, optional LDAP/Keycloak; reuse `ops/docker-compose.observability.yml` — loopback binds, Grafana admin password required, no anonymous Admin).
+`make-corporate-profile` refuses to start without a strong external session secret/keyset (`corporate.session.secret` / `DEMIURGE_CORPORATE__SESSION__SECRET`; default `"demiurge-corporate-dev"`, empty, and short secrets signal `weak-session-secret`). OIDC login (`cl-stack-oauth2` + `cl-stack-jwt`) on the Clack app (session cookie = subject + tenant, `exp`/`iat`/`nbf`/`iss`/`aud` validated, kid rotation accepts the previous key; `Secure` cookie unless `insecure-local`; `/callback` answers 400 unless its `state` is a login the same browser started at `/login` in the last 10 minutes (`:oidc-login-ttl`) and has not used yet, checked before the token is read; `/healthz` and `/readyz` stay open); LDAP group → role → filtered capability catalogue (`capability-denied` on invoke, never mutate the root); `*tenant*` threaded into session / journal / corpus / budget ids (`tenant-isolation-error` on a cross-tenant reference); Postgres when `corporate.postgres.dsn` is set (sessions, journal, pgvector + hybrid), otherwise SQLite; local `SELECT … FOR UPDATE SKIP LOCKED` claim helper; `sql-migrate` revisions per tenant schema; `apply-corporate-observability` with `otlp.endpoint`. Compose: `ops/docker-compose.corporate.yml` (pgvector, optional LDAP/Keycloak; reuse `ops/docker-compose.observability.yml` — loopback binds, Grafana admin password required, no anonymous Admin).
 
 **Serve** (`demiurge/serve`): `(make-expert-app domain profile)` is a Clack dispatcher (AG-UI POST→SSE, `/feedback`, `/healthz`, `/readyz`). `/readyz` probes the stores of the profile (`demiurge/observe`); a domain without them answers by `*readyz-fn*` / `domain-ready-p`. `(serve-expert domain &key transports)` starts stdio-MCP and/or HTTP; `serve-session-server` is the running HTTP server. Non-loopback HTTP requires a corporate profile or explicit `--insecure-local`. Request bodies are capped (`*max-request-bytes*`); `/feedback` requires `application/json` + schema and returns 4xx on malformed input with no dataset mutation. MCP `record_feedback` rejects unknown/missing fields. When `[workspace] root` (or `DEMIURGE_WORKSPACE` / `CL_WORKSPACE`) is set, the MCP server also mounts `workspace://` plus `search_workspace` / `read_workspace` (pathlib jail). Feedback (`demiurge.feedback` / MCP `record_feedback`) calls `eval-protocol:add-case` with `:source :human-feedback`.
 

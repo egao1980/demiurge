@@ -26,7 +26,7 @@
    profile corporate: load the system "demiurge/corporate" to use it
    loaded demiurge/corporate, retry
    => a corporate-profile, tenant acme
-   a weak session secret, as before:
+   a weak session secret:
      corporate profile requires a strong external session secret (DEFAULT): refusing corporate startup (DEFAULT secret)
 
 5. [profile.corporate] of expert.toml: everything it says, or a refusal
@@ -36,16 +36,25 @@
      unknown expert.toml key "isuer" in oidc; valid keys: issuer, client-id: unknown key "isuer"; valid keys: issuer, client-id
      exit 1
    $ demiurge serve --config no-grants.toml
-     corporate profile refused: corporate.role-grants is missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
+     corporate profile refused: corporate.role-grants (in Lisp also :role-grants, role -> operations, :all for every operation) is missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
      exit 1
    $ demiurge serve --config ldap.toml
      corporate profile refused: corporate.ldap.url is set, and nothing here opens an LDAP directory from it: give the directory to make-corporate-profile as :ldap-directory, or leave corporate.ldap out and take the roles from the token
      exit 1
    $ demiurge serve --config database.toml
-     corporate profile refused: no connection to the database of corporate.postgres.dsn
+     corporate profile refused: no connection to the database of corporate.postgres.dsn: start it or correct the DSN, or leave it out to keep the data in SQLite files
      exit 1
    the keyword, where no configuration says more:
-     corporate profile refused: corporate.oidc.issuer, corporate.oidc.client-id, corporate.role-grants are missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
+     corporate profile refused: corporate.oidc.issuer, corporate.oidc.client-id, corporate.role-grants (in Lisp also :role-grants, role -> operations, :all for every operation) are missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
+   make-corporate-profile in Lisp has the same rules:
+     no role grants
+       corporate profile refused: corporate.role-grants (in Lisp also :role-grants, role -> operations, :all for every operation) is missing in expert.toml ([profile.corporate]), in the loaded configuration and in the environment (DEMIURGE_CORPORATE__...)
+     every tool for the role admin, said by name
+       => a corporate-profile, grants ("admin" . :all)
+     a directory by its address
+       corporate profile refused: corporate.ldap.url is set, and nothing here opens an LDAP directory from it: give the directory to make-corporate-profile as :ldap-directory, or leave corporate.ldap out and take the roles from the token
+     a database that does not answer
+       corporate profile refused: no connection to the database of corporate.postgres.dsn: start it or correct the DSN, or leave it out to keep the data in SQLite files
 
 6. An expert made from expert.toml: a login first
    => a corporate-profile, tenant acme, grants reader: lookup-symbol, search-corpus
@@ -54,9 +63,14 @@
    GET /login => 302 to idp.example
    GET /callback with a state nobody was given => 400
    GET /callback, the issuer says tenant globex => 403, a session cookie: no
+   GET /callback, the issuer says no tenant => 403, a session cookie: no
    GET /callback, the issuer says tenant acme => 302, a session cookie: yes
 
 7. The directory gives the role, the role what may be called
      alice of tenant acme, roles reader
      lookup-symbol ran
      capability denied for DEMIURGE:RUN-TESTS on :LISP-DEV (principal "alice"): operation DEMIURGE:RUN-TESTS is not granted
+   mallory is not in the directory; the issuer says that she is a reader:
+     mallory of tenant acme, roles 
+     capability denied for DEMIURGE:LOOKUP-SYMBOL on :LISP-DEV (principal "mallory"): operation DEMIURGE:LOOKUP-SYMBOL is not granted
+     capability denied for DEMIURGE:RUN-TESTS on :LISP-DEV (principal "mallory"): operation DEMIURGE:RUN-TESTS is not granted

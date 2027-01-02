@@ -20,13 +20,18 @@
 
 (defvar *nonce* nil "The nonce of the login in progress, which the issuer signs.")
 
-(defvar *tenant* "acme" "The tenant the issuer says alice is of.")
+(defvar *tenant* "acme" "The tenant the issuer says the person is of, or NIL: it says none.")
+
+(defvar *person* "alice" "Who logs in.")
 
 (defun id-token ()
+  "The issuer says of everybody that they are a reader."
   (let ((now (cl-stack-jwt:unix-time)))
     (cl-stack-jwt:encode :hs256 *issuer-key*
                          `(("iss" . "https://idp.example") ("aud" . "app")
-                           ("sub" . "alice") ("tenant" . ,*tenant*)
+                           ("sub" . ,*person*)
+                           ,@(when *tenant* `(("tenant" . ,*tenant*)))
+                           ("roles" . #("reader"))
                            ("nonce" . ,*nonce*) ("iat" . ,now) ("exp" . ,(+ now 600)))
                          :headers '(("kid" . "k1")))))
 
@@ -86,7 +91,7 @@ made-up issuer and the directory of the people."
       (say "  ~a" condition))))
 
 (defun log-in (app)
-  "The answer to the issuer's redirect back, for alice of *TENANT*."
+  "The answer to the issuer's redirect back, for *PERSON* of *TENANT*."
   (let* ((login (request app "/login"))
          (query (query-of login))
          (*nonce* (field "nonce" query)))
@@ -127,12 +132,15 @@ made-up issuer and the directory of the people."
     (say "GET /callback with a state nobody was given => ~a"
          (first (request who "/callback" :cookie (cookie-of login)
                                          :query "code=c&state=made-up"))))
-  (let* ((*tenant* "globex")
-         (back (log-in who)))
-    (say "GET /callback, the issuer says tenant globex => ~a, a session cookie: ~:[no~;yes~]"
-         (first back) (cookie-of back)))
+  (dolist (*tenant* '("globex" nil))
+    (let ((back (log-in who)))
+      (say "GET /callback, the issuer says ~:[no tenant~;~:*tenant ~a~] => ~a, a session cookie: ~:[no~;yes~]"
+           *tenant* (first back) (cookie-of back))))
   (let ((back (log-in who)))
     (say "GET /callback, the issuer says tenant acme => ~a, a session cookie: ~:[no~;yes~]"
          (first back) (cookie-of back))
     (heading 7 "The directory gives the role, the role what may be called")
-    (request who "/" :cookie (cookie-of back))))
+    (request who "/" :cookie (cookie-of back))
+    (say "mallory is not in the directory; the issuer says that she is a reader:")
+    (let ((*person* "mallory"))
+      (request who "/" :cookie (cookie-of (log-in who))))))

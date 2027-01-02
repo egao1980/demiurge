@@ -32,9 +32,11 @@ What to look for:
 5. `[profile.corporate]` gives everything it says or is refused: a typing mistake, no
    role grants, a directory nothing here opens, a database that does not answer. The
    password in the DSN is not repeated. The keyword `:corporate` without a configuration
-   is refused too.
+   is refused too, and so is `make-corporate-profile` in Lisp for the same reasons. Every
+   tool for a role is a grant with a name, `:all`.
 6. The app of an expert made from `expert.toml` asks for a login. A callback with a state
    nobody was given is refused, and so is alice when the issuer says she is of another
-   tenant.
+   tenant, or says no tenant.
 7. The group in the directory gives alice the role `reader`: one operation runs, the
-   other is `capability-denied`.
+   other is `capability-denied`. Mallory is not in the directory: the role the issuer
+   claims for her does not count.

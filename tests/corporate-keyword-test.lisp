@@ -135,16 +135,17 @@
     (and equals (cons (subseq cookie 0 equals)
                       (subseq cookie (1+ equals) (position #\; cookie))))))
 
-(defun %log-in (url &key (sub "alice") (tenant "acme"))
-  "The login of SUB with the made-up issuer → (values status session-cookie)."
+(defun %log-in (url &rest claims)
+  "The login of CLAIMS (see %CORPORATE-ID-TOKEN) with the made-up issuer
+→ (values status session-cookie)."
   (let* ((login (http:get (format nil "~a/login" url) :max-redirects 0))
          (query (quri:uri-query-params
                  (quri:uri (http.p:response-header login "location"))))
          (back (http:get (format nil "~a/callback?state=~a&id_token=~a" url
                                  (quri:url-encode (cdr (assoc "state" query :test #'string=)))
-                                 (%corporate-id-token
-                                  :sub sub :tenant tenant
-                                  :nonce (cdr (assoc "nonce" query :test #'string=))))
+                                 (apply #'%corporate-id-token
+                                        :nonce (cdr (assoc "nonce" query :test #'string=))
+                                        claims))
                          :max-redirects 0
                          :cookies (list (%response-cookie login)))))
     (values (http.p:response-status back) (%response-cookie back))))
@@ -180,13 +181,17 @@
                   (:expert.toml
                    (load-expert-config (%corporate-toml *corporate-section*) :llm (mock-llm)))
                   (:keyword
-                   (make-expert-domain :name "corp" :profile :corporate :catalogue :cl-dev)))))
+                   (make-expert-domain :name "corp" :profile :corporate :catalogue :cl-dev))
+                  (:lisp
+                   (make-expert-domain :name "corp" :catalogue :cl-dev
+                                       :profile (make-corporate-profile
+                                                 :config (%complete-config)))))))
     (cap:register-capability (expert-catalogue domain)
                              (cap:get-capability (make-cl-dev-catalogue) :lisp-dev))
     domain))
 
 (deftest-parametrize a-corporate-configuration-holds-over-http
-    ((path) (:expert.toml) (:keyword))
+    ((path) (:expert.toml) (:keyword) (:lisp))
   (with-corporate-maker (:options (list :ldap-directory (%corporate-ldap))
                          :config (if (eq path :keyword)
                                      (%complete-config)
@@ -203,16 +208,19 @@
                  (call cookie "lisp-dev/lookup-symbol" "{\"name\":\"car\"}")
                (ok (= 302 status))
                (ng (search "COMMON-LISP" text)))))
-         (testing "another tenant, no access"
-           (multiple-value-bind (status cookie) (%log-in url :tenant "globex")
-             (ok (= 403 status))
-             (ok (null cookie)))
-           ;; a cookie another service signed with the same secret
+         (testing "another tenant or none, no access"
+           (dolist (tenant '("globex" nil))
+             (multiple-value-bind (status cookie) (%log-in url :tenant tenant)
+               (ok (= 403 status))
+               (ok (null cookie))))
+           ;; cookies another service signed with the same secret
            (with-tmp-dir (tmp)
-             (let ((globex (%memory-corporate tmp :config (%corporate-cfg) :tenant "globex")))
-               (ok (= 302 (call (cons "demiurge_session"
-                                      (encode-session-cookie globex "alice" :tenant "globex" :roles '("reader")))
-                                "lisp-dev/lookup-symbol" "{\"name\":\"car\"}"))))))
+             (let ((globex (%memory-corporate tmp :tenant "globex")))
+               (dolist (token (list (encode-session-cookie globex "alice" :tenant "globex"
+                                                                          :roles '("reader"))
+                                    (%cookie-without-a-tenant)))
+                 (ok (= 302 (call (cons "demiurge_session" token)
+                                  "lisp-dev/lookup-symbol" "{\"name\":\"car\"}")))))))
          (testing "a role with a grant, and only that"
            (multiple-value-bind (status cookie) (%log-in url)
              (ok (= 302 status))
@@ -220,8 +228,8 @@
                          (nth-value 1 (call cookie "lisp-dev/lookup-symbol" "{\"name\":\"car\"}"))))
              (ok (search "not granted"
                          (nth-value 1 (call cookie "lisp-dev/search-corpus" "{\"query\":\"car\"}"))))))
-         (testing "no role, no tool"
-           (multiple-value-bind (status cookie) (%log-in url :sub "mallory")
+         (testing "no role in the directory, no tool, whatever the token says"
+           (multiple-value-bind (status cookie) (%log-in url :sub "mallory" :roles '("reader"))
              (ok (= 302 status))
              (ok (search "not granted"
                          (nth-value 1 (call cookie "lisp-dev/lookup-symbol" "{\"name\":\"car\"}")))))))))))

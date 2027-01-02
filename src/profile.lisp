@@ -49,21 +49,19 @@ Signals when PROFILE authenticates but its secrets are not fit to serve with.")
     (declare (ignore profile))
     app))
 
-(defun make-corporate-profile (&rest arguments)
+(defun make-corporate-profile (&rest arguments &key config &allow-other-keys)
   "The corporate profile (OIDC, LDAP, tenants, Postgres) of demiurge/corporate.
-Signals MISSING-SYSTEM when that system is not loaded; there is no other
+CONFIG is completed as COMPLETE-CORPORATE-CONFIG says. Signals MISSING-SYSTEM when
+that system is not loaded, and CORPORATE-CONFIGURATION-ERROR when CONFIG and
+ARGUMENTS lack what the profile needs or say what cannot be done; there is no other
 profile in its place. ARGUMENTS: see the README."
-  (apply (require-extension :profile :corporate) arguments))
-
-(defun make-configured-corporate-profile (&rest arguments &key config &allow-other-keys)
-  "The corporate profile that `corporate' in a configuration stands for:
-`kind = \"corporate\"' in expert.toml, or the keyword :CORPORATE. CONFIG is
-completed as COMPLETE-CORPORATE-CONFIG says. Signals CORPORATE-CONFIGURATION-ERROR
-when the configuration lacks what the profile needs or says what cannot be done."
   (apply (require-extension :profile :corporate)
          :config (complete-corporate-config config)
-         :as-configured t
          arguments))
+
+(defun make-configured-corporate-profile (&rest arguments)
+  "The same as MAKE-CORPORATE-PROFILE, which had weaker rules before 0.37.0."
+  (apply #'make-corporate-profile arguments))
 
 (defun default-data-dir (config)
   "Where a profile of CONFIG keeps its files."
