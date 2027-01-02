@@ -558,6 +558,40 @@
 
 ;;; Its states
 
+(deftest an-assistant-has-no-more-in-a-draft-than-its-person
+  (let ((house (unique "house")))
+    (with-registered-domain
+        ((demiurge:make-expert-domain
+          :name house
+          :ks-set (list (demiurge:make-agent-ks
+                         :name 'd1-model
+                         :agent (agent:make-ai-agent :name "d1-model"
+                                                     :backend (calling-backend '()))))))
+      (with-draft (s draft id
+                     (expert-entry "assistant" "assistant" (format nil "bundle = \"~a@1\"" house)
+                                   "roles = [\"agent\"]"))
+        (let* ((ours (space:open-draft s "assistant for owner" :title "several at once"))
+               (mine (space:draft-space s ours)))
+          (testing "what the assistant opened is its person's too"
+            (ok (member "z" (space:space-write mine "assistant for owner" :collab/tasks '("z"))
+                        :test #'equal))
+            (ok (space:draft-changes s "owner" ours))
+            (ok (space:space-call-tool mine "assistant for owner" *tool-name* '() #'identity
+                                       :effects :pure))
+            (ok (signals (space:space-call-tool mine "assistant for owner" *tool-name* '()
+                                                #'identity)
+                         'space:space-forbidden)))
+          (testing "guest reads nothing, and agents read everything"
+            (ok (signals (space:space-read draft "assistant for guest" :plan)
+                         'space:space-forbidden))
+            (ok (signals (space:draft-changes s "assistant for guest" id)
+                         'space:space-forbidden))
+            (ok (signals (space:open-draft s "assistant for guest" :title "x")
+                         'space:space-forbidden)))
+          (testing "its prompt is the one of the space"
+            (ok (equal (space:assistant-prompt s) (space:assistant-prompt draft)))
+            (ok (null (getf (space:draft-changes s "owner" id) :changes)))))))))
+
 (deftest a-draft-is-ready-until-somebody-writes-in-it
   (with-draft (s draft id)
     (flet ((state () (getf (first (space:space-drafts s)) :state)))
