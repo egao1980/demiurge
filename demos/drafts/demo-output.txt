@@ -66,7 +66,9 @@
    codex      {"do":"refresh","draft":2,"op":"draft"}
              => {"conflict":{"by":"codex","draftValue":"(\"linux\")","key":"plan","spaceValue":"(\"linux\" \"mac\" \"windows\")"},"error":"plan was changed in the draft and in the space; nothing was done. Say in \"choices\" which holds"}
    codex      {"choices":{"plan":{"value":"(\"linux\" \"windows\")"}},"do":"refresh","draft":2,"op":"draft"}
-             => {"behind":[],"by":"codex","changes":[{"by":"codex","key":"plan","op":"write","value":"(\"linux\" \"windows\")","was":"(\"linux\" \"mac\" \"windows\")"}],"draft":2,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""},{"by":"counter","key":"load","op":"write","value":"2","was":"3"}],"hidden":0,"hiddenBehind":0,"intended":[{"by":"announcer","id":1,"tool":"chat/post"}],"moved":[],"refused":[],"seen":21,"state":"open","title":"Save a build"}
+             => {"behind":[],"by":"codex","changes":[{"by":"codex","key":"plan","op":"write","value":"(\"linux\" \"windows\")","was":"(\"linux\" \"mac\" \"windows\")"}],"draft":2,"follows":[{"by":"announcer","key":"announced","op":"write","value":"\"not posted\"","was":"\"sent\""},{"by":"counter","key":"load","op":"write","value":"2","was":"3"}],"hidden":0,"hiddenBehind":0,"intended":[],"moved":[],"refused":[],"seen":21,"state":"open","title":"Save a build"}
+   The announcer looked at the note of the space here too, and its call was refused. It is not
+   under intended: draft 2 did not change the note, and the space has made the call.
 
 6. Sent back, and turned down
    codex      {"do":"ready","draft":2,"note":"One build less.","op":"draft"}
@@ -76,7 +78,7 @@
    codex      {"do":"ready","draft":2,"note":"One build less. Nobody tests on the Mac.","op":"draft"}
              => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","draft":2,"note":"One build less. Nobody tests on the Mac.","state":"ready","title":"Save a build"}
    owner      {"do":"reject","draft":2,"op":"draft","reason":"We need the Mac."}
-             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","changes":[{"by":["codex"],"key":"plan","op":"write","value":"(\"linux\" \"windows\")"}],"decidedBy":"owner","draft":2,"hidden":0,"intended":[{"arguments":"(:TEXT \"Four builds from Monday.\")","by":"announcer","id":1,"tool":"chat/post"}],"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}
+             => {"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","changes":[{"by":["codex"],"key":"plan","op":"write","value":"(\"linux\" \"windows\")"}],"decidedBy":"owner","draft":2,"hidden":0,"intended":[],"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}
    claude-win {"do":"list","op":"draft"}
              => {"drafts":[{"by":"claude-win","decidedBy":"codex","draft":1,"note":"Four builds, and the team is told.","state":"accepted","title":"Build on Windows and ARM too"},{"askedFor":[{"by":"owner","text":"Who tests on the Mac then?"}],"by":"codex","decidedBy":"owner","draft":2,"note":"One build less. Nobody tests on the Mac.","reason":"We need the Mac.","state":"rejected","title":"Save a build"}]}
    owner      {"key":"plan","op":"read"}
