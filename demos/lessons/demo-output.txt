@@ -1,70 +1,52 @@
-1. Build ci-7 ran out of memory. The expert triage has no rule for that, so there is no verdict
+
+1. Build ci-7 ran out of memory. The helper triage has no rule for that, so it has no verdict
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │Click an entry to see it.
-   | Entry       Origin     By     Value                     Note                    │
-   | incidents   ● entered  owner  ((:build "ci-7" :kind "…                          │
-   | rejections  ● entered  owner  ((:entry "verdicts" :ev…                          │
-   | verdicts      (empty)                                                           │
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Suggestions   Helpers   People   History                                 │Pick an item to read it, to ask how we know it, or to
+   |Needs you                                                                        │change it.
+   |Nothing needs you.                                                               │
+   |What happened                                                                    │
+   |[ verdicts ] was taken off.                                                      │
+   |owner wrote [ incidents ]: ci-7 oom                                              │
+   |owner said [ verdicts ] is wrong: Right, and nothing else.                       │
+   |the rules of triage gave [ verdicts ] from [ incidents ]: ci-6 retry             │
+   |owner wrote [ incidents ]: ci-6 timeout                                          │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  1, the last: verdicts is wrong  written by owner                   │
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
-2. The owner says what is wrong, and what should be there
-
-   |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │verdicts
-   | Entry       Origin     By     Value                     Note                    │(empty)
-   | incidents   ● entered  owner  ((:build "ci-7" :kind "…                          │[ Close ]
-   | rejections  ● entered  owner  ((:entry "verdicts" :ev…                          │
-   | verdicts      (empty)                                                           │
-   |    ┌─Reject...────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-   |    │Reason: It ran out of memory.                                                                                                 │
-   |    │What is wrong with it                                                                                                         │
-   |    │Expect: (:has (:build "ci-7" :action "more-memory"))                                                                          │
-   |    │What it should be: (:is value), (:has entry), (:lacks entry), or a list of them                                               │
-   |    │[ Run ]                                                                                                                       │
-   |    │[ Cancel ]                                                                                                                    │
-   |    └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-
-3. That is a case now. The expert keeps the section, so the board is as it was
+2. The owner says what is wrong and what should be there, in a form made from the fields
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │verdicts
-   | Entry       Origin     By     Value                     Note                    │(empty)
-   | incidents   ● entered  owner  ((:build "ci-7" :kind "…                          │[ Close ]
-   | rejections  ● entered  owner  ((:entry "verdicts" :ev…                          │
-   | verdicts      (empty)                                                           │
-   |rejected verdicts (triage keeps it; the case is in rejections)
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Suggestions   Helpers   People   History                                 │verdicts
+   |Needs you                                                                        │Nothing here yet. triage works this out.
+   |Nothing needs you.                                                               │[ What is it for? ]
+   |What happened                                                                    │[ This is wrong... ]
+   |[ verdicts ] was taken off.                                                      │[ Close ]
+   |owne┌─verdicts is wrong────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   |owne│What is wrong with it: It ran out of memory.                                                                                  │
+   |the │What should be there: ‹ it should include this row ›                                                                          │
+   |owne│Build: ci-7                                                                                                                   │
+   |What│Action: more-memory                                                                                                           │
+   | Ite│[ Say so ] [ Cancel ]                                                                                                         │
+   | inc└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | corrections  1, the last: verdicts is wrong  written by owner                   │
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
@@ -72,323 +54,370 @@
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |Reject a conclusion: take it off the board and keep the case
 
-4. An agent on another machine reads the cases over MCP
+3. That is a correction now. The helper keeps working the item out, so it is as it was
+
+   |Space builds
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said verdicts is wrong. triage keeps working it out; the correction is kept for it to learn from.
+   | Home   Suggestions   Helpers   People   History                                 │verdicts
+   |Needs you                                                                        │Nothing here yet. triage works this out.
+   |Nothing needs you.                                                               │[ What is it for? ]
+   |What happened                                                                    │[ This is wrong... ]
+   |[ verdicts ] was taken off.                                                      │[ Close ]
+   |owner wrote [ incidents ]: ci-7 oom                                              │
+   |owner said [ verdicts ] is wrong: Right, and nothing else.                       │
+   |the rules of triage gave [ verdicts ] from [ incidents ]: ci-6 retry             │
+   |owner wrote [ incidents ]: ci-6 timeout                                          │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  1, the last: verdicts is wrong  written by owner                   │
+   | verdicts     nothing yet                     triage works it out                │
+   |
+   |
+   |
+   |
+   |
+   |
+   |Say that an item is wrong, and what should be there. The correction is kept
+
+4. An agent on another machine reads the corrections over MCP
    claude: space op=cases expert=triage
    => {"by":"owner","case":"correction/2","expect":"((:HAS (:BUILD \"ci-7\" :ACTION \"more-memory\")))","given":[{"key":"incidents","value":"((:BUILD \"ci-7\" :KIND \"oom\"))"}],"reason":"It ran out of memory.","section":"verdicts"}
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │verdicts
-   | Entry       Origin     By     Value                     Note                    │(empty)
-   | incidents   ● entered  owner  ((:build "ci-7" :kind "…                          │[ Close ]
-   | rejections  ● entered  owner  ((:entry "verdicts" :ev…                          │
-   | verdicts      (empty)                                                           │
-   |rejected verdicts (triage keeps it; the case is in rejections)
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said verdicts is wrong. triage keeps working it out; the correction is kept for it to learn from.
+   | Home   Suggestions   Helpers   People   History                                 │verdicts
+   |Needs you                                                                        │Nothing here yet. triage works this out.
+   |Nothing needs you.                                                               │[ What is it for? ]
+   |What happened                                                                    │[ This is wrong... ]
+   |owner said [ verdicts ] is wrong: It ran out of memory.                          │[ Close ]
+   |[ verdicts ] was taken off.                                                      │
+   |owner wrote [ incidents ]: ci-7 oom                                              │
+   |owner said [ verdicts ] is wrong: Right, and nothing else.                       │
+   |the rules of triage gave [ verdicts ] from [ incidents ]: ci-6 retry             │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  2, the last: verdicts is wrong  written by owner                   │
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |Reject a conclusion: take it off the board and keep the case
+   |Say that an item is wrong, and what should be there. The correction is kept
 
-5. It proposes a rule. The console says that a lesson waits
+5. It suggests a rule. Home says that it waits for the owner
    claude: space op=propose expert=triage text=(rule memory (:verdict ?build "more-memory") :- (:incident ?build ?kind)) cases=["correction/2"]
    => "proposed"
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons (1)   Members                              │verdicts
-   | Entry       Origin     By     Value                     Note                    │(empty)
-   | incidents   ● entered  owner  ((:build "ci-7" :kind "…                          │[ Close ]
-   | rejections  ● entered  owner  ((:entry "verdicts" :ev…                          │
-   | verdicts      (empty)                                                           │
-   |rejected verdicts (triage keeps it; the case is in rejections)
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said verdicts is wrong. triage keeps working it out; the correction is kept for it to learn from.
+   | Home (1)   Suggestions (1)   Helpers   People   History                         │verdicts
+   |Needs you (1)                                                                    │Nothing here yet. triage works this out.
+   |claude suggests a rule for triage. Nobody tried it yet.                          │[ What is it for? ]
+   |[ Look at it ] [ Try it ]                                                        │[ This is wrong... ]
+   |What happened                                                                    │[ Close ]
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │
+   |owner said [ verdicts ] is wrong: It ran out of memory.                          │
+   |[ verdicts ] was taken off.                                                      │
+   |owner wrote [ incidents ]: ci-7 oom                                              │
+   |owner said [ verdicts ] is wrong: Right, and nothing else.                       │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  2, the last: verdicts is wrong  written by owner                   │
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |Reject a conclusion: take it off the board and keep the case
+   |Say that an item is wrong, and what should be there. The correction is kept
 
-6. The owner opens it. It was not tried, so nobody can accept it
+6. The owner opens it. Nobody tried it, so nobody can put it in force
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons (1)   Members                              │Lesson 1
-   | #  State     For     By      Lesson                                             │(proposed)
-   | 1  proposed  triage  claude  (rule memory (:verdict …                           │A rule for triage, proposed by claude.
-   |                                                                                 │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build ?kind))
-   |                                                                                 │Made from correction/2.
-   |                                                                                 │Not tried yet.
-   |                                                                                 │[ Try ] [ Reject lesson... ]
-   |                                                                                 │[ Close ]
-   |rejected verdicts (triage keeps it; the case is in rejections)
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said verdicts is wrong. triage keeps working it out; the correction is kept for it to learn from.
+   | Home (1)   Suggestions (1)   Helpers   People   History                         │Suggestion 1
+   |Needs you (1)                                                                    │Where it stands: not tried yet
+   |claude suggests a rule for triage. Nobody tried it yet.                          │claude suggests this rule for triage:
+   |[ Look at it ] [ Try it ]                                                        │(rule memory (:verdict ?build "more-memory") :-
+   |What happened                                                                    │(:incident ?build ?kind))
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │It comes from the correction correction/2.
+   |owner said [ verdicts ] is wrong: It ran out of memory.                          │Nobody tried it yet.
+   |[ verdicts ] was taken off.                                                      │[ Try it ] [ Turn down... ]
+   |owner wrote [ incidents ]: ci-7 oom                                              │[ Close ]
+   |owner said [ verdicts ] is wrong: Right, and nothing else.                       │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  2, the last: verdicts is wrong  written by owner                   │
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Show a suggestion and how its trial went
 
-7. The agent tries it. It says too much, and breaks the case that was right
+7. The agent tries it. It says too much, and breaks the correction that was right
    claude: space op=trial id=1
    => ["regression"]
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │Lesson 1
-   | #  State   For     By      Lesson                                               │(failed)
-   | 1  failed  triage  claude  (rule memory (:verdict …                             │A rule for triage, proposed by claude.
-   |                                                                                 │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build ?kind))
-   |                                                                                 │Made from correction/2.
-   |                                                                                 │Tried by claude. What a case scores without the lesson
-   |                                                                                 │and with it:
-   |                                                                                 │ Case          Without  With
-   |                                                                                 │ correction/1  1        0
-   |                                                                                 │ correction/2  0        1
-   |                                                                                 │correction/1: regression. Expected (:is ((:build
-   |                                                                                 │"ci-6" :action "retry"))), got ((:build "ci-6" :action
-   |                                                                                 │"more-memory") (:build "ci-6" :action "retry")).
-   |                                                                                 │[ Try ] [ Reject lesson... ]
-   |                                                                                 │[ Close ]
-   |rejected verdicts (triage keeps it; the case is in rejections)
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said verdicts is wrong. triage keeps working it out; the correction is kept for it to learn from.
+   | Home (1)   Suggestions   Helpers   People   History                             │Suggestion 1
+   |Needs you (1)                                                                    │Where it stands: failed its trial
+   |The rule claude suggests for triage failed its trial.                            │claude suggests this rule for triage:
+   |[ Look at it ] [ Turn down... ]                                                  │(rule memory (:verdict ?build "more-memory") :-
+   |What happened                                                                    │(:incident ?build ?kind))
+   |claude tried [ suggestion 1 ]: it failed.                                        │It comes from the correction correction/2.
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │claude tried it on the corrections. How each comes out
+   |owner said [ verdicts ] is wrong: It ran out of memory.                          │without it and with it (1 is right):
+   |[ verdicts ] was taken off.                                                      │ Correction    Without  With
+   |owner wrote [ incidents ]: ci-7 oom                                              │ correction/1  1        0
+   |What is here                                                                     │ correction/2  0        1
+   | Item         Says                            Where it comes from                │correction/1: regression. It should be: ci-6 retry. It
+   | incidents    ci-7 oom                        written by owner                   │was: ci-6 more-memory · ci-6 retry.
+   | corrections  2, the last: verdicts is wrong  written by owner                   │[ Try it ] [ Turn down... ]
+   | verdicts     nothing yet                     triage works it out                │[ Close ]
    |
    |
    |
    |
    |
+   |Show a suggestion and how its trial went
 
-8. So it proposes a narrower one
+8. The owner turns it down
+
+   |Space builds
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner turned suggestion 1 down.
+   | Home   Suggestions   Helpers   People   History                                 │Suggestion 1
+   |Needs you                                                                        │Where it stands: turned down by owner: It breaks ci-6.
+   |Nothing needs you.                                                               │claude suggests this rule for triage:
+   |What happened                                                                    │(rule memory (:verdict ?build "more-memory") :-
+   |owner turned [ suggestion 1 ] down: It breaks ci-6.                              │(:incident ?build ?kind))
+   |claude tried [ suggestion 1 ]: it failed.                                        │It comes from the correction correction/2.
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │claude tried it on the corrections. How each comes out
+   |owner said [ verdicts ] is wrong: It ran out of memory.                          │without it and with it (1 is right):
+   |[ verdicts ] was taken off.                                                      │ Correction    Without  With
+   |What is here                                                                     │ correction/1  1        0
+   | Item         Says                            Where it comes from                │ correction/2  0        1
+   | incidents    ci-7 oom                        written by owner                   │correction/1: regression. It should be: ci-6 retry. It
+   | corrections  2, the last: verdicts is wrong  written by owner                   │was: ci-6 more-memory · ci-6 retry.
+   | verdicts     nothing yet                     triage works it out                │[ Close ]
+   |
+   |
+   |
+   |
+   |
+   |
+   |Every command, by its name
+
+9. So the agent suggests a narrower one
    claude: space op=propose expert=triage text=(rule memory (:verdict ?build "more-memory") :- (:incident ?build "oom")) cases=["correction/2"] reason=Only when memory ran out.
    => "proposed"
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons (1)   Members                              │Lesson 1
-   | #  State     For     By      Lesson                                             │(failed)
-   | 1  failed    triage  claude  (rule memory (:verdict …                           │A rule for triage, proposed by claude.
-   | 2  proposed  triage  claude  (rule memory (:verdict …                           │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build ?kind))
-   |                                                                                 │Made from correction/2.
-   |                                                                                 │Tried by claude. What a case scores without the lesson
-   |                                                                                 │and with it:
-   |                                                                                 │ Case          Without  With
-   |                                                                                 │ correction/1  1        0
-   |                                                                                 │ correction/2  0        1
-   |                                                                                 │correction/1: regression. Expected (:is ((:build
-   |                                                                                 │"ci-6" :action "retry"))), got ((:build "ci-6" :action
-   |                                                                                 │"more-memory") (:build "ci-6" :action "retry")).
-   |                                                                                 │[ Try ] [ Reject lesson... ]
-   |                                                                                 │[ Close ]
-   |rejected verdicts (triage keeps it; the case is in rejections)
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner turned suggestion 1 down.
+   | Home (1)   Suggestions (1)   Helpers   People   History                         │Suggestion 1
+   |Needs you (1)                                                                    │Where it stands: turned down by owner: It breaks ci-6.
+   |claude suggests a rule for triage. Nobody tried it yet.                          │claude suggests this rule for triage:
+   |[ Look at it ] [ Try it ]                                                        │(rule memory (:verdict ?build "more-memory") :-
+   |What happened                                                                    │(:incident ?build ?kind))
+   |claude suggested a rule for triage: [ suggestion 2 ].                            │It comes from the correction correction/2.
+   |owner turned [ suggestion 1 ] down: It breaks ci-6.                              │claude tried it on the corrections. How each comes out
+   |claude tried [ suggestion 1 ]: it failed.                                        │without it and with it (1 is right):
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │ Correction    Without  With
+   |owner said [ verdicts ] is wrong: It ran out of memory.                          │ correction/1  1        0
+   |What is here                                                                     │ correction/2  0        1
+   | Item         Says                            Where it comes from                │correction/1: regression. It should be: ci-6 retry. It
+   | incidents    ci-7 oom                        written by owner                   │was: ci-6 more-memory · ci-6 retry.
+   | corrections  2, the last: verdicts is wrong  written by owner                   │[ Close ]
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
+   |Every command, by its name
 
-9. This time the owner tries it, with a click. It passes, and nothing changed yet
+10. This time the owner tries it, with a click on Home. It passes, and nothing changed yet
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons (1)   Members                              │Lesson 2
-   | #  State   For     By      Lesson                                               │(passed)
-   | 1  failed  triage  claude  (rule memory (:verdict …                             │A rule for triage, proposed by claude.
-   | 2  passed  triage  claude  (rule memory (:verdict …                             │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build "oom"))
-   |                                                                                 │Only when memory ran out. Made from correction/2.
-   |                                                                                 │Tried by owner. What a case scores without the lesson
-   |                                                                                 │and with it:
-   |                                                                                 │ Case          Without  With
-   |                                                                                 │ correction/1  1        1
-   |                                                                                 │ correction/2  0        1
-   |                                                                                 │[ Accept ] [ Try ] [ Reject lesson... ]
-   |                                                                                 │[ Close ]
-   |lesson 2 passed its trial
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |Suggestion 2 passed its trial.
+   | Home (1)   Suggestions (1)   Helpers   People   History                         │Suggestion 2
+   |Needs you (1)                                                                    │Where it stands: passed its trial
+   |The rule claude suggests for triage passed its trial.                            │claude suggests this rule for triage:
+   |[ Look at it ] [ Put in force ]                                                  │(rule memory (:verdict ?build "more-memory") :-
+   |What happened                                                                    │(:incident ?build "oom"))
+   |owner tried [ suggestion 2 ]: it passed.                                         │Only when memory ran out. It comes from the correction
+   |claude suggested a rule for triage: [ suggestion 2 ].                            │correction/2.
+   |owner turned [ suggestion 1 ] down: It breaks ci-6.                              │owner tried it on the corrections. How each comes out
+   |claude tried [ suggestion 1 ]: it failed.                                        │without it and with it (1 is right):
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │ Correction    Without  With
+   |What is here                                                                     │ correction/1  1        1
+   | Item         Says                            Where it comes from                │ correction/2  0        1
+   | incidents    ci-7 oom                        written by owner                   │[ Put in force ] [ Try it ] [ Turn down... ]
+   | corrections  2, the last: verdicts is wrong  written by owner                   │[ Close ]
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
-   |
-   |
-   |Try a lesson on the cases of its expert; nothing else changes
+   |Show a suggestion and how its trial went
 
-10. The agent may not accept a lesson of its own. The space says so, not the console
+11. The agent may not put its own suggestion in force. The space says so, not the console
    claude: space op=accept id=2
    => "claude" may not accept "space/learned/triage" in space "builds". Decision: forbid. Deciding layer: instance. Deciding rule: another-accepts-a-lesson (forbid) on resource "space/learned/triage". Condition: (and (own-lesson) (not (kind person))). 
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons (1)   Members                              │Lesson 2
-   | #  State   For     By      Lesson                                               │(passed)
-   | 1  failed  triage  claude  (rule memory (:verdict …                             │A rule for triage, proposed by claude.
-   | 2  passed  triage  claude  (rule memory (:verdict …                             │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build "oom"))
-   |                                                                                 │Only when memory ran out. Made from correction/2.
-   |                                                                                 │Tried by owner. What a case scores without the lesson
-   |                                                                                 │and with it:
-   |                                                                                 │ Case          Without  With
-   |                                                                                 │ correction/1  1        1
-   |                                                                                 │ correction/2  0        1
-   |                                                                                 │[ Accept ] [ Try ] [ Reject lesson... ]
-   |                                                                                 │[ Close ]
-   |lesson 2 passed its trial
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |Suggestion 2 passed its trial.
+   | Home (1)   Suggestions (1)   Helpers   People   History                         │Suggestion 2
+   |Needs you (1)                                                                    │Where it stands: passed its trial
+   |The rule claude suggests for triage passed its trial.                            │claude suggests this rule for triage:
+   |[ Look at it ] [ Put in force ]                                                  │(rule memory (:verdict ?build "more-memory") :-
+   |What happened                                                                    │(:incident ?build "oom"))
+   |owner tried [ suggestion 2 ]: it passed.                                         │Only when memory ran out. It comes from the correction
+   |claude suggested a rule for triage: [ suggestion 2 ].                            │correction/2.
+   |owner turned [ suggestion 1 ] down: It breaks ci-6.                              │owner tried it on the corrections. How each comes out
+   |claude tried [ suggestion 1 ]: it failed.                                        │without it and with it (1 is right):
+   |claude suggested a rule for triage: [ suggestion 1 ].                            │ Correction    Without  With
+   |What is here                                                                     │ correction/1  1        1
+   | Item         Says                            Where it comes from                │ correction/2  0        1
+   | incidents    ci-7 oom                        written by owner                   │[ Put in force ] [ Try it ] [ Turn down... ]
+   | corrections  2, the last: verdicts is wrong  written by owner                   │[ Close ]
+   | verdicts     nothing yet                     triage works it out                │
    |
    |
    |
    |
    |
-   |
-   |
-   |Try a lesson on the cases of its expert; nothing else changes
+   |Show a suggestion and how its trial went
 
-11. The owner accepts it. It is in force, and no lesson waits
-
-   |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │Lesson 2
-   | #  State     For     By      Lesson                                             │(accepted by owner)
-   | 1  failed    triage  claude  (rule memory (:verdict …                           │A rule for triage, proposed by claude.
-   | 2  accepted  triage  claude  (rule memory (:verdict …                           │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build "oom"))
-   |                                                                                 │Only when memory ran out. Made from correction/2.
-   |                                                                                 │Tried by owner. What a case scores without the lesson
-   |                                                                                 │and with it:
-   |                                                                                 │ Case          Without  With
-   |                                                                                 │ correction/1  1        1
-   |                                                                                 │ correction/2  0        1
-   |                                                                                 │[ Retire... ]
-   |                                                                                 │[ Close ]
-   |owner accepts lesson 2
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
-
-12. Triage has its verdict on ci-7, by the rule it learned
+12. The owner puts it in force, and nothing waits
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │How: verdicts
-   | Entry       Origin     By      Value                     Note                   │ [ verdicts ]: derived by triage
-   | incidents   ● entered  owner   ((:build "ci-7" :kind "…                         │  verdict ci-7 more-memory, by the rule memory
-   | rejections  ● entered  owner   ((:entry "verdicts" :ev…                         │    because incident ci-7 oom
-   | verdicts    ∴ derived  triage  ((:build "ci-7" :action…                         │  derived from [ incidents ]: entered by owner
-   |                                                                                 │[ Close ]
-   |owner accepts lesson 2
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner put suggestion 2 in force.
+   | Home   Suggestions   Helpers   People   History                                 │Suggestion 2
+   |Needs you                                                                        │Where it stands: in force by owner
+   |Nothing needs you.                                                               │claude suggests this rule for triage:
+   |What happened                                                                    │(rule memory (:verdict ?build "more-memory") :-
+   |the rules of triage gave [ verdicts ] from [ incidents ]: ci-7                   │(:incident ?build "oom"))
+   |more-memory                                                                      │Only when memory ran out. It comes from the correction
+   |owner put [ suggestion 2 ] in force.                                             │correction/2.
+   |owner tried [ suggestion 2 ]: it passed.                                         │owner tried it on the corrections. How each comes out
+   |claude suggested a rule for triage: [ suggestion 2 ].                            │without it and with it (1 is right):
+   |owner turned [ suggestion 1 ] down: It breaks ci-6.                              │ Correction    Without  With
+   |What is here                                                                     │ correction/1  1        1
+   | Item         Says                            Where it comes from                │ correction/2  0        1
+   | incidents    ci-7 oom                        written by owner                   │[ Withdraw... ]
+   | corrections  2, the last: verdicts is wrong  written by owner                   │[ Close ]
+   | verdicts     ci-7 more-memory                from the rules of triage           │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
-13. Another agent wants to take the lesson back. The policy asks a person, so its call waits
+13. Triage has its verdict on ci-7, by the rule it learned
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.   Waiting for an answer: 1.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests (1)   Lessons   Members                              │How: verdicts
-   |[ #1 ] scribe asks to accept space/learned/triage: (:LESSON  [ Approve ] [ Deny ]│ [ verdicts ]: derived by triage
-   |       2 :KIND :RULE :TEXT "(rule memory (:verdict ?build                        │  verdict ci-7 more-memory, by the rule memory
-   |       \"more-memory\") :- (:incident ?build \"oom\"))"                          │    because incident ci-7 oom
-   |       :REPLACES NIL)                                                            │  derived from [ incidents ]: entered by owner
-   |                                                                                 │[ Close ]
-   |owner accepts lesson 2
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner put suggestion 2 in force.
+   | Home   Suggestions   Helpers   People   History                                 │How do we know verdicts?
+   |Needs you                                                                        │[ verdicts ] follows from [ incidents ] by
+   |Nothing needs you.                                                               │the rules of triage.
+   |What happened                                                                    │  verdict ci-7 more-memory, by the rule memory
+   |the rules of triage gave [ verdicts ] from [ incidents ]: ci-7                   │    because incident ci-7 oom
+   |more-memory                                                                      │  owner wrote [ incidents ].
+   |owner put [ suggestion 2 ] in force.                                             │[ How do we know? ] [ What is it for? ]
+   |owner tried [ suggestion 2 ]: it passed.                                         │[ This is wrong... ]
+   |claude suggested a rule for triage: [ suggestion 2 ].                            │[ Close ]
+   |owner turned [ suggestion 1 ] down: It breaks ci-6.                              │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  2, the last: verdicts is wrong  written by owner                   │
+   | verdicts     ci-7 more-memory                from the rules of triage           │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
+   |How do we know it: who made it, from what, down to what somebody wrote
 
-14. The owner says no. The call ends with the reason, and the lesson stays in force
+14. Another agent wants to withdraw it. The policy asks a person, so its call waits
+
+   |Space builds
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner put suggestion 2 in force.
+   | Home (1)   Suggestions   Helpers   People   History                             │How do we know verdicts?
+   |Needs you (1)                                                                    │[ verdicts ] follows from [ incidents ] by
+   |scribe asks your permission to decide about [ suggestion 2 ]                     │the rules of triage.
+   |[ Allow ] [ Refuse ]                                                             │  verdict ci-7 more-memory, by the rule memory
+   |What happened                                                                    │    because incident ci-7 oom
+   |scribe asked permission to decide about [ suggestion 2 ].                        │  owner wrote [ incidents ].
+   |the rules of triage gave [ verdicts ] from [ incidents ]: ci-7                   │[ How do we know? ] [ What is it for? ]
+   |more-memory                                                                      │[ This is wrong... ]
+   |owner put [ suggestion 2 ] in force.                                             │[ Close ]
+   |owner tried [ suggestion 2 ]: it passed.                                         │
+   |claude suggested a rule for triage: [ suggestion 2 ].                            │
+   |What is here                                                                     │
+   | Item         Says                            Where it comes from                │
+   | incidents    ci-7 oom                        written by owner                   │
+   | corrections  2, the last: verdicts is wrong  written by owner                   │
+   | verdicts     ci-7 more-memory                from the rules of triage           │
+   |
+   |
+   |
+   |
+   |How do we know it: who made it, from what, down to what somebody wrote
+
+15. The owner says no. The call ends with the reason, and the suggestion stays in force
    scribe: space op=retire id=2
    => The request of "scribe" to accept "space/learned/triage" in space "builds" was not approved (approval 1: denied).
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │How: verdicts
-   | #  State     For     By      Lesson                                             │ [ verdicts ]: derived by triage
-   | 1  failed    triage  claude  (rule memory (:verdict …                           │  verdict ci-7 more-memory, by the rule memory
-   | 2  accepted  triage  claude  (rule memory (:verdict …                           │    because incident ci-7 oom
-   |                                                                                 │  derived from [ incidents ]: entered by owner
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner refused request 1.
+   | Home   Suggestions   Helpers   People   History                                 │How do we know verdicts?
+   |Suggestions change how a helper works. Each is tried on the corrections people   │[ verdicts ] follows from [ incidents ] by
+   |made, and then a person decides.                                                 │the rules of triage.
+   | #  Where it stands  For     By      It says                                     │  verdict ci-7 more-memory, by the rule memory
+   | 1  turned down      triage  claude  (rule memory (:verdict…                     │    because incident ci-7 oom
+   | 2  in force         triage  claude  (rule memory (:verdict…                     │  owner wrote [ incidents ].
+   |                                                                                 │[ How do we know? ] [ What is it for? ]
+   |                                                                                 │[ This is wrong... ]
    |                                                                                 │[ Close ]
-   |owner deny request 1
-   |
-   |
-   |
    |
    |
    |
@@ -402,32 +431,32 @@
    |
    |
 
-15. Later the owner takes it back, and says why. Triage is as it was
+16. Later the owner withdraws it, and says why. Triage is as it was
 
    |Space builds
-   |builds: What to do with a failed build.   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Lessons   Members                                  │Lesson 2
-   | #  State    For     By      Lesson                                              │(retired by owner: The machines have enough memory now
-   | 1  failed   triage  claude  (rule memory (:verdict …                            │A rule for triage, proposed by claude.
-   | 2  retired  triage  claude  (rule memory (:verdict …                            │(rule memory (:verdict ?build "more-memory") :-
-   |                                                                                 │(:incident ?build "oom"))
-   |                                                                                 │Only when memory ran out. Made from correction/2.
-   |                                                                                 │Tried by owner. What a case scores without the lesson
-   |                                                                                 │and with it:
-   |                                                                                 │ Case          Without  With
+   |What to do with a failed build.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner withdrew suggestion 2.
+   | Home   Suggestions   Helpers   People   History                                 │Suggestion 2
+   |Suggestions change how a helper works. Each is tried on the corrections people   │Where it stands: withdrawn by owner: The machines have
+   |made, and then a person decides.                                                 │enough memory now.
+   | #  Where it stands  For     By      It says                                     │claude suggests this rule for triage:
+   | 1  turned down      triage  claude  (rule memory (:verdict…                     │(rule memory (:verdict ?build "more-memory") :-
+   | 2  withdrawn        triage  claude  (rule memory (:verdict…                     │(:incident ?build "oom"))
+   |                                                                                 │Only when memory ran out. It comes from the correction
+   |                                                                                 │correction/2.
+   |                                                                                 │owner tried it on the corrections. How each comes out
+   |                                                                                 │without it and with it (1 is right):
+   |                                                                                 │ Correction    Without  With
    |                                                                                 │ correction/1  1        1
    |                                                                                 │ correction/2  0        1
    |                                                                                 │[ Close ]
-   |owner retires lesson 2
    |
    |
    |
    |
    |
    |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Every command, by its name
 
 Done.

@@ -372,3 +372,31 @@ the experts ran."
                  (let ((failure (bordeaux-threads-2:join-thread reader)))
                    (when failure (push failure failures)))))
       (ok (equal '() failures)))))
+
+(deftest a-space-closes-while-its-changes-are-read
+  ;; The console reads what happened on a thread of its own.
+  (with-space-root (root)
+    (let ((s (load-fixture root))
+          (failures '()) (told '()))
+      (space:open-space s)
+      (testing "what changed, after an event"
+        (let ((events (mapcar (lambda (change) (getf change :event)) (space:space-changes s))))
+          (ok events)
+          (ok (equal (rest events) (mapcar (lambda (change) (getf change :event))
+                                           (space:space-changes s :after (first events)))))))
+      (space:close-space s)
+      (loop repeat 80
+            do (space:open-space s)
+               (let ((reader (bordeaux-threads-2:make-thread
+                              (lambda ()
+                                (handler-case (loop while (space:space-changes s)
+                                                    ;; a reader without a rest keeps the lock from the close
+                                                    do (sleep 0.0005)
+                                                    finally (return :none))
+                                  (error (condition) (type-of condition)))))))
+                 (sleep (random 0.01))
+                 (handler-case (space:close-space s)
+                   (error (condition) (push (type-of condition) failures)))
+                 (pushnew (bordeaux-threads-2:join-thread reader) told)))
+      (ok (equal '() failures))
+      (ok (equal '(:none) told) "a closed space has no changes to tell"))))

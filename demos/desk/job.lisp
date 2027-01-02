@@ -28,14 +28,16 @@
           (remove "" (uiop:split-string (string text) :separator '(#\Newline #\Return))
                   :test #'string=)))
 
-(defun open-entry (desk row text)
-  "The owner clicks on ROW of the board and waits for its details, which have TEXT. A row that
-moved under the mouse is clicked again, as a person does."
-  (let ((owner (desk-terminal desk)))
+(defun open-entry (desk name text)
+  "The owner clicks on the item NAME on Home and waits for it on the right side, with TEXT. A
+row that moved under the mouse is clicked again, as a person does."
+  (let ((owner (desk-terminal desk))
+        (title (format nil "│~a" name)))
     (loop repeat 5
-          do (click owner row)
-             (when (terminal:tui-wait-for (seat-tui owner) text :timeout 3) (return t))
-          finally (shows owner text))))
+          do (click owner (format nil " ~a  " name))
+             (when (terminal:tui-wait-for (seat-tui owner) title :timeout 3) (return))
+          finally (shows owner title))
+    (shows owner text)))
 
 (defun the-desk-opens (desk)
   (open-desk desk)
@@ -101,9 +103,9 @@ moved under the mouse is clicked again, as a person does."
                   (loop for rent in (entry desk :rent)
                         collect (format nil "~a for ~a h" (getf rent :machine) (getf rent :hours)))
                   (entry desk :cost)))
-    (open-entry desk "verdicts   " "Level: conclusion")
-    (click (desk-terminal desk) "[ How? ]")
-    (shows (desk-terminal desk) "by the rule")
+    (open-entry desk "verdicts" "It is marked as a conclusion.")
+    (click (desk-terminal desk) "[ How do we know? ]")
+    (shows (desk-terminal desk) "by the rule retry")
     (tell desk "origin and justification (S5b), in the console (S6)"
           "How was that concluded? The owner clicks on it"
           (justified desk :verdicts)
@@ -115,15 +117,15 @@ moved under the mouse is clicked again, as a person does."
          (there (told (write-over-mcp desk "claude-mac" "slots" '("today")) "reason"))
          (seat (attach desk "claude-mac")))
     (shows seat "You are claude-mac")
-    (click seat "[ Commands ]")
+    (click seat "[ All commands ]")
     (shows seat "Command:")
     (type-line seat "write-entry \"slots\" \"(\\\"today\\\")\"")
     (press-enter seat)
-    (shows seat "refused")
+    (shows seat "may not change slots")
     (remember desk :refused-here (and (typep here 'space:space-forbidden)
                                       (space:space-forbidden-explanation here)))
     (remember desk :refused-over-mcp there)
-    (remember desk :refused-in-the-console (seen seat "refused"))
+    (remember desk :refused-in-the-console (seen seat "may not change slots"))
     (leave seat)
     (tell desk "the gate (S1), the tool space (S2), the console over the wire (S6)"
           "claude-mac wants more time and writes the calendar itself, in three ways. One rule answers all"
@@ -290,14 +292,17 @@ moved under the mouse is clicked again, as a person does."
 (defun the-desk-learns (desk)
   (let ((s (desk-space desk))
         (owner (desk-terminal desk)))
-    (open-entry desk "verdicts   " "Level: conclusion")
-    (click owner "[ Reject... ]")
+    (open-entry desk "verdicts" "It is marked as a conclusion.")
+    (click owner "[ This is wrong... ]")
     (shows owner "What is wrong with it")
     (type-line owner "The docs job ran out of memory.")
     (press-tab owner)
-    (type-line owner "(:has (:job \"docs\" :action \"more-memory\"))")
-    (click owner "[ Run ]")
-    (shows owner "rejected verdicts")
+    (press-tab owner)
+    (type-line owner "docs")
+    (press-tab owner)
+    (type-line owner "more-memory")
+    (click owner "[ Say so ]")
+    (shows owner "owner said verdicts is wrong.")
     (let ((case (getf (first (last (space:learning-cases s :expert "triage"))) :case)))
       (remember desk :case case)
       (tell desk "a correction, in the console (S6, S11)"
@@ -310,17 +315,17 @@ moved under the mouse is clicked again, as a person does."
       (remember desk :own-lesson
                 (multiple-value-list (call-tool desk "claude-win" "space" "op" "accept" "id" 1)))
       (remember desk :before-accepting (entry desk :verdicts))
-      (click owner "Lessons (1)")
-      (click owner "1  passed")
+      (click owner "Suggestions (1)")
+      (click owner "1  passed its trial")
       (tell desk "a lesson over MCP (S2, S11)"
             "claude-win proposes a rule and tries it on the cases. It may not accept it"
             *memory-rule*
             (format nil "trial: ~(~a~)" (getf (first (space:space-lessons s)) :state)))
-      (click owner "[ Accept ]")
-      (shows owner "accepted by owner")
+      (click owner "[ Put in force ]")
+      (shows owner "in force by owner")
       (settle desk)
-      (click owner "Board")
-      (shows owner "Entry")
+      (click owner " Home")
+      (shows owner "What is here")
       (remember desk :conflict (list (entry desk :schedule) (entry desk :schedule/conflict)))
       (tell desk "the lesson in force: rules (S5c) feed constraints (S12)"
             "The owner accepts it. Triage has its verdict, and now there are more jobs than slots: the plan is withdrawn, with the reason"
@@ -364,20 +369,22 @@ moved under the mouse is clicked again, as a person does."
                                   (write-over-mcp desk "claude-win" "release"
                                                   "textkit 1.4.0 is out"))))
                   :name "claude-win")))
-    (click owner "Requests (1)")
-    (shows owner "[ Approve ]")
+    (shows owner "Needs you (1)")
+    (shows owner "[ Allow ]")
     (remember desk :release-before (entry desk :release))
     (tell desk "an approval (S2), in the console (S6)"
           "claude-win wants to release. The policy asks a person, so its call waits"
-          (let ((line (seen owner "claude-win asks")))
-            (string-trim " " (subseq line 0 (position #\│ line)))))
-    (click owner "[ Approve ]")
-    (shows owner "Nobody waits")
+          (format nil "~{~a~^ ~}"
+                  (loop for line in (member-if (lambda (line) (search "claude-win asks" line))
+                                               (screen owner))
+                        until (search "[ Allow ]" line)
+                        collect (string-trim " " (subseq line 0 (position #\│ line))))))
+    (click owner "[ Allow ]")
+    (shows owner "Nothing needs you.")
     (bt2:join-thread asking)
     (remember desk :release-answer answer)
     (settle desk)
-    (click owner "Board")
-    (shows owner "textkit 1.4.0 is out")
+    (shows owner "claude-win concluded [ release ]: textkit 1.4.0 is out")
     (tell desk "the gate (S1)"
           "The owner approves, and the call of claude-win ends"
           (justified desk :release)
@@ -386,7 +393,7 @@ moved under the mouse is clicked again, as a person does."
 (defun the-record (desk)
   (remember desk :at-the-end (open-again desk))
   (let* ((s (desk-space desk))
-         (key "release  ")
+         (key " release  ")
          (here (find-if (lambda (line) (search key line))
                         (console-here desk "textkit 1.4.0 is out"))))
     (shows (desk-terminal desk) "textkit 1.4.0 is out")

@@ -455,6 +455,17 @@ Closing a closed space does nothing."
           (run)))
     space))
 
+(defun space-changes (space &key (after 0))
+  "What changed on the board of SPACE after the journal event AFTER, oldest first, as
+BLACKBOARD-JOURNAL:SECTION-CHANGES gives it. NIL when SPACE is closed or keeps no journal.
+No gate decides here: who shows this to a member leaves out what it may not read."
+  ;; under the lock: CLOSE-SPACE must not take the journal file away during the reading
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (let ((board (and (space-open-p space) (%space-board space))))
+      (and board
+           (blackboard-journal:board-journal board)
+           (blackboard-journal:section-changes board :after after)))))
+
 (defun make-anonymous-space (&key board)
   "An open space with no directory, no journal of its own and no registry
 entry, on BOARD or a new board. Its one member is owner, with the role owner;

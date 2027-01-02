@@ -19,7 +19,7 @@
   "The space directory of the demo. It is copied, never opened.")
 
 (defparameter *cols* 132)
-(defparameter *rows* 24)
+(defparameter *rows* 28)
 
 ;;; The space ---------------------------------------------------------------------------
 
@@ -80,15 +80,18 @@
     (console:close-console console)))
 
 (defun click (run text &key (from 0))
-  "The person clicks on TEXT, from the column FROM on."
-  (loop for line in (uit:ui-tui-screen run)
-        for row from 0
-        for col = (and (< from (length line)) (search text line :start2 from))
-        when col
-          do (dolist (action '(:press :release))
-               (uit:ui-tui-input run (tui:make-mouse-message :action action :button :left
-                                                             :x (+ 2 col) :y row)))
-             (return (ui:ui-run-step run))
+  "The person clicks on TEXT, from the column FROM on, once the screen has it."
+  (loop repeat 500
+        do (loop for line in (uit:ui-tui-screen run)
+                 for row from 0
+                 for col = (and (< from (length line)) (search text line :start2 from))
+                 when col
+                   do (dolist (action '(:press :release))
+                        (uit:ui-tui-input run (tui:make-mouse-message :action action :button :left
+                                                                      :x (+ 2 col) :y row)))
+                      (return-from click (ui:ui-run-step run)))
+           (ui:ui-run-step run)
+           (sleep 0.01)
         finally (error "There is no ~s to click on." text)))
 
 (defun press (run key &key text modifiers)
@@ -124,51 +127,66 @@ says what was done, and what the agent was told when the agent did it."
            (let ((told (agent run line)))
              (settle run shows)
              (funcall stage (format nil "The agent runs: ~a. ~a" line label) told))))
-    (stage "● entered" "The board of a space. So far a person entered two things")
-    (click run "[ Run experts ]")
-    (stage "∴ derived" "Run experts: a function computes the slowest step, rules derive what is over the budget")
+    (stage "written by owner"
+           "Home: what needs you, what happened, what is here. So far a person wrote two things")
+    (click run "[ Let the helpers work ]")
+    (stage "from the rules of budget"
+           "Let the helpers work: a function works out the slowest step, rules give what is over the budget")
     (agent "conclude-entry \"cause\" \"slowest report\" \"The tests run one by one.\""
-           "? asserted" "Four origins, four marks. What the agent says is an assumption")
-    (click run "[ How? ]")
-    (stage "Click an entry" "The person asks How? and nothing is chosen: the command waits for an entry")
-    (click run "cause")
-    (stage "supported by" "A click on the entry fills it in. How was it concluded? Down to what was entered")
-    (click run "[ timings ]" :from 70)
-    (stage "\"Seconds\"" "An entry named in the answer is the same object: a click shows it")
-    (click run "[ Why? ]")
-    (stage "watches it" "Why is it wanted? The experts that watch it, and everything that rests on it")
+           "concluded by claude, not checked"
+           "Where an item comes from is said in words. Nobody checked what the agent says")
+    (click run "[ cause ]")
+    (stage "Nobody checked it." "A click on an item opens it: what it says, who made it and from what")
+    (click run "[ How do we know? ]")
+    (stage "owner wrote timings." "How do we know? Down to what somebody wrote")
+    (click run "[ timings ]" :from 90)
+    (stage "\"Seconds\"" "An item named in a sentence is the same object. Rows are a table, not printed Lisp")
+    (click run "[ What is it for? ]")
+    (stage "reads it" "What is it for? The helpers that read it, and everything that rests on it")
+    (click run "[ Change... ]")
+    (settle run "item-form")
+    (type-text run "lint")
+    (press run :tab)
+    (type-text run "30")
+    (stage "= \"30\"" "Change... opens a form made from the fields of the item: a row to add, rows to take out")
+    (click run "[ Save ]")
+    (stage "owner changed timings." "Saved. Nobody typed Lisp, and What happened says who did what")
     (agent "how-entry \"over-budget\"" "by the rule"
-           "It names the same objects; a derived entry has its rule and its facts")
+           "The agent names the same objects; what follows from rules has its rule and its facts")
+    (click run " decision")
+    (settle run "heading \"decision\"")
     (click run "[ Conclude... ]")
-    (click run "decision")
-    (stage "The entries it rests on" "Conclude: the person clicks the entry to write, then what it rests on")
-    (click run "cause")
-    (stage "command-form" "Only the value is missing, so a form asks for it")
+    (stage "The items it rests on" "Conclude: the person clicks what it rests on")
+    (click run "[ cause ]")
+    (stage "command-form" "Only what it should say is missing, so a form asks for it")
     (type-text run "Run them in parallel.")
     (press run :enter)
-    (stage "Run them in parallel" "Written, with its support")
-    (agent "write-entry \"report\" \"All is well.\"" "refused."
-           "The gate of the space says no: the agent acts as its own member")
-    (agent "write-entry \"release\" \"0.16.0\"" "Waiting for an answer"
-           "Here the policy asks a person")
-    (click run "Requests (1)")
-    (stage "asks to write release" "The person looks at the request")
-    (agent "approve-request 1" "asks to write release" "An agent does not answer for a person")
-    (click run "[ Approve ]")
-    (settle run "claude writes release")
-    (stage "Nobody waits" "The person approves, and the write goes through, once")
-    (click run "Board")
+    (stage "owner wrote it from cause." "Written, with what it rests on")
+    (agent "write-entry \"report\" \"All is well.\"" "claude may not change report."
+           "The gate of the space says no, and the console says who may")
+    (agent "write-entry \"release\" \"0.16.0\"" "Needs you (1)"
+           "Here the policy asks a person: it is on top of Home, with what can be done about it")
+    (agent "approve-request 1" "Needs you (1)" "An agent does not answer for a person")
+    (click run "[ Allow ]")
+    (settle run "claude changed release.")
+    (stage "Nothing needs you." "The person allows it, and the change goes through, once")
     (space:space-write s "owner" :timings '((:step "compile" :seconds 90)
                                             (:step "link" :seconds 5)
                                             (:step "tests" :seconds 20)))
-    (stage "stale" "New timings arrive from elsewhere. What rested on the old ones is stale")
-    (click run "cause")
+    (stage "compile 90" "New timings arrive from elsewhere. What rested on the old ones is out of date")
+    (click run " cause")
     (settle run "heading \"cause\"")
-    (click run "[ Reject... ]")
-    (settle run "command-form")
+    (click run "[ This is wrong... ]")
+    (settle run "item-form")
     (type-text run "They already run in parallel.")
-    (stage "command-form" "The person rejects the agent's conclusion and says why")
+    (stage "item-form" "This is wrong... asks what is wrong, and what should be there instead")
     (press run :enter)
-    (settle run "rejected cause")
-    (click run "rejections")
-    (stage "\"Reason\"" "It is off the board, and the case is kept with what it rested on")))
+    (settle run "owner said cause is wrong.")
+    (click run " corrections")
+    (stage "It said: The tests run one by one."
+           "It is off the board, and the correction is kept: what was said, by whom, and what is wrong")
+    (click run "[ Exact terms ]")
+    (stage "\"Origin\"" "The program's own terms and the values as data are one click away")
+    (click run "[ Plain words ]")
+    (click run " History ")
+    (stage "history" "History has everything that happened, with the time")))

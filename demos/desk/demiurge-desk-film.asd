@@ -6,7 +6,7 @@
   :description "The systems that film the demo of the release desk"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "demiurge" "0.28.2")
+  :depends-on ((:version "demiurge" "0.31.0")
                "demiurge/space"
                "demiurge/improve"
                "demiurge/serve"

@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.30.1.
+All systems have one version, 0.31.0.
 
 | System | Role |
 |--------|------|
@@ -92,7 +92,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.30.1). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.31.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -219,13 +219,18 @@ sections is taken off the board. Recall is that of `memory-protocol`
 (`space:make-space-memory-store`). Slice S9: [docs/SPACE-S9.md](docs/SPACE-S9.md), demo:
 [demos/memory](demos/memory/README.md).
 
-The **console** is a space on the screen: the entries with their four origins,
-the control board, the requests that wait for an answer, the members. It is a
-`ui-protocol` program, so it runs in a terminal and on the other backends. `How?`
-and `Why?` explain an entry from the board. An entry on the screen is an object:
-a click fills the argument a command waits for, and an agent names the same one.
-What an agent does in it passes the gate as its own member. Slice S6:
-[docs/SPACE-S6.md](docs/SPACE-S6.md), demo with a film:
+The **console** is a space on the screen, for a person who has not read the code.
+Home says what needs you (with the one or two things to do about it), what
+happened (who did what, as sentences) and what is here (each item, what it says
+and where it comes from). Values are shown as people read them, from the fields
+of the section; "Change..." and "This is wrong..." open a form made from them,
+so nobody types Lisp. "How do we know?" and "What is it for?" answer in
+sentences whose items can be clicked. An action is offered only when the gate
+would allow it, a refusal says who may, and "Exact terms" shows the program's
+words and the rule behind each offer. It is a `ui-protocol` program, so it runs
+in a terminal and on the other backends, and an agent runs the same commands as
+its own member. Design: [docs/CONSOLE-PEOPLE.md](docs/CONSOLE-PEOPLE.md), slice
+S6: [docs/SPACE-S6.md](docs/SPACE-S6.md), demo with a film:
 [demos/console](demos/console/README.md).
 
 ```lisp

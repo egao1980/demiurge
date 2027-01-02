@@ -1,19 +1,26 @@
 
-1. The board of a space. So far a person entered two things
+1. Home: what needs you, what happened, what is here. So far a person wrote two things
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │Click an entry to see it.
-   | Entry        Origin     By     Value                     Note                 │
-   | cause          (empty)                                                        │
-   | decision       (empty)                                                        │
-   | over-budget    (empty)                                                        │
-   | rejections     (empty)                                                        │
-   | release        (empty)                                                        │
-   | report       ● entered  owner  The build takes two min…                       │
-   | slowest        (empty)                                                        │
-   | timings      ● entered  owner  ((:step "compile" :seco…                       │
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        nothing yet                                                      │
+   | decision     nothing yet                                                      │
+   | over-budget  nothing yet                   budget works it out                │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      nothing yet                   slowest-step works it out          │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
    |
    |
    |
@@ -21,503 +28,665 @@
    |
    |
    |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
+   |Let the helpers work until nothing is left to do
 
-2. Run experts: a function computes the slowest step, rules derive what is over the budget
+2. Let the helpers work: a function works out the slowest step, rules give what is over the budget
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │Click an entry to see it.
-   | Entry        Origin      By            Value                     Note         │
-   | cause          (empty)                                                        │
-   | decision       (empty)                                                        │
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │
-   | rejections     (empty)                                                        │
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |the experts ran
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |The helpers worked.
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        nothing yet                                                      │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
    |
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |Let the experts work until nothing is left to do
+   |Let the helpers work until nothing is left to do
 
-3. The agent runs: conclude-entry "cause" "slowest report" "The tests run one by one.". Four origins, four marks. What the agent says is an assumption
+3. The agent runs: conclude-entry "cause" "slowest report" "The tests run one by one.". Where an item comes from is said in words. Nobody checked what the agent says
    => ran
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │Click an entry to see it.
-   | Entry        Origin      By            Value                     Note         │
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │
-   | decision       (empty)                                                        │
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │
-   | rejections     (empty)                                                        │
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes cause
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed cause.
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │
+   |run one by one.                                                                │
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     concluded by claude, not checked   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |Let the experts work until nothing is left to do
+   |Let the helpers work until nothing is left to do
 
-4. The person asks How? and nothing is chosen: the command waits for an entry
-
-   |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │Click an entry to see it.
-   | Entry        Origin      By            Value                     Note         │
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │
-   | decision       (empty)                                                        │
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │
-   | rejections     (empty)                                                        │
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |how-entry   Click an entry: The entry to explain. [ Cancel ]
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
-
-5. A click on the entry fills it in. How was it concluded? Down to what was entered
+4. A click on an item opens it: what it says, who made it and from what
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: cause
-   | Entry        Origin      By            Value                     Note         │ [ cause ]: asserted by claude, an assumption
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  supported by [ slowest ]: computed by slowest-step
-   | decision       (empty)                                                        │    computed from [ timings ]: entered by owner
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  supported by [ report ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes cause
-   |
-   |
-   |
-   |
-   |
-   |
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed cause.
+   | Home   Helpers   People   History                                             │cause
+   |Needs you                                                                      │claude concluded it from [ slowest ] and
+   |Nothing needs you.                                                             │[ report ].
+   |What happened                                                                  │Nobody checked it.
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │It is marked as a hypothesis.
+   |run one by one.                                                                │The tests run one by one.
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │[ How do we know? ] [ What is it for? ]
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │[ Change... ] [ Conclude... ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │[ This is wrong... ]
+   |owner wrote [ report ]: The build takes two minutes.                           │[ Close ]
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     concluded by claude, not checked   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
    |
    |
    |
    |
 
-6. An entry named in the answer is the same object: a click shows it
-
-   |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │timings
-   | Entry        Origin      By            Value                     Note         │(entered by owner)
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │Level: observation.
-   | decision       (empty)                                                        │ Step     Seconds
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │ compile  40
-   | rejections     (empty)                                                        │ link     5
-   | release        (empty)                                                        │ tests    75
-   | report       ● entered   owner         The build takes two min…               │[ Close ]
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes cause
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
-
-7. Why is it wanted? The experts that watch it, and everything that rests on it
+5. How do we know? Down to what somebody wrote
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │Why: timings
-   | Entry        Origin      By            Value                     Note         │ [ timings ] is there for
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  the expert slowest-step watches it
-   | decision       (empty)                                                        │  the expert budget watches it
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  [ over-budget ] rests on it: derived by budget
-   | rejections     (empty)                                                        │  [ slowest ] rests on it: computed by slowest-step
-   | release        (empty)                                                        │    [ cause ] rests on it: asserted by claude, an
-   | report       ● entered   owner         The build takes two min…               │             assumption
-   | slowest      ƒ computed  slowest-step  tests                                  │[ Close ]
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes cause
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed cause.
+   | Home   Helpers   People   History                                             │How do we know cause?
+   |Needs you                                                                      │claude concluded [ cause ] from [ slowest ]
+   |Nothing needs you.                                                             │and [ report ]. Nobody checked it.
+   |What happened                                                                  │  slowest-step worked out [ slowest ] from
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │  [ timings ].
+   |run one by one.                                                                │    owner wrote [ timings ].
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │  owner wrote [ report ].
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │[ Change... ] [ Conclude... ]
+   |owner wrote [ report ]: The build takes two minutes.                           │[ This is wrong... ]
+   |What is here                                                                   │[ Close ]
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     concluded by claude, not checked   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |Why is it wanted: what rests on it and who waits for it
+   |How do we know it: who made it, from what, down to what somebody wrote
 
-8. The agent runs: how-entry "over-budget". It names the same objects; a derived entry has its rule and its facts
+6. An item named in a sentence is the same object. Rows are a table, not printed Lisp
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed cause.
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │It is marked as an observation.
+   |What happened                                                                  │ Step     Seconds
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │ compile  40
+   |run one by one.                                                                │ link     5
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │ tests    75
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │[ Change... ] [ Conclude... ]
+   |owner wrote [ report ]: The build takes two minutes.                           │[ This is wrong... ]
+   |What is here                                                                   │[ Close ]
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     concluded by claude, not checked   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+7. What is it for? The helpers that read it, and everything that rests on it
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed cause.
+   | Home   Helpers   People   History                                             │What is timings for?
+   |Needs you                                                                      │[ timings ] is used like this:
+   |Nothing needs you.                                                             │  The helper slowest-step reads it.
+   |What happened                                                                  │  The helper budget reads it.
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │  [ over-budget ] rests on it.
+   |run one by one.                                                                │  [ slowest ] rests on it.
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │    [ cause ] rests on it.
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │[ Change... ] [ Conclude... ]
+   |owner wrote [ report ]: The build takes two minutes.                           │[ This is wrong... ]
+   |What is here                                                                   │[ Close ]
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     concluded by claude, not checked   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
+   |
+   |
+   |
+   |What is it for: who reads it and what rests on it
+
+8. Change... opens a form made from the fields of the item: a row to add, rows to take out
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed cause.
+   | Home   Helpers   People   History                                             │What is timings for?
+   |Needs you                                                                      │[ timings ] is used like this:
+   |Nothing needs you.                                                             │  The helper slowest-step reads it.
+   |What happened                                                                  │  The helper budget reads it.
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │  [ over-budget ] rests on it.
+   |run ┌─Change timings───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   |slow│A row to add (leave it empty to add none):                                                                                │
+   |the │Step: lint                                                                                                                │
+   |owne│Seconds: 30                                                                                                               │
+   |owne│[ ] Take out: compile 40                                                                                                  │
+   |What│[ ] Take out: link 5                                                                                                      │
+   | Ite│[ ] Take out: tests 75                                                                                                    │
+   | cau│[ Save ] [ Cancel ]                                                                                                       │
+   | dec└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
+   |
+   |
+   |
+   |
+
+9. Saved. Nobody typed Lisp, and What happened says who did what
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner changed timings.
+   | Home   Helpers   People   History                                             │What is timings for?
+   |Needs you                                                                      │[ timings ] is used like this:
+   |Nothing needs you.                                                             │  The helper slowest-step reads it.
+   |What happened                                                                  │  The helper budget reads it.
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │  [ over-budget ] rests on it.
+   |run one by one.                                                                │  [ slowest ] rests on it.
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │    [ cause ] rests on it.
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │[ Change... ] [ Conclude... ]
+   |owner wrote [ report ]: The build takes two minutes.                           │[ This is wrong... ]
+   |What is here                                                                   │[ Close ]
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     concluded by claude, not checked   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      from the rules of budget           │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         worked out by slowest-step         │
+   | timings      compile 40 · … (3 rows)       written by owner                   │
+   |
+   |
+   |
+   |Change what an item says
+
+10. The agent runs: how-entry "over-budget". The agent names the same objects; what follows from rules has its rule and its facts
    => ran
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   | Entry        Origin      By            Value                     Note         │ [ over-budget ]: derived by budget
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  over tests 75, by the rule a-minute-each
-   | decision       (empty)                                                        │    because timing tests 75
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  derived from [ timings ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes cause
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner changed timings.
+   | Home   Helpers   People   History                                             │How do we know over-budget?
+   |Needs you                                                                      │[ over-budget ] follows from [ timings ] by
+   |Nothing needs you.                                                             │the rules of budget.
+   |What happened                                                                  │  over tests 75, by the rule a-minute-each
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │    because timing tests 75
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │  owner wrote [ timings ]. It changed since.
+   |run one by one.                                                                │[ How do we know? ] [ What is it for? ]
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │[ This is wrong... ]
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │[ Close ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
-   |Why is it wanted: what rests on it and who waits for it
+   |Let the helpers work until nothing is left to do
 
-9. Conclude: the person clicks the entry to write, then what it rests on
-
-   |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   | Entry        Origin      By            Value                     Note         │ [ over-budget ]: derived by budget
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  over tests 75, by the rule a-minute-each
-   | decision       (empty)                                                        │    because timing tests 75
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  derived from [ timings ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |conclude-entry :entry "decision"   Click an entry: The entries it rests on, with spaces between them. [ Cancel ]
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-
-10. Only the value is missing, so a form asks for it
+11. Conclude: the person clicks what it rests on
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   | Entry        Origin      By            Value                     Note         │ [ over-budget ]: derived by budget
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  over tests 75, by the rule a-minute-each
-   | decision       (empty)                                                        │    because timing tests 75
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  derived from [ timings ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | rel┌─Conclude...──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-   | rep│Value:                                                                                                                    │
-   | slo│Its value                                                                                                                 │
-   | tim│[ Run ]                                                                                                                   │
-   |conc│[ Cancel ]                                                                                                                │
-   |    └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |Conclude decision - click an item: The items it rests on, with spaces between them. [ Cancel ]
+   | Home   Helpers   People   History                                             │decision
+   |Needs you                                                                      │Nothing here yet.
+   |Nothing needs you.                                                             │[ What is it for? ]
+   |What happened                                                                  │[ Change... ] [ Conclude... ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │[ Close ]
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │
+   |run one by one.                                                                │
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Write an item and say which items it rests on
 
-11. Written, with its support
+12. Only what it should say is missing, so a form asks for it
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   | Entry        Origin      By            Value                     Note         │ [ over-budget ]: derived by budget
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  over tests 75, by the rule a-minute-each
-   | decision     ● entered   owner         Run them in parallel.                  │    because timing tests 75
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  derived from [ timings ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |owner writes decision
-   |
-   |
-   |
-   |
-   |
-   |
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |Conclude decision - click an item: The items it rests on, with spaces between them. [ Cancel ]
+   | Home   Helpers   People   History                                             │decision
+   |Needs you                                                                      │Nothing here yet.
+   |Nothing needs you.                                                             │[ What is it for? ]
+   |What happened                                                                  │[ Change... ] [ Conclude... ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │[ Close ]
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │
+   |run one by one.                                                                │
+   |slow┌─Conclude...──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   |the │Value:                                                                                                                    │
+   |owne│What it should say                                                                                                        │
+   |What│[ Run ]                                                                                                                   │
+   | Ite│[ Cancel ]                                                                                                                │
+   | cau└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | decision     nothing yet                                                      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
    |
 
-12. The agent runs: write-entry "report" "All is well.". The gate of the space says no: the agent acts as its own member
+13. Written, with what it rests on
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner changed decision.
+   | Home   Helpers   People   History                                             │decision
+   |Needs you                                                                      │owner wrote it from [ cause ].
+   |Nothing needs you.                                                             │It is out of date: what it rests on changed since.
+   |What happened                                                                  │Run them in parallel.
+   |owner wrote [ decision ] from [ cause ]: Run them in parallel.                 │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │[ Change... ] [ Conclude... ]
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │[ This is wrong... ]
+   |run one by one.                                                                │[ Close ]
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
+   |
+   |
+   |
+   |
+
+14. The agent runs: write-entry "report" "All is well.". The gate of the space says no, and the console says who may
    => ran
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   | Entry        Origin      By            Value                     Note         │ [ over-budget ]: derived by budget
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  over tests 75, by the rule a-minute-each
-   | decision     ● entered   owner         Run them in parallel.                  │    because timing tests 75
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  derived from [ timings ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes report: refused. "claude" may not write "report" in space "incident".
-   |Decision: forbid.
-   |Deciding layer: operator.
-   |No rule decided; the layer's default no-operator-rule (forbid) applies.
-   |Feedback: No operator rule permits this.
-   |
-   |
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude may not change report. owner may.
+   | Home   Helpers   People   History                                             │decision
+   |Needs you                                                                      │owner wrote it from [ cause ].
+   |Nothing needs you.                                                             │It is out of date: what it rests on changed since.
+   |What happened                                                                  │Run them in parallel.
+   |owner wrote [ decision ] from [ cause ]: Run them in parallel.                 │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │[ Change... ] [ Conclude... ]
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │[ This is wrong... ]
+   |run one by one.                                                                │[ Close ]
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |the rules of budget gave [ over-budget ] from [ timings ]: tests 75            │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
    |
 
-13. The agent runs: write-entry "release" "0.16.0". Here the policy asks a person
+15. The agent runs: write-entry "release" "0.16.0". Here the policy asks a person: it is on top of Home, with what can be done about it
    => ran
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.   Waiting for an answer: 1.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests (1)   Members                                      │How: over-budget
-   | Entry        Origin      By            Value                     Note         │ [ over-budget ]: derived by budget
-   | cause        ? asserted  claude        The tests run one by on…  assumption   │  over tests 75, by the rule a-minute-each
-   | decision     ● entered   owner         Run them in parallel.                  │    because timing tests 75
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…               │  derived from [ timings ]: entered by owner
-   | rejections     (empty)                                                        │[ Close ]
-   | release        (empty)                                                        │
-   | report       ● entered   owner         The build takes two min…               │
-   | slowest      ƒ computed  slowest-step  tests                                  │
-   | timings      ● entered   owner         ((:step "compile" :seco…               │
-   |claude writes release ...
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-
-14. The person looks at the request
-
-   |Space incident
-   |incident: Why is the build slow?   You are owner.   Waiting for an answer: 1.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests (1)   Members                                      │How: over-budget
-   |[ #1 ] claude asks to write release: (:WRITE "0.16.0") [ Approve ] [ Deny ]    │ [ over-budget ]: derived by budget
-   |                                                                               │  over tests 75, by the rule a-minute-each
-   |                                                                               │    because timing tests 75
-   |                                                                               │  derived from [ timings ]: entered by owner
-   |                                                                               │[ Close ]
-   |claude writes release ...
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |One moment: claude changes release.
+   | Home (1)   Helpers   People   History                                         │decision
+   |Needs you (1)                                                                  │owner wrote it from [ cause ].
+   |claude asks your permission to change [ release ]: 0.16.0                      │It is out of date: what it rests on changed since.
+   |[ Allow ] [ Refuse ]                                                           │Run them in parallel.
+   |What happened                                                                  │[ How do we know? ] [ What is it for? ]
+   |claude asked permission to change [ release ]: 0.16.0.                         │[ Change... ] [ Conclude... ]
+   |owner wrote [ decision ] from [ cause ]: Run them in parallel.                 │[ This is wrong... ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │[ Close ]
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │
+   |run one by one.                                                                │
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
 
-15. The agent runs: approve-request 1. An agent does not answer for a person
+16. The agent runs: approve-request 1. An agent does not answer for a person
    => refused: The command is not available now
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.   Waiting for an answer: 1.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests (1)   Members                                      │How: over-budget
-   |[ #1 ] claude asks to write release: (:WRITE "0.16.0") [ Approve ] [ Deny ]    │ [ over-budget ]: derived by budget
-   |                                                                               │  over tests 75, by the rule a-minute-each
-   |                                                                               │    because timing tests 75
-   |                                                                               │  derived from [ timings ]: entered by owner
-   |                                                                               │[ Close ]
-   |claude writes release ...
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |One moment: claude changes release.
+   | Home (1)   Helpers   People   History                                         │decision
+   |Needs you (1)                                                                  │owner wrote it from [ cause ].
+   |claude asks your permission to change [ release ]: 0.16.0                      │It is out of date: what it rests on changed since.
+   |[ Allow ] [ Refuse ]                                                           │Run them in parallel.
+   |What happened                                                                  │[ How do we know? ] [ What is it for? ]
+   |claude asked permission to change [ release ]: 0.16.0.                         │[ Change... ] [ Conclude... ]
+   |owner wrote [ decision ] from [ cause ]: Run them in parallel.                 │[ This is wrong... ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │[ Close ]
+   |claude concluded [ cause ] from [ slowest ] and [ report ]: The tests          │
+   |run one by one.                                                                │
+   |slowest-step worked out [ slowest ] from [ timings ]: tests                    │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      nothing yet                                                      │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
 
-16. The person approves, and the write goes through, once
-
-   |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   |Nobody waits for an answer.                                                    │ [ over-budget ]: derived by budget
-   |                                                                               │  over tests 75, by the rule a-minute-each
-   |                                                                               │    because timing tests 75
-   |                                                                               │  derived from [ timings ]: entered by owner
-   |                                                                               │[ Close ]
-   |claude writes release
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |How was it concluded: what it was made from and who says so
-
-17. New timings arrive from elsewhere. What rested on the old ones is stale
+17. The person allows it, and the change goes through, once
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │How: over-budget
-   | Entry       Origin     By           Value                    Note             │ [ over-budget ]: derived by budget
-   | cause       ? assert…  claude       The tests run one by o…  stale, assumpti… │  over tests 75, by the rule a-minute-each
-   | decision    ● entered  owner        Run them in parallel.    stale            │    because timing tests 75
-   | over-budg…  ∴ derived  budget       ((:step "tests" :secon…  stale            │  derived from [ timings ]: entered by owner,
-   | rejections    (empty)                                                         │                          changed since
-   | release     ? assert…  claude       0.16.0                   assumption       │[ Close ]
-   | report      ● entered  owner        The build takes two mi…                   │
-   | slowest     ƒ comput…  slowest-st…  tests                    stale            │
-   | timings     ● entered  owner        ((:step "compile" :sec…                   │
-   |claude writes release
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed release.
+   | Home   Helpers   People   History                                             │decision
+   |Needs you                                                                      │owner wrote it from [ cause ].
+   |Nothing needs you.                                                             │It is out of date: what it rests on changed since.
+   |What happened                                                                  │Run them in parallel.
+   |claude concluded [ release ]: 0.16.0                                           │[ How do we know? ] [ What is it for? ]
+   |owner allowed claude to change [ release ]: 0.16.0.                            │[ Change... ] [ Conclude... ]
+   |claude asked permission to change [ release ]: 0.16.0.                         │[ This is wrong... ]
+   |owner wrote [ decision ] from [ cause ]: Run them in parallel.                 │[ Close ]
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30              │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      0.16.0                        concluded by claude, not checked   │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 40 · … (4 rows)       written by owner                   │
    |
    |
    |
    |
-   |
-   |
-   |
-   |
-   |
-   |
+   |Let the helpers work until nothing is left to do
 
-18. The person rejects the agent's conclusion and says why
-
-   |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │cause
-   | Entry       Origin     By           Value                    Note             │(asserted by claude, an assumption)
-   | cause       ? assert…  claude       The tests run one by o…  stale, assumpti… │Level: hypothesis. What it rests on changed since.
-   | decision    ● entered  owner        Run them in parallel.    stale            │The tests run one by one.
-   | over-budg…  ∴ derived  budget       ((:step "tests" :secon…  stale            │[ Close ]
-   | rej┌─Reject...────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-   | rel│Reason: They already run in parallel.                                                                                     │
-   | rep│What is wrong with it                                                                                                     │
-   | slo│Expect:                                                                                                                   │
-   | tim│What it should be: (:is value), (:has entry), (:lacks entry), or a list of them                                           │
-   |clau│[ Run ]                                                                                                                   │
-   |    │[ Cancel ]                                                                                                                │
-   |    └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-   |
-
-19. It is off the board, and the case is kept with what it rested on
+18. New timings arrive from elsewhere. What rested on the old ones is out of date
 
    |Space incident
-   |incident: Why is the build slow?   You are owner.
-   |[ How? ] [ Why? ] [ Write... ] [ Conclude... ] [ Reject... ] [ Run experts ] [ Commands ]
-   | Board   Control   Requests   Members                                          │rejections
-   | Entry        Origin      By            Value                     Note         │(entered by owner)
-   | cause          (empty)                                                        │
-   | decision     ● entered   owner         Run them in parallel.     stale        │Entry: cause
-   | over-budget  ∴ derived   budget        ((:step "tests" :second…  stale        │Event: 10
-   | rejections   ● entered   owner         ((:entry "cause" :event…               │Value: The tests run one by one.
-   | release      ? asserted  claude        0.16.0                    assumption   │Author: claude
-   | report       ● entered   owner         The build takes two min…               │Origin: :asserted
-   | slowest      ƒ computed  slowest-step  tests                     stale        │Support: ((:entry "slowest" :event 9) (:entry "repor
-   | timings      ● entered   owner         ((:step "compile" :seco…               │Reason: They already run in parallel.
-   |                                                                               │By: owner
-   |                                                                               │Id: 1
-   |                                                                               │Case: correction/1
-   |                                                                               │Expect: ((:not "The tests run one by one."))
-   |                                                                               │[ Close ]
-   |rejected cause
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed release.
+   | Home   Helpers   People   History                                             │decision
+   |Needs you                                                                      │owner wrote it from [ cause ].
+   |Nothing needs you.                                                             │It is out of date: what it rests on changed since.
+   |What happened                                                                  │Run them in parallel.
+   |owner wrote [ timings ]: compile 90 · link 5 · tests 20                        │[ How do we know? ] [ What is it for? ]
+   |claude concluded [ release ]: 0.16.0                                           │[ Change... ] [ Conclude... ]
+   |owner allowed claude to change [ release ]: 0.16.0.                            │[ This is wrong... ]
+   |claude asked permission to change [ release ]: 0.16.0.                         │[ Close ]
+   |owner wrote [ decision ] from [ cause ]: Run them in parallel.                 │
+   |What is here                                                                   │
+   | Item         Says                          Where it comes from                │
+   | cause        The tests run one by one.     out of date; concluded by claude   │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      0.16.0                        concluded by claude, not checked   │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 90 · … (3 rows)       written by owner                   │
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+19. This is wrong... asks what is wrong, and what should be there instead
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |claude changed release.
+   | Home   Helpers   People   History                                             │cause
+   |Needs you                                                                      │claude concluded it from [ slowest ] and
+   |Nothing needs you.                                                             │[ report ].
+   |What happened                                                                  │Nobody checked it.
+   |owner wrote [ timings ]: compile 90 · link 5 · tests 20                        │It is out of date: what it rests on changed since.
+   |claude concluded [ release ]: 0.16.0                                           │It is marked as a hypothesis.
+   |owner allowed claude to change [ release ]: 0.16.0.                            │The tests run one by one.
+   |clau┌─cause is wrong───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+   |owne│What is wrong with it: They already run in parallel.                                                                      │
+   |What│What should be there: ‹ it should say this ›                                                                              │
+   | Ite│The text:                                                                                                                 │
+   | cau│[ Say so ] [ Cancel ]                                                                                                     │
+   | dec└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  nothing yet                                                      │
+   | release      0.16.0                        concluded by claude, not checked   │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 90 · … (3 rows)       written by owner                   │
    |
    |
    |
    |
    |
 
-20. Who is no member has no console
+20. It is off the board, and the correction is kept: what was said, by whom, and what is wrong
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said cause is wrong.
+   | Home   Helpers   People   History                                             │corrections
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │owner said cause is wrong: They already run in
+   |What happened                                                                  │parallel.
+   |[ cause ] was taken off.                                                       │  It said: The tests run one by one. (concluded by
+   |owner said [ cause ] is wrong: They already run in parallel.                   │claude)
+   |owner wrote [ timings ]: compile 90 · link 5 · tests 20                        │[ How do we know? ] [ What is it for? ]
+   |claude concluded [ release ]: 0.16.0                                           │[ Change... ] [ Conclude... ]
+   |owner allowed claude to change [ release ]: 0.16.0.                            │[ This is wrong... ]
+   |What is here                                                                   │[ Close ]
+   | Item         Says                          Where it comes from                │
+   | cause        nothing yet                                                      │
+   | decision     Run them in parallel.         out of date; written by owner      │
+   | over-budget  tests 75                      out of date; from the rules of…    │
+   | corrections  1, the last: cause is wrong   written by owner                   │
+   | release      0.16.0                        concluded by claude, not checked   │
+   | report       The build takes two minutes.  written by owner                   │
+   | slowest      tests                         out of date; worked out by…        │
+   | timings      compile 90 · … (3 rows)       written by owner                   │
+   |
+   |
+   |
+   |
+   |
+
+21. The program's own terms and the values as data are one click away
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Plain words ]
+   |owner said cause is wrong.
+   | Home   Helpers   People   History                                             │rejections
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │Origin: entered.
+   |What happened                                                                  │((:entry "cause" :event 10 :value
+   |[ cause ] was taken off.                                                       │  "The tests run one by one." :author
+   |owner said [ cause ] is wrong: They already run in parallel.                   │  "claude" :origin :asserted :from
+   |owner wrote [ timings ]: compile 90 · link 5 · tests 20                        │  common-lisp:nil :support
+   |claude concluded [ release ]: 0.16.0                                           │  ((:entry "slowest" :event 9)
+   |owner allowed claude to change [ release ]: 0.16.0.                            │   (:entry "report" :event 4))
+   |What is here                                                                   │  :reason "They already run in parallel." :by
+   | Item       Says                        Origin  Author      Level      State   │  "owner" :id 1 :case "correction/1" :expect
+   | cause      nothing yet                                     hypothes…          │  ((:not "The tests run one by one."))))
+   | decision   Run them in parallel.       enter…  owner                   stale  │[ How do we know? ] [ What is it for? ]
+   | over-bud…  tests 75                    deriv…  budget                  stale  │[ Change... ] [ Conclude... ]
+   | rejectio…  1, the last: cause is wro…  enter…  owner                          │[ This is wrong... ]
+   | release    0.16.0                      asser…  claude                 assump… │[ Close ]
+   | report     The build takes two minut…  enter…  owner       observat…          │
+   | slowest    tests                       compu…  slowest-s…              stale  │
+   | timings    compile 90 · … (3 rows)     enter…  owner       observat…          │
+   |
+   |
+   |
+   |
+   |Show the program's own terms beside the plain words, and values as Lisp
+
+22. History has everything that happened, with the time
+
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ]
+   |owner said cause is wrong.
+   | Home   Helpers   People   History                                             │corrections
+   |What happened                                                                  │owner wrote it.
+   |23:28  [ cause ] was taken off.                                                │owner said cause is wrong: They already run in
+   |23:28  owner said [ cause ] is wrong: They already run in parallel.            │parallel.
+   |23:28  owner wrote [ timings ]: compile 90 · link 5 · tests 20                 │  It said: The tests run one by one. (concluded by
+   |23:28  claude concluded [ release ]: 0.16.0                                    │claude)
+   |23:28  owner allowed claude to change [ release ]: 0.16.0.                     │[ How do we know? ] [ What is it for? ]
+   |23:28  claude asked permission to change [ release ]: 0.16.0.                  │[ Change... ] [ Conclude... ]
+   |23:28  owner wrote [ decision ] from [ cause ]: Run them in parallel.          │[ This is wrong... ]
+   |23:28  owner wrote [ timings ]: compile 40 · link 5 · tests 75 · lint 30       │[ Close ]
+   |23:28  claude concluded [ cause ] from [ slowest ] and [ report ]: The         │
+   |       tests run one by one.                                                   │
+   |23:28  slowest-step worked out [ slowest ] from [ timings ]: tests             │
+   |23:28  the rules of budget gave [ over-budget ] from [ timings ]: tests        │
+   |       75                                                                      │
+   |23:28  owner wrote [ timings ]: compile 40 · link 5 · tests 75                 │
+   |23:28  owner wrote [ report ]: The build takes two minutes.                    │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+23. Who is no member has no console
 
    => not-a-member: "nobody" is no member of the space incident: its manifest has no such [[member]].
    restart use-value: the console of owner

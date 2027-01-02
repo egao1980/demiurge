@@ -18,8 +18,8 @@
 (defparameter *source* (merge-pathnames "incident/" (uiop:pathname-directory-pathname *load-truename*))
   "The space directory of the demo. It is copied, never opened.")
 
-(defparameter *cols* 96)
-(defparameter *rows* 20)
+(defparameter *cols* 108)
+(defparameter *rows* 24)
 
 ;;; The space --------------------------------------------------------------------------------
 
@@ -133,44 +133,44 @@ whose terminals to look at, and lines of text, either of them maybe none."
               (setf code its-code
                     ada (attach "ada" ada-url :pairing code :principal "owner"))
               (shows ada "The build takes")
-              (stage "Ada has no token. The owner pairs her, and she types the code. Her view says it is the owner: nobody looks at that. She is ada, and she is not told that there is an entry customer"
+              (stage "Ada has no token. The owner pairs her, and she types the code. Her view says it is the owner: nobody looks at that. She is ada, and she is not told that there is an item customer"
                      (list owner ada))
 
-              (click ada "cause")
+              (click ada " cause")
               (shows ada "[ Close ]")
-              (click ada "Write...")
-              (shows ada "Value:")
+              (click ada "[ Change... ]")
+              (shows ada "What it should say")
               (type-text ada "The tests run one by one.")
-              (shows ada "Value: The tests run one by one.")
-              (stage "Ada clicks an entry and writes. What she has open is on her terminal only"
+              (shows ada "say: The tests run one by one.")
+              (stage "Ada clicks an item and presses Change. The form is on her terminal only"
                      (list owner ada))
 
-              (click ada "[ Run ]")
+              (click ada "[ Save ]")
               (shows owner "The tests run")
-              (shows ada "ada writes cause")
+              (shows ada "ada changed cause.")
               ;; the board is read again after the notice
-              (shows ada "Level: hypothesis")
+              (shows ada "ada wrote it.")
               (stage "The gate lets ada conclude. The owner sees it, and whose it is" (list owner ada))
 
-              (click ada "report")
-              (shows ada "Level: observation")
-              (click ada "Write...")
-              (shows ada "Value:")
-              (type-text ada "All is well.")
-              (shows ada "Value: All is well.")
-              (click ada "[ Run ]")
-              (shows ada "refused.")
-              (stage "Ada may not write the report. The policy of the space decides, as for every other wire"
+              (click ada " report")
+              (shows ada "owner wrote it.")
+              (click ada "[ All commands ]")
+              (shows ada "Command:")
+              (type-text ada "write-entry \"report\" \"All is well.\"")
+              (shows ada "\"All is well.\"")
+              (terminal:tui-press (seat-tui ada) :enter)
+              (shows ada "ada may not change report.")
+              (stage "Ada may not change the report, so its Change button is not there. She runs the command by its name all the same, and is told who may. The policy of the space decides, as for every other wire"
                      (list owner ada))
 
               (let ((second (attach "owner, a second terminal" url :token "owner-token")))
                 (shows second "Initech")
-                (click second "Members")
+                (click second " People ")
                 (shows second "looks at")
                 (shows owner "looks at")
                 (stage "The owner's second terminal is on the same run: a click in one shows in both. Ada has another run"
                        (list owner second))
-                (click second "Board")
+                (click second " Home ")
                 (shows owner "Initech")
                 (leave second))
 
@@ -204,7 +204,7 @@ whose terminals to look at, and lines of text, either of them maybe none."
                 (claude (attach "claude" (apps:app-url wire s "claude") :token "claude-token")))
             (shows owner "Initech")
             (shows claude "The build takes")
-            (click claude "[ Commands ]")
+            (click claude "[ All commands ]")
             (shows claude "Command:")
             (type-text claude "write-entry \"release\" \"0.22.0\"")
             (shows claude "\"0.22.0\"")
@@ -212,19 +212,17 @@ whose terminals to look at, and lines of text, either of them maybe none."
                    (list owner claude))
 
             (terminal:tui-press (seat-tui claude) :enter)
-            (shows owner "Waiting for an answer: 1.")
-            (click owner "Requests")
-            (shows owner "claude asks to write")
-            (shows claude "claude writes release ...")
-            (stage "The policy asks. Claude's command waits for a person, and claude is none"
+            (shows owner "Needs you (1)")
+            (shows owner "claude asks your permission to change")
+            (shows claude "One moment: claude changes release.")
+            (stage "The policy asks. It is on top of the owner's Home; claude's command waits for a person, and claude is none"
                    (list owner claude))
 
-            (click owner "[ Approve ]")
-            (shows owner "Nobody waits")
-            (click owner "Board")
+            (click owner "[ Allow ]")
+            (shows owner "Nothing needs you.")
             (shows owner "0.22.0")
             (shows claude "0.22.0")
-            (stage "The owner approves" (list owner claude))
+            (stage "The owner allows it" (list owner claude))
             (leave claude)
             (leave owner)))
         s :agent-access :act)

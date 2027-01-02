@@ -17,13 +17,15 @@
    (level :initarg :level :initform nil :reader section-level)
    (relation :initarg :relation :initform nil :reader section-relation)
    (fields :initarg :fields :initform '() :reader section-fields)
-   (checkers :initarg :checkers :initform '() :reader section-checkers))
+   (checkers :initarg :checkers :initform '() :reader section-checkers)
+   (presentation :initarg :presentation :initform nil :reader section-presentation))
   (:documentation "A declared [[section]]: keyword key, schema name, merge rule
 name, and its level of abstraction (a name such as \"hypothesis\") or NIL. With a
 LIMIT it holds a text of at most so many characters. Its
 entries are facts of RELATION, a keyword, when it has one: a record of FIELDS
 (keywords) each, or a constant when there are none. CHECKERS are the names of
-its checkers, in the order they run."))
+its checkers, in the order they run. PRESENTATION is a name, or NIL: how an app
+shows its value to a person. The space does not look at it."))
 
 (defclass space-checker ()
   ((name :initarg :name :reader checker-name)

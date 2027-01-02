@@ -3,17 +3,21 @@
 ;;; The model. Values only: ui-update copies it.
 
 (defstruct (model (:conc-name model-))
-  (tab "board")
+  (tab "home")
   ;; the last SNAPSHOT, or NIL before the first
   snapshot
   ;; what the right side is about: (KIND NAME), see PROJECT-SPACE, or NIL
   detail
   ;; an invocation that waits for the person to click its next argument, or NIL
   picking
+  ;; the form that is open: (COMMAND NAME . OPTIONS), see ITEM-FORM, or NIL
+  form
   ;; a projection is under way; something changed since it began
   projecting dirty
-  ;; the last thing that happened, for the person
-  (notice "")
+  ;; the last thing that happened, for the person, and the same in the program's terms
+  (notice "") notice-exact
+  ;; are the precise terms shown beside the plain words
+  exact
   ;; the principals of the views that are connected
   (here '())
   ;; of ui-protocol/commands
@@ -26,6 +30,11 @@
    (changed :initform nil :accessor console-changed-p
             :documentation "Was the run told of a change that no projection began after?")
    (run :initform nil :accessor console-run)
+   (feed :initform '() :accessor console-feed
+         :documentation "What happened, HAPPENINGs, newest first. Only a projection touches it.")
+   (last-event :initform 0 :accessor console-last-event
+               :documentation "The journal event the feed was read up to.")
+   (feed-lock :initform (bt2:make-lock :name "space console feed") :reader console-feed-lock)
    (lock :initform (bt2:make-lock :name "space console") :reader console-lock))
   (:default-initargs :surfaces-at '("main"))
   (:documentation "A ui-protocol program over a space. See MAKE-CONSOLE."))
@@ -96,10 +105,26 @@ inside a write, with the board's lock held, so it only sends."
       (bb:remove-section-write-interceptor board console)))
   console)
 
+(defparameter *feed-length* 500 "A console remembers so many things that happened.")
+
 (defun project (console detail)
   (bt2:with-lock-held ((console-lock console))
     (setf (console-changed-p console) nil))
-  (project-space (console-space console) (console-member console) detail))
+  (let* ((space (console-space console))
+         (member (console-member console))
+         ;; the board first: reading it waits for an update that is under way, and the
+         ;; journal has that update by then
+         (snapshot (project-space space member detail)))
+    ;; one projection at a time reads on from where the last one stopped. Not under
+    ;; CONSOLE-LOCK: a write waits for that one (TELL-CHANGED), and this waits for writes
+    (bt2:with-lock-held ((console-feed-lock console))
+      (multiple-value-bind (new last)
+          (happenings space member :after (console-last-event console))
+        (let ((feed (append (reverse new) (console-feed console))))
+          (setf (console-feed console) (subseq feed 0 (min *feed-length* (length feed)))
+                (console-last-event console) last)))
+      (setf (snapshot-feed snapshot) (console-feed console)))
+    snapshot))
 
 (defun refresh (console model)
   "MODEL, and the command that reads the space again, off the UI thread. One projection at
@@ -163,59 +188,123 @@ an agent is one of another kind."
 
 ;;; Doing ----------------------------------------------------------------------------------
 
-(defun act (console model what function)
-  "Do WHAT, a string, by calling FUNCTION off the UI thread: it may wait for a person's
-answer."
+(defun deed (action resource)
+  "What ACTION on RESOURCE is called, after `to`."
+  (let ((expert (and (uiop:string-prefix-p "space/learned/" resource)
+                     (subseq resource (length "space/learned/")))))
+    (cond (expert (format nil "~:[decide about~;~:*~a~] suggestions for ~a"
+                          (cdr (assoc action '(("propose" . "make") ("trial" . "try"))
+                                      :test #'equal))
+                          expert))
+          ((equal action "write") (format nil "change ~a" resource))
+          (t (format nil "~a ~a" action resource)))))
+
+(defun refusal-text (space condition)
+  "What the gate refused, in words, and who may do it."
+  (let* ((member (space:space-forbidden-member condition))
+         (name (if (stringp member) member (space:member-name member)))
+         (action (string-downcase (space:space-forbidden-action condition)))
+         (resource (section-name (space:space-forbidden-resource condition)))
+         (deed (deed action resource)))
+    (if (typep condition 'space:space-approval-denied)
+        (format nil "~a asked to ~a, and was not allowed to." name deed)
+        (let ((others (loop for other in (space:space-members space)
+                            for decision = (space:space-request
+                                            space other action resource
+                                            :arguments (space:space-forbidden-arguments condition))
+                            when (eq :permit (policy:decision-effect decision))
+                              collect (space:member-name other))))
+          (format nil "~a may not ~a. ~:[Nobody may.~;~:*~{~a~} may.~]"
+                  name deed (and-parts others))))))
+
+(defun act (console model doing function &key done failing)
+  "Call FUNCTION off the UI thread: it may wait for a person's answer. DOING is said
+meanwhile. Then DONE is said, or the string FUNCTION returns; what the gate refuses is said
+as REFUSAL-TEXT does, and any other error after FAILING."
   (let ((space (console-space console)))
-    (setf (model-notice model) (format nil "~a ..." what))
+    (setf (model-notice model) doing
+          (model-notice-exact model) nil)
     (values model
             (ui:task (lambda ()
-                       (let ((value (space:call-with-approvals space function)))
-                         (if (stringp value) value what)))
-                     :message '(:done) :error-message `(:failed ,what)))))
+                       (handler-case
+                           (let ((value (space:call-with-approvals space function)))
+                             (if (stringp value) value done))
+                         (space:space-forbidden (condition)
+                           (list :refused (refusal-text space condition)
+                                 (princ-to-string condition)))
+                         (space:section-check-failed (condition)
+                           (list :refused
+                                 (format nil "~a proposed a change to ~a. The check ~a refused it."
+                                         (space:section-check-failed-member condition)
+                                         (section-name (space:section-check-failed-key condition))
+                                         (space:section-check-failed-checker condition))
+                                 (princ-to-string condition)))))
+                     :message '(:done) :error-message `(:failed ,failing)))))
 
 (defun explain-to (console model kind name)
   (setf (model-detail model) (list kind name))
   (refresh console model))
 
 (defun do-command (console model name &key entry value support reason id note expert expect)
-  (let ((space (console-space console)))
-    (flet ((write-value (member support)
-             (act console model (format nil "~a writes ~a" member entry)
+  (let* ((space (console-space console))
+         (item (and entry (section-name entry))))
+    (flet ((open-form ()
+             (setf (model-form model) (list name item))
+             model)
+           (write-value (member support)
+             (act console model (format nil "One moment: ~a changes ~a." member item)
                   (lambda ()
-                    (space:space-write space member (section-name entry)
-                                       (read-value space (section-name entry) value)
+                    (space:space-write space member item (read-value space item value)
                                        :support support)
-                    nil)))
-           (answer (member answer)
-             (act console model (format nil "~a ~(~a~) request ~d" member answer id)
-                  (lambda () (space:answer-approval space member id answer :note note) nil)))
-           (on-lesson (does function &rest arguments)
+                    nil)
+                  :done (format nil "~a changed ~a." member item)
+                  :failing (format nil "~a could not change ~a" member item)))
+           (answer (member answer doing done)
+             (act console model (format nil "One moment: ~a ~a request ~d." member doing id)
+                  (lambda () (space:answer-approval space member id answer :note note) nil)
+                  :done (format nil "~a ~a request ~d." member done id)
+                  :failing (format nil "~a could not answer request ~d" member id)))
+           (on-lesson (doing done function &rest arguments)
              (let ((member (acting-member console)))
-               (act console model (format nil "~a ~a lesson ~d" member does id)
-                    (lambda () (apply function space member id arguments))))))
+               (act console model (format nil "One moment: ~a ~a suggestion ~d." member doing id)
+                    (lambda () (apply function space member id arguments))
+                    :done (format nil done member id)
+                    :failing (format nil "That did not work for suggestion ~d" id)))))
       (ecase name
-        (show-entry (explain-to console model :show (section-name entry)))
-        (how-entry (explain-to console model :how (section-name entry)))
-        (why-entry (explain-to console model :why (section-name entry)))
+        (show-entry (explain-to console model :show item))
+        (how-entry (explain-to console model :how item))
+        (why-entry (explain-to console model :why item))
         (why-ran (explain-to console model :ran expert))
         (show-lesson (explain-to console model :lesson id))
-        (write-entry (write-value (acting-member console) '()))
+        (write-entry
+         (if value
+             (write-value (acting-member console) '())
+             (open-form)))
         (conclude-entry (write-value (acting-member console) (entry-names support)))
         (reject-entry
          (let ((member (acting-member console)))
-           (act console model (format nil "~a rejects ~a" member entry)
-                (lambda ()
-                  (reject space member (section-name entry) reason
-                          (read-expectations (section-name entry) expect))))))
-        (approve-request (answer (acting-member console) :approve))
-        (deny-request (answer (acting-member console) :deny))
-        (try-lesson (on-lesson "tries" #'try-a-lesson))
-        (accept-lesson (on-lesson "accepts" #'space:accept-lesson))
-        (reject-lesson (on-lesson "rejects" #'space:reject-lesson reason))
-        (retire-lesson (on-lesson "retires" #'space:retire-lesson reason))
+           (cond ((null reason) (open-form))
+                 ((string= "" (string-trim " " reason))
+                  (setf (model-notice model) "Say what is wrong with it first.")
+                  (open-form))
+                 (t
+                  (act console model (format nil "One moment: ~a says ~a is wrong." member item)
+                       (lambda () (reject space member item reason (read-expectations item expect)))
+                       :failing (format nil "~a could not correct ~a" member item))))))
+        (approve-request (answer (acting-member console) :approve "allows" "allowed"))
+        (deny-request (answer (acting-member console) :deny "refuses" "refused"))
+        (try-lesson (on-lesson "tries" "~a tried suggestion ~d." #'try-a-lesson))
+        (accept-lesson (on-lesson "puts in force" "~a put suggestion ~d in force."
+                                  #'space:accept-lesson))
+        (reject-lesson (on-lesson "turns down" "~a turned suggestion ~d down."
+                                  #'space:reject-lesson reason))
+        (retire-lesson (on-lesson "withdraws" "~a withdrew suggestion ~d."
+                                  #'space:retire-lesson reason))
         (run-experts
-         (act console model "the experts ran" (lambda () (space:run-space space) nil)))))))
+         (act console model "One moment: the helpers are working."
+              (lambda () (space:run-space space) nil)
+              :done "The helpers worked."
+              :failing "The helpers could not finish"))))))
 
 ;;; Objects that fill arguments ------------------------------------------------------------
 
@@ -255,20 +344,55 @@ message DEFAULT."
          (if (model-dirty model) (refresh console model) model))
         (:unreadable
          (setf (model-projecting model) nil
-               (model-notice model) (format nil "~a" (first arguments)))
+               (model-notice model) (format nil "~a" (first arguments))
+               (model-notice-exact model) nil)
          model)
         (:done
-         (setf (model-notice model) (first arguments))
+         (destructuring-bind (result) arguments
+           (if (and (consp result) (eq :refused (first result)))
+               (setf (model-notice model) (second result)
+                     (model-notice-exact model) (third result))
+               (setf (model-notice model) (or result "")
+                     (model-notice-exact model) nil)))
          (refresh console model))
         (:failed
-         (setf (model-notice model) (format nil "~a: refused. ~a" (first arguments)
-                                            (second arguments)))
+         (setf (model-notice model) (format nil "~a: ~a" (first arguments) (second arguments))
+               (model-notice-exact model) nil)
          (refresh console model))
         (:tab (setf (model-tab model) (first arguments)) model)
         (:close (setf (model-detail model) nil) (refresh console model))
         (:pick (pick model arguments))
+        (:exact (setf (model-exact model) (not (model-exact model))) model)
+        (:form (setf (model-form model) arguments) model)
+        (:form-choice
+         (when (model-form model)
+           (setf (model-form model)
+                 (list (first (model-form model)) (second (model-form model))
+                       :choice (first arguments))))
+         model)
+        (:filled
+         ;; a form that was filled in is the invocation of its command, and goes through the
+         ;; gate of ui-protocol/commands as the one who submitted it
+         (destructuring-bind (command item filled) arguments
+           (let ((entry (and (model-snapshot model) (find-entry (model-snapshot model) item))))
+             (cond ((null entry)
+                    (setf (model-form model) nil
+                          (model-notice model)
+                          (format nil "~a is not there for you to read any more." item))
+                    model)
+                   (t
+                    (ui:ui-update
+                     console model
+                     (ecase command
+                       (write-entry
+                        (list command :entry item :value (filled-value entry filled)))
+                       (reject-entry
+                        (let ((expect (filled-expectations entry filled)))
+                          (list* command :entry item :reason (or (getf filled :reason) "")
+                                 (and expect (list :expect expect))))))))))))
         (:view (values model (ui:effect (lambda () (presence ui:*ui*)))))
         (:here (setf (model-here model) (first arguments)) model)
         (t
-         (setf (model-picking model) nil)
+         (setf (model-picking model) nil
+               (model-form model) nil)
          (apply #'do-command console model name arguments))))))

@@ -13,7 +13,12 @@
   ;; it rests on something that changed since
   stale
   ;; the expert that keeps it, or NIL
-  by)
+  by
+  ;; of its section: the fields of a row, the presentation the manifest names, and is its
+  ;; schema a text
+  fields presentation text
+  ;; the parts of the sentence that says who made it and from what (MADE-PARTS)
+  made)
 
 (defstruct snapshot
   "The space as a member may see it."
@@ -21,6 +26,12 @@
   scheduled errors
   ;; those of DEMIURGE/SPACE:SPACE-LESSONS the member may read, and does the space take any
   lessons takes-lessons
+  ;; what waits for the member (NEED), the actions offered on each item (name . actions),
+  ;; and why they are offered on the item that is shown, strings (ATTEND)
+  needs offers offer-notes
+  ;; what happened, HAPPENINGs, newest first
+  feed
+  ;; who else may do what the member was refused: see REFUSAL
   ;; what was asked, see PROJECT-SPACE, and the lines that answer it
   detail lines)
 
@@ -48,14 +59,21 @@
 
 (defun project-entry (space member name stale)
   (let* ((why (space:entry-justification space name))
-         (value (and why (space:space-read space member name))))
+         (value (and why (space:space-read space member name)))
+         (section (space:find-section space name)))
     (make-entry :name name :value value :present (and why t)
                 :origin (getf why :origin) :author (getf why :author)
                 :assumption (getf why :assumption)
-                :level (let ((section (space:find-section space name)))
-                         (and section (space:section-level section)))
+                :level (and section (space:section-level section))
                 :stale (and (member name stale :test #'string=) t)
-                :by (space:section-derived-by space name))))
+                :by (space:section-derived-by space name)
+                :fields (and section (space:section-fields section))
+                :presentation (and section (space:section-presentation section))
+                :text (and section
+                           (member (space:section-schema section) '("string" "markdown")
+                                   :test #'equalp)
+                           t)
+                :made (and why (made-parts space member why "it")))))
 
 (defun visible-experts (space manifest)
   "The [[expert]] entries MANIFEST, which is for the member who reads, tells of."
@@ -65,8 +83,8 @@
                  (space:space-experts space)))
 
 (defun project-space (space member detail)
-  "The SNAPSHOT of SPACE for MEMBER. DETAIL is NIL or what to explain: (:show name),
-(:how name), (:why name), (:ran expert) or (:lesson id)."
+  "The SNAPSHOT of SPACE for MEMBER, without what happened (PROJECT adds it). DETAIL is NIL
+or what to explain: (:show name), (:how name), (:why name), (:ran expert) or (:lesson id)."
   (let* ((board (space:space-board space))
          (manifest (space:space-read space member :space/manifest))
          (names (remove-if-not
@@ -81,25 +99,32 @@
              (mapcar (lambda (name) (project-entry space member name stale)) names))
            (about-readable-p (plist)
              (readable-p space member (getf plist :entry))))
-      (make-snapshot
-       :name (space:space-name space)
-       :description (space:space-description space)
-       :entries (project (remove-if #'instance-section-p names))
-       :control (project (remove-if-not (lambda (name)
-                                          (uiop:string-prefix-p "space/control/" name))
-                                        names))
-       :members (getf manifest :members)
-       :experts (visible-experts space manifest)
-       :approvals (space:space-approvals space member)
-       :impasses (remove-if-not #'about-readable-p (space:space-impasses space :state :open))
-       :proposals (remove-if-not #'about-readable-p (space:space-proposals space))
-       :lessons
-       (remove-if-not #'about-readable-p (space:space-lessons space))
-       :takes-lessons
-       (and (member "space/lesson" names :test #'string=) t)
-       :choice (and (readable-p space member "space/control/choice") (space:why-ran space))
-       :waiting (bb:agenda-size board)
-       :scheduled (bb:scheduler-running-p board)
-       :errors (length (bb:blackboard-errors board))
-       :detail detail
-       :lines (and detail (explain space member manifest detail))))))
+      (let ((entries (project (remove-if #'instance-section-p names)))
+            (approvals (space:space-approvals space member))
+            (impasses (remove-if-not #'about-readable-p (space:space-impasses space :state :open)))
+            (proposals (remove-if-not #'about-readable-p (space:space-proposals space)))
+            (lessons (remove-if-not #'about-readable-p (space:space-lessons space))))
+        (multiple-value-bind (needs offers offer-notes)
+            (attend space member entries approvals impasses lessons proposals
+                    (and (eq :show (first detail)) (second detail)))
+          (make-snapshot
+           :name (space:space-name space)
+           :description (space:space-description space)
+           :entries entries
+           :control (project (remove-if-not (lambda (name)
+                                              (uiop:string-prefix-p "space/control/" name))
+                                            names))
+           :members (getf manifest :members)
+           :experts (visible-experts space manifest)
+           :approvals approvals
+           :impasses impasses
+           :proposals proposals
+           :lessons lessons
+           :takes-lessons (and (member "space/lesson" names :test #'string=) t)
+           :needs needs :offers offers :offer-notes offer-notes
+           :choice (and (readable-p space member "space/control/choice") (space:why-ran space))
+           :waiting (bb:agenda-size board)
+           :scheduled (bb:scheduler-running-p board)
+           :errors (length (bb:blackboard-errors board))
+           :detail detail
+           :lines (and detail (explain space member manifest detail))))))))

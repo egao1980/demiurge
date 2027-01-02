@@ -83,12 +83,16 @@
                                (title children)))))
     (and (title (ui-wire:wire-view-tree view)) t)))
 
+(defun open-over-the-wire (view entry)
+  (fire view '("main" "body" "tabs" "home" "entries") :activate (wire-row view entry))
+  (ok (await view (lambda () (opened-entry-p view entry)))))
+
 (defun write-over-the-wire (view entry value)
-  (fire view '("main" "body" "tabs" "entries") :activate (wire-row view entry))
-  (ok (await view (lambda () (opened-entry-p view entry))))
-  (fire view '("main" "commands" "write-entry") :click)
-  (ok (sees view "command-form"))
-  (fire view '("main" "command-form" "form") :submit (list :value value)))
+  (open-over-the-wire view entry)
+  (ok (sees view "write-entry"))
+  (fire view '("main" "body" "detail" "actions" "change" "write-entry") :click)
+  (ok (sees view "item-form"))
+  (fire view '("main" "item-form" "form") :submit (list :value value)))
 
 (defun command-line (view line)
   "VIEW types LINE into the palette: how an agent runs a command that has arguments, for no
@@ -109,7 +113,7 @@ form opens for one."
     (with-served-apps (wire s)
       (let ((view (dial (app-wire:app-url wire s "owner") :token "owner-token")))
         (ok (sees view "You are owner."))
-        (ok (sees view "The tests run one by on"))
+        (ok (sees view "The tests run one by one."))
         (testing "what others write comes by itself"
           (space:space-write s "claude" :cause "The linker.")
           (ok (sees view "The linker.")))
@@ -153,8 +157,13 @@ form opens for one."
     (with-served-apps (wire s)
       (let ((view (dial (app-wire:app-url wire s "ada") :token "ada-token")))
         (ok (sees view "The build takes"))
-        (write-over-the-wire view "report" "All is well.")
-        (ok (sees view "refused."))
+        (testing "what she may not change has no button for it"
+          (open-over-the-wire view "report")
+          (ok (sees view "why-entry"))
+          (ng (search "write-entry" (tree-text view))))
+        (testing "and by its name the gate refuses, and says who may"
+          (command-line view "write-entry \"report\" \"All is well.\"")
+          (ok (sees view "ada may not change report. owner and user may.")))
         (ok (equal "The build takes two minutes." (space:space-read s "owner" :report)))))))
 
 ;;; Refusals ------------------------------------------------------------------------------------
@@ -314,12 +323,12 @@ form opens for one."
                  (testing "what one writes with the mouse and the keys, the other sees"
                    (click-on ada "cause")
                    (terminal:tui-wait-for ada "Close")
-                   (click-on ada "Write...")
-                   (terminal:tui-wait-for ada "Value:")
+                   (click-on ada "Change...")
+                   (terminal:tui-wait-for ada "What it should say")
                    (terminal:tui-type ada "The linker.")
-                   (terminal:tui-wait-for ada "Value: The linker.")
-                   (click-on ada "[ Run ]")
-                   (ok (terminal:tui-wait-for owner "The linker."))
+                   (terminal:tui-wait-for ada "The linker.")
+                   (click-on ada "[ Save ]")
+                   (ok (terminal:tui-wait-for owner "ada wrote"))
                    (ok (equal "ada" (space:section-author s :cause))))
                  (testing "each has a board of its own"
                    (ok (find-if (lambda (line) (search "salaries" line))
@@ -344,17 +353,16 @@ form opens for one."
         (ok (sees owner "4711"))
         (testing "is its member, and sees what this one may read"
           (command-line agent "write-entry \"release\" \"0.16.0\"")
-          (ok (sees agent "claude writes release ..."))
+          (ok (sees agent "One moment: claude changes release."))
           (ng (search "4711" (prin1-to-string (ui-wire:wire-view-frames agent)))))
-        (fire owner '("main" "body" "tabs") :select "requests")
-        (ok (sees owner "claude asks to write release"))
+        (ok (sees owner "claude asks your permission to change release: 0.16.0"))
         (testing "does not answer for a person"
           (command-line agent "approve-request 1")
           (ok (sees agent "The command is not available now"))
           (ng (space:space-read s "owner" :release)))
         (testing "a person does"
-          (fire owner (labelled owner "Approve") :click)
-          (ok (sees agent "claude writes release\""))
+          (fire owner (labelled owner "Allow") :click)
+          (ok (sees agent "claude changed release."))
           (ok (equal "0.16.0" (space:space-read s "owner" :release)))
           (ok (equal "claude" (space:section-author s :release))))))))
 
@@ -364,13 +372,13 @@ form opens for one."
     (with-served-apps (wire s :agent-access :read)
       (let ((agent (dial (app-wire:app-url wire s "claude") :token "claude-token")))
         (ok (sees agent "The build takes"))
-        (let ((result (fire agent '("main" "commands" "write-entry") :click)))
+        (let ((result (fire agent '("main" "commands" "exact") :click)))
           (ok (eq :refused (getf result :status)))
           (ok (eq :denied (getf result :reason)))))
       (testing "a person acts all the same"
         (let ((owner (dial (app-wire:app-url wire s "owner") :token "owner-token")))
           (ok (sees owner "The build takes"))
-          (ok (eq :applied (getf (fire owner '("main" "commands" "write-entry") :click)
+          (ok (eq :applied (getf (fire owner '("main" "commands" "exact") :click)
                                  :status))))))))
 
 (deftest two-wires-on-one-space

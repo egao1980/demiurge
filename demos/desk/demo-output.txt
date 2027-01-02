@@ -34,7 +34,7 @@
    [the gate (S1), the tool space (S2), the console over the wire (S6)]
      in Lisp:        Decision: forbid. Deciding layer: operator. No rule decided; the layer's default no-operator-rule (forbid) applies. Feedback: No operator rule permits this.
      over MCP:       Decision: forbid. Deciding layer: operator. No rule decided; the layer's default no-operator-rule (forbid) applies. Feedback: No operator rule permits this.
-     in the console: claude-mac writes slots: refused. "claude-mac" may not write "slots" in space "textkit-1.4".
+     in the console: claude-mac may not change slots. owner may.
 
 8. The fix is offered to whoever does it best. The build farm is an expert: its rule bids
    [collab on the space (S3, S7), bids (S10)]
@@ -107,7 +107,7 @@
 
 21. claude-win wants to release. The policy asks a person, so its call waits
    [an approval (S2), in the console (S6)]
-     [ #1 ] claude-win asks to write release: (:WRITE "textkit 1.4.0 is   [ Approve ] [ Deny ]
+     claude-win asks your permission to change [ release ]: textkit 1.4.0 is out
 
 22. The owner approves, and the call of claude-win ends
    [the gate (S1)]
@@ -121,6 +121,6 @@
      learned: space/lesson/1, by claude-win, accepted by owner
      models asked: detective, detective, scribe, writer, scribe, detective, detective, scribe, writer, writer, scribe
      tools run: fs/read_text_file, fs/read_text_file, library/changes, fs/read_text_file, fs/read_text_file
-     a console in this process says the same: release                       ? assert…  claude-w…  textkit 1.4.0 is out      assumpti…
+     a console in this process says the same: release                     textkit 1.4.0 is out          concluded by claude-win, not…
 
 Done.

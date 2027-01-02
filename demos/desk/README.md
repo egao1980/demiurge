@@ -25,7 +25,7 @@ It listens on loopback only, and starts one more Lisp, the child that stands for
 agent, with `ros`. The terminal is in memory: no window opens.
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no window. Here
-`demiurge` is the published one:
+`demiurge` is the published one, 0.31.0 or later:
 
 ```powershell
 cd demos/desk

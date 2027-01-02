@@ -21,14 +21,14 @@
   ((entry :initarg :entry :reader cannot-reject-entry)
    (reason :initarg :reason :reader cannot-reject-reason))
   (:report (lambda (condition stream)
-             (format stream "~a cannot be rejected: ~a" (cannot-reject-entry condition)
+             (format stream "~a cannot be corrected: ~a" (cannot-reject-entry condition)
                      (cannot-reject-reason condition)))))
 
 (define-condition unreadable-value (console-error)
   ((text :initarg :text :reader unreadable-value-text)
    (entry :initarg :entry :reader unreadable-value-entry))
   (:report (lambda (condition stream)
-             (format stream "The value of ~a is one S-expression, a string in quotes. Not one: ~a"
+             (format stream "~a takes Lisp data: one form, with texts in quotes. This is not one: ~a"
                      (unreadable-value-entry condition) (unreadable-value-text condition)))))
 
 ;;; Who may. What a member may do to the space is for the gate of the space; these say only
@@ -40,7 +40,7 @@
 
 (policy:defpolicy for-idle-experts ()
   (forbid :id "scheduled" :when (experts "scheduled")
-          :feedback "The experts of this space run by themselves.")
+          :feedback "The helpers of this space work by themselves.")
   (permit :id "person" :when (caller "person"))
   (default (forbid :id "else" :feedback "Only a person does this.")))
 
@@ -48,93 +48,98 @@
 
 (command:define-command show-entry
     ((entry string :min-length 1 :annotations (:console (:presents :entry))
-                   :description "The entry to show"))
-  (:documentation "Show an entry") (:label "Show")
+                   :description "The item to show"))
+  (:documentation "Show an item: what it says and where it comes from") (:label "Look at it")
   (:groups space-console) (:effect :read))
 
 (command:define-command how-entry
     ((entry string :min-length 1 :annotations (:console (:presents :entry))
-                   :description "The entry to explain"))
-  (:documentation "How was it concluded: what it was made from and who says so") (:label "How?")
+                   :description "The item to explain"))
+  (:documentation "How do we know it: who made it, from what, down to what somebody wrote")
+  (:label "How do we know?")
   (:groups space-console) (:effect :read))
 
 (command:define-command why-entry
     ((entry string :min-length 1 :annotations (:console (:presents :entry))
-                   :description "The entry to explain"))
-  (:documentation "Why is it wanted: what rests on it and who waits for it") (:label "Why?")
+                   :description "The item to explain"))
+  (:documentation "What is it for: who reads it and what rests on it")
+  (:label "What is it for?")
   (:groups space-console) (:effect :read))
 
 (command:define-command why-ran
     ((expert string :min-length 1 :annotations (:console (:presents :expert))
-                    :description "The expert"))
-  (:documentation "Why an expert ran when it did") (:label "Why did it run?")
+                    :description "The helper"))
+  (:documentation "Why a helper ran when it did") (:label "Why did it run?")
   (:groups space-console) (:effect :read))
 
 (command:define-command write-entry
     ((entry string :min-length 1 :annotations (:console (:presents :entry))
-                   :description "The entry to write")
-     (value string :description "Its value"))
-  (:documentation "Write an entry") (:label "Write...")
+                   :description "The item to change")
+     (value string :optional t
+                   :description "What it should say: a text, or Lisp data for an item that is not a text. Without it, a form for the item opens"))
+  (:documentation "Change what an item says") (:label "Change...")
   (:groups space-console))
 
 (command:define-command conclude-entry
     ((entry string :min-length 1 :annotations (:console (:presents :entry))
-                   :description "The entry to write")
+                   :description "The item to write")
      (support string :min-length 1 :annotations (:console (:presents :entry))
-                     :description "The entries it rests on, with spaces between them")
-     (value string :description "Its value"))
-  (:documentation "Write an entry and say what it rests on") (:label "Conclude...")
+                     :description "The items it rests on, with spaces between them")
+     (value string :description "What it should say"))
+  (:documentation "Write an item and say which items it rests on") (:label "Conclude...")
   (:groups space-console))
 
 (command:define-command reject-entry
     ((entry string :min-length 1 :annotations (:console (:presents :entry))
-                   :description "The entry that is wrong")
-     (reason string :min-length 1 :description "What is wrong with it")
+                   :description "The item that is wrong")
+     (reason string :optional t
+                    :description "What is wrong with it. Without it, a form for the item opens")
      (expect string :optional t
-                    :description "What it should be: (:is value), (:has entry), (:lacks entry), or a list of them"))
-  (:documentation "Reject a conclusion: take it off the board and keep the case")
-  (:label "Reject...") (:groups space-console) (:enabled-when (policy for-people)))
+                    :description "What it should be, as Lisp data: (:is value), (:has row), (:lacks row), or a list of them"))
+  (:documentation "Say that an item is wrong, and what should be there. The correction is kept")
+  (:label "This is wrong...") (:groups space-console) (:enabled-when (policy for-people)))
 
 (command:define-command approve-request
     ((id integer :annotations (:console (:presents :approval)) :description "The request"))
-  (:documentation "Let a request through, once") (:label "Approve")
+  (:documentation "Allow what was asked, once") (:label "Allow")
   (:groups space-console) (:enabled-when (policy for-people)))
 
 (command:define-command deny-request
     ((id integer :annotations (:console (:presents :approval)) :description "The request")
      (note string :optional t :description "Why not"))
-  (:documentation "Refuse a request") (:label "Deny")
+  (:documentation "Refuse what was asked") (:label "Refuse")
   (:groups space-console) (:enabled-when (policy for-people)))
 
 (command:define-command run-experts ()
-  (:documentation "Let the experts work until nothing is left to do") (:label "Run experts")
+  (:documentation "Let the helpers work until nothing is left to do")
+  (:label "Let the helpers work")
   (:groups space-console) (:enabled-when (policy for-idle-experts)))
 
 (command:define-command show-lesson
-    ((id integer :description "The number of the lesson"))
-  (:documentation "Show a lesson and its trial") (:label "Show lesson")
+    ((id integer :description "The number of the suggestion"))
+  (:documentation "Show a suggestion and how its trial went") (:label "Look at it")
   (:groups space-console) (:effect :read))
 
 (command:define-command try-lesson
-    ((id integer :description "The number of the lesson"))
-  (:documentation "Try a lesson on the cases of its expert; nothing else changes")
-  (:label "Try") (:groups space-console))
+    ((id integer :description "The number of the suggestion"))
+  (:documentation "Try a suggestion on the corrections; nothing else changes")
+  (:label "Try it") (:groups space-console))
 
 (command:define-command accept-lesson
-    ((id integer :description "The number of the lesson"))
-  (:documentation "Put a lesson that passed its trial in force") (:label "Accept")
+    ((id integer :description "The number of the suggestion"))
+  (:documentation "Put a suggestion that passed its trial in force") (:label "Put in force")
   (:groups space-console))
 
 (command:define-command reject-lesson
-    ((id integer :description "The number of the lesson")
+    ((id integer :description "The number of the suggestion")
      (reason string :min-length 1 :description "What is wrong with it"))
-  (:documentation "Close a lesson that is not in force") (:label "Reject lesson...")
+  (:documentation "Turn down a suggestion that is not in force") (:label "Turn down...")
   (:groups space-console))
 
 (command:define-command retire-lesson
-    ((id integer :description "The number of the lesson")
-     (reason string :min-length 1 :description "Why it is taken back"))
-  (:documentation "Take back a lesson that is in force") (:label "Retire...")
+    ((id integer :description "The number of the suggestion")
+     (reason string :min-length 1 :description "Why it is withdrawn"))
+  (:documentation "Withdraw a suggestion that is in force") (:label "Withdraw...")
   (:groups space-console))
 
 (defun presented-type (argument)
@@ -182,24 +187,25 @@ no text."
 last. S11 makes eval cases and proposed rules from it.")
 
 (defun reject (space member name reason expect)
-  "Take the entry NAME off the board as MEMBER and keep the case, as one update
-(DEMIURGE/SPACE:CORRECT-ENTRY). EXPECT, when given, is what it should be; then the entry may
-be one that is missing. An entry an expert derives or computes stays: it follows from what
-it was made from, so only the case is kept. Returns what was done, a string."
+  "Say as MEMBER that the item NAME is wrong, and keep the correction, as one update
+(DEMIURGE/SPACE:CORRECT-ENTRY). EXPECT, when given, is what it should be; then the item may
+be one that is missing. What somebody wrote leaves the board. What a helper works out
+stays: it follows from what it was made from, so only the correction is kept. Returns what
+was done, a sentence."
   (let ((by (space:section-derived-by space name)))
     (unless (and (readable-p space member name)
                  (or expect (space:entry-justification space name)))
       (error 'cannot-reject
              :entry name
-             :reason "there is no such entry for you to read. Of one that is missing, say what it should be."))
+             :reason "there is nothing there for you to read. Of something that is missing, say what should be there."))
     (when (and by (not (space:find-section space *rejections*)))
       (error 'cannot-reject
              :entry name
-             :reason (format nil "the expert ~a makes it again from what it watches. Change ~
-                                  that, or declare the section ~(~a~) to keep the case."
+             :reason (format nil "the helper ~a makes it again from what it reads. Change ~
+                                  that, or declare the section ~(~a~) to keep corrections."
                              by *rejections*)))
     (if expect
         (space:correct-entry space member name reason :expect expect)
         (space:correct-entry space member name reason))
-    (format nil "rejected ~a~:[~; (~a keeps it; the case is in ~(~a~))~]"
-            name by by *rejections*)))
+    (format nil "~a said ~a is wrong.~:[~; ~a keeps working it out; the correction is kept for it to learn from.~]"
+            member name by by)))

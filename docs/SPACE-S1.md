@@ -131,6 +131,10 @@ Schemas and merge rules are named and registered:
   releases the journal file. Closing a closed space does nothing.
 - `(run-space space &key timeout)` → the space. Runs the agenda of the board
   until nothing is left. S1 has no background scheduler.
+- `(space-changes space &key after)` → what changed on the board after the journal
+  event `after`, oldest first (0.31.0); nil when the space is closed or keeps no
+  journal. It is safe while another thread closes the space. No gate decides here:
+  who shows it to a member leaves out what the member may not read.
 - `(space-board space)` → the board, nil when closed. `(board-space board)` →
   the space that owns the board, or nil.
 - `(make-anonymous-space &key board)` → an open space with no directory, no

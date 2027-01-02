@@ -17,7 +17,7 @@ cl-repo ros run --load demos/console-wire/run.lisp --quit
 ```
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no window.
-Here `demiurge` is the published one, 0.24.0 or later:
+Here `demiurge` is the published one, 0.31.0 or later:
 
 ```sh
 cd demos/console-wire
@@ -33,13 +33,14 @@ What to look for:
 1. The `[[app]]` entry of the manifest names the program. The owner's terminal attaches with
    a token of `serve-spaces`.
 2. Ada is paired by a code. Her view claims to be the owner, and she is ada all the same.
-   The entry `customer` is not hidden on her screen: it is never sent.
-3. Each member has a run. Ada's open entry is hers; the owner's two terminals show the same.
-4. What a member may write is for the policy of the space, as over MCP.
+   The item `customer` is not hidden on her screen: it is never sent.
+3. Each member has a run. Ada's open item and her form are hers; the owner's two terminals show the same.
+4. What a member may change is for the policy of the space, as over MCP. A refusal
+   says who may.
 5. Who is not let in is told one thing, whatever was wrong, so nobody can find out which
    members there are.
 6. A pairing that is taken back ends the terminal at once.
 7. Agents are out until the host says `:agent-access`. Then claude types commands, and
-   cannot answer the request that its own command made.
+   cannot answer the request that its own command made: it is on the owner's Home.
 8. Off loopback the tokens would be readable. `apps-in-clear` is signalled before anything
    listens; the restart `continue` is for a proxy with TLS, or a network you trust.
