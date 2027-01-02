@@ -38,7 +38,7 @@ Demo with its transcript: [demos/learning](../demos/learning/README.md).
 
 | Key | |
 |---|---|
-| `:case` | its name: `correction/<n>`, or `impasse/<n>/<section>` |
+| `:case` | its name: `correction/<n>`, `impasse/<n>/<section>`, or `draft/<n>/<i>` |
 | `:section` | the section it is about |
 | `:given` | the sections the expert worked from, `((name value)...)` |
 | `:text` | of an impasse: what was asked |
@@ -61,6 +61,10 @@ section that is *not* there but should be, and then needs `expect`.
 of the impasse as the question and the value as the answer. Nobody may write a derived
 section, so an impasse about one is settled by a correction and a rule. The correction
 names the open impasse (`:impasse`).
+
+**A draft that was turned down** (since 0.42.0) gives one for each section where an `agent` expert
+answers and it is known what it had to work from, with `(:not value)` and the reason
+([DRAFTS.md](DRAFTS.md), section 18). `case-readable-p` says who may see a case.
 
 **Expectations**, all of which must hold: `(:is value)`, `(:not value)`,
 `(:has entry)`, `(:lacks entry)`. A record in `:has` needs only the fields that matter. In a
@@ -145,6 +149,9 @@ returns the scores, `((:case name :before score :after score :got value)...)`.
   not fit a manifest or a rules file that was changed by hand, the expert concludes
   nothing and the error is in `blackboard-protocol:blackboard-errors`, until the lesson is
   retired.
+
+**In a draft only.** `(open-draft … :lessons '(3))` puts a lesson that is not decided in force in
+a draft, for who may `trial` it. That is no trial and accepts nothing.
 
 ## Over the tool `space`
 

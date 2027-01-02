@@ -23,7 +23,8 @@
   changes                   ; DRAFTED, what it would bring to the space
   follows                   ; DRAFTED, derived sections
   terms                     ; (NAME . REFERENCES): what each of FOLLOWS was made from
-  calls)                    ; the intended calls
+  calls
+  lessons)                  ; (NAME . LESSONS), those in force in the draft only
 
 ;;; What the journal hides. A secret in a value is not in the journal, so after a reopen the
 ;;; draft has a reference in its place, and that may never be taken for what was written.
@@ -94,31 +95,42 @@ that looks at what is there, each one in WORK that did. One nobody knows is \"\"
 (defun %draft-difference (draft sections work)
   "Where the board of DRAFT, of which SECTIONS is an update, differs from what it started
 from, by name. One that is as it was, but only because the journal lost what somebody
-wrote, is among them. WORK is %WORK-IN."
+wrote, is among them, and so is a model's answer to something that differs: it is the same
+as before, and the space does not know that. WORK is %WORK-IN."
   (let* ((space (draft-parent draft))
          (base (%draft-base draft))
          (now (%copied-names draft sections)))
-    (flet ((entry (name kind value was)
+    (flet ((entry (name kind value was &optional (same-p (constantly nil)))
              (multiple-value-bind (metadata event) (%last-metadata draft name)
                (let* ((author (getf metadata :author))
                       (lost (and author (eq :write kind)
                                  (%lost-p draft name value event metadata))))
                  (when (or (eq :remove kind) lost (null was)
-                           (not (%same-value-p value (second was))))
+                           (not (%same-value-p value (second was)))
+                           (and author (funcall same-p metadata)))
                    (list (make-drafted :name name :kind kind :value value
                                        :was (second was) :new-p (null was)
                                        :metadata metadata :lost-p lost
                                        :writers (%writers space name kind author work))))))))
-      (sort (append
-             (loop for name in now
-                   append (entry name :write
-                                 (blackboard-protocol:read-section
-                                  sections (%section-keyword name))
-                                 (assoc name base :test #'string=)))
-             (loop for was in base
-                   unless (member (first was) now :test #'string=)
-                     append (entry (first was) :remove nil was)))
-            #'string< :key #'drafted-name))))
+      (labels ((written (names &optional (same-p (constantly nil)))
+                 (loop for name in names
+                       append (entry name :write
+                                     (blackboard-protocol:read-section
+                                      sections (%section-keyword name))
+                                     (assoc name base :test #'string=)
+                                     same-p))))
+        (let* ((differing (append (written now)
+                                  (loop for was in base
+                                        unless (member (first was) now :test #'string=)
+                                          append (entry (first was) :remove nil was))))
+               (names (mapcar #'drafted-name differing)))
+          (sort (append differing
+                        (written (set-difference now names :test #'string=)
+                                 (lambda (metadata)
+                                   (and (getf metadata :answers)
+                                        (intersection (mapcar #'first (getf metadata :from))
+                                                      names :test #'string=)))))
+                #'string< :key #'drafted-name))))))
 
 (defun %in-terms-of-space (draft references changes follows)
   "REFERENCES of an entry of DRAFT as they are true in the space once CHANGES are accepted:
@@ -182,7 +194,8 @@ derives it again."
                        for name = (drafted-name entry)
                        collect (cons name (%in-terms-of-space draft (list (list name nil))
                                                               changes follows)))
-          :calls (blackboard-protocol:read-section sections *intended-key*)))))))
+          :calls (blackboard-protocol:read-section sections *intended-key*)
+          :lessons (%draft-lessons draft sections)))))))
 
 (defun %plain-change (entry)
   "The DRAFTED ENTRY as (:WRITE NAME VALUE) or (:REMOVE NAME)."
@@ -331,14 +344,15 @@ space/intended in SPACE."
   "What the draft ID of SPACE would change there, as MEMBER may see it, a plist. MEMBER has
 opened it or needs the action read on space/draft/<n>.
 
-  :ID, :TITLE, :BY, :STATE, :NOTE, :ASKED-FOR  as SPACE-DRAFTS has them
+  :ID, :TITLE, :BY, :STATE, :NOTE, :ASKED-FOR, :EXPERTS  as SPACE-DRAFTS has them
   :SEEN      the number of the last event in the draft: the state that is shown here, for
              ACCEPT-DRAFT
   :CHANGES   the sections that are not what they were when the draft was opened, a list of
              plists: :KEY, :KIND (:WRITE or :REMOVE), :VALUE, :WAS or :NEW, :BY (who wrote
              it in the draft), :ASKED when the policy asks about that write: nobody was
              asked in the draft, who accepts it will be; and :LOST when the journal hid a
-             secret in it and the draft was closed since: it has to be written again
+             secret in it and the draft was closed since: it has to be written again. A
+             model's answer to something else than before is one too when it is the same
   :FOLLOWS   the same for derived sections: what the experts make of it. They are not
              brought back, the space derives its own
   :HIDDEN    how many changed sections MEMBER may not read
@@ -347,16 +361,20 @@ opened it or needs the action read on space/draft/<n>.
   :BEHIND    those because of which it cannot be accepted before REFRESH-DRAFT
   :HIDDEN-BEHIND  how many more there are that MEMBER may not read
   :INTENDED  the calls that did not run: :ID, :TOOL, :BY, :AT, and :ARGUMENTS when MEMBER
-             made the call or may read space/intended"
+             made the call or may read space/intended
+  :LESSONS   the numbers of the lessons that are in force in the draft and not in SPACE: what
+             :FOLLOWS shows may come out otherwise there
+  :COST      what the models used in it: :TURNS, the tokens of their :INPUT and :OUTPUT, and
+             of how many turns that is :UNKNOWN"
   (let* ((board (%require-open space))
          (record (%live-record space id)))
     (%require-draft space member record :read)
     (let ((state (%draft-state space record)))
-      (multiple-value-bind (view moved draft)
+      (multiple-value-bind (view moved draft cost)
           (call-with-held-draft
            space id
            (lambda (draft)
-             (values (%view-draft draft) (%moved-sections space draft) draft)))
+             (values (%view-draft draft) (%moved-sections space draft) draft (%cost draft))))
         ;; with no lock held: it calls merge rules
         (let ((behind (%behind-names space view (%draft-versions space board view))))
           (labels ((readable-p (name)
@@ -378,4 +396,10 @@ opened it or needs the action read on space/draft/<n>.
                   :moved (remove-if-not #'readable-p moved)
                   :behind (remove-if-not #'readable-p behind)
                   :hidden-behind (count-if-not #'readable-p behind)
-                  :intended (%shown-intended draft member (view-calls view)))))))))
+                  :intended (%shown-intended draft member (view-calls view))
+                  :experts (getf record :experts)
+                  :lessons (sort (loop for (nil . lessons) in (view-lessons view)
+                                       append (mapcar (lambda (lesson) (getf lesson :id))
+                                                      lessons))
+                                 #'<)
+                  :cost cost)))))))

@@ -1,6 +1,6 @@
 # Drafts: a sandboxed copy of a space, accepted as one update
 
-**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, and accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, and the tool `space` (#163, 0.40.0), section 9; what came out otherwise is in sections 15 to 17. The console and agent experts are not. Part of [SPACES.md](SPACES.md).
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, the tool `space` (#163, 0.40.0), section 9, and agent experts, lessons and cases (#165, 0.42.0), sections 5, 6 and 10; what came out otherwise is in sections 15 to 18. The console is not. Part of [SPACES.md](SPACES.md).
 
 A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
 
@@ -313,7 +313,7 @@ Each is a queue item; the queue ranks them.
 | #163, done in 0.40.0 | over the tool `space`, with a [demo](../demos/drafts/README.md) | #162 |
 | #164 | in the console, with a film | #162, #127 |
 | #100 | an impasse is worked in a draft | #162 |
-| #165 | agent experts in a draft; a lesson in force in one; a draft turned down as a case | #162 |
+| #165, done in 0.42.0 | agent experts in a draft; a lesson in force in one; a draft turned down as a case; what a draft cost | #162 |
 | #166 | the merge rule `three-way` for texts | #162 |
 
 ---
@@ -543,8 +543,8 @@ who accept at once: one wins, the other gets `draft-not-open`.
   what was asked.
 - A draft has no scheduler. Its experts run when it is opened and after each write, before that is
   answered, for at most a minute; then the answer has `"experts": "still at work"`.
-- `ask` in a draft is refused by `not-in-a-draft`, until an expert that asks a model can be named
-  for one (#165).
+- `ask` in a draft is refused by `not-in-a-draft`. An expert that was named for the draft
+  (section 18) answers there when what it watches is written; over the tool none can be named yet.
 - A refresh is all or nothing in its choices: a conflict without a choice is the answer
   (`conflict`, with both values), and nothing is done. For this `refresh-draft` writes what
   `use-value` gives only after every conflict is decided; in 0.38.0 it wrote each at once. A
@@ -554,3 +554,88 @@ who accept at once: one wins, the other gets `draft-not-open`.
 
 **Open questions of section 13**: as recommended. `fork`, `merge` and `discard` stay beside drafts
 for now, and their description says that they are on their way out.
+
+---
+
+## 18. As built (#165, 0.42.0)
+
+`src/space/drafts.lisp` and `accept.lisp`, `src/space/turns.lisp` (the turns of the models and
+what they answer), `%draft-cases` in `src/space/learning.lisp`. Tests:
+`tests/space/draft-expert-test.lisp` and `draft-lesson-test.lisp`.
+
+```lisp
+(space:open-draft s "owner" :title "Ask it here" :experts '("triage") :lessons '(3))
+```
+
+```lisp
+(permit :id agents-spend :action ask-model :resource "expert/triage" :when (role agent))
+```
+
+| | |
+|---|---|
+| `open-draft` `:experts` | the names of the experts that may ask their model there |
+| `open-draft` `:lessons` | the numbers of the lessons in force there only |
+| `draft-changes`, `draft-record` | have also `:experts`, `:lessons` and `:cost` `(:turns 2 :input 20 :output 10 :unknown 0)` |
+| `(learning-cases space)` | has also `draft/<n>/<i>`, with `:draft` |
+| `(case-readable-p space member case)` | who shows a case asks it |
+| `(answered-p space expert keys result)` | need the model be asked? |
+| `expert-draft-problem` | a generic function, for other kinds of experts: why one cannot run in a draft |
+
+**Who asks a model**
+
+- Naming one needs `ask-model` on `expert/<name>`. With no rule only the owner may. An `ask`
+  is put when the draft is opened. Whoever may work in the draft has it asked from then on.
+- Kinds `agent` and `reflection` can be named, and any kind that is not one of those that run
+  anyhow. An assistant cannot, nor an expert over ACP, by the manifest or by its bundle. When
+  the harness is another one later, its turn in the draft is refused.
+- A harness that a plugin brings is code of the instance. What it does past the space nothing
+  holds, as with a registered function.
+- A turn in a draft starts with an empty memory and leaves none: not in the agent, not in a
+  chronicle outside the draft, not in the journal of the agent's own steps.
+
+**Asked once**
+
+- Each answer has the hash of what it answers in the metadata of its event (`:answers`), also
+  in the space. Event numbers alone were not enough: a question an expert derives gets a later
+  number than its accepted answer, and an answer to an older wording was accepted together with
+  the new one.
+- An answer that came by accepting, or with the sections a draft was given, is not asked for
+  again while what it answers is the same. An accepted result nobody gave a hash, a person's,
+  counts when all it would answer was accepted with it. A later handoff to the expert asks
+  again.
+- In the space too: when nothing it answers was written since the answer, an expert is not
+  asked. Two writes of a question before it runs are one question.
+- A model that gives the same answer to another question: the answer is among the changes
+  though the value is the same. Without that the space would ask.
+- In a draft an answer rests on its question: when that moved in the space, the draft is
+  behind.
+- **`refresh-draft` runs the named experts.** They were named to answer in this draft, and an
+  answer to a question that is gone is worth nothing. It asks only when what an expert
+  answers changed and the space has no answer.
+
+**Lessons**
+
+- For who may `trial` them, as long as nobody has decided them. A lesson for an expert that
+  asks a model needs the expert named. One for the assistant is refused.
+- They are in `space/learned/<expert>` of the draft with `:draft`, after those of the space.
+  A refresh takes the ones of the space again and keeps these, each once. One that was accepted
+  in the space is then there as an accepted one, one that was rejected or retired is gone.
+- A checker whose verdict rests on a section such a lesson may have changed does not count:
+  `accept-draft` is `draft-error`. Accept the lesson first and refresh.
+
+**Cases**
+
+- A section gives a case when an expert of kind `agent` answers there and what it had to work
+  from is known: nothing of it was written after the answer, and the journal hides none of it.
+  It is kept in `space/drafted/<n>` when the draft is turned down.
+- The name of the case tells no section, and the trial of a lesson keeps neither what was
+  expected nor what came instead: who reads a lesson may not read the draft.
+- Derived sections give none. A wrong conclusion of a rule is corrected with `correct-entry`.
+
+**Cost**
+
+- The receipt of a turn has `:usage`, the sum over all the times the model was asked in it, also
+  of a turn that failed. Of the turns of a harness that does not say, the number is in
+  `:unknown`.
+- It is counted from the journal of the draft, so a reopen and a refresh do not change what was
+  spent. When the draft is decided the sum goes to its record.

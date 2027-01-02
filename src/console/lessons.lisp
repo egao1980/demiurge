@@ -78,10 +78,13 @@
                  :key "scores" :row-key #'first)
        (loop for failed in (getf trial :failed)
              for name = (getf failed :case)
-             collect (ui:text (format nil "~a: ~{~(~a~)~^, ~}. ~a. It was: ~a."
+             collect (ui:text (format nil "~a: ~{~(~a~)~^, ~}.~@[ ~a~]"
                                       name (getf failed :why)
-                                      (expected-words (getf failed :expect))
-                                      (value-line (getf failed :got) :width 60))
+                                      ;; the case of a draft does not say here what was in it
+                                      (and (getf failed :expect)
+                                           (format nil "~a. It was: ~a."
+                                                   (expected-words (getf failed :expect))
+                                                   (value-line (getf failed :got) :width 60))))
                               :key (format nil "failed ~a" name))))))
 
 (defun prompt-changes (snapshot lesson)

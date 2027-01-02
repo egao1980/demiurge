@@ -147,6 +147,8 @@ sections it reads."))
    (draft-id :initarg :draft-id :initform nil :reader draft-id
              :documentation "The number of a draft, or NIL.")
    (draft-opener :initarg :draft-opener :initform nil :reader %draft-opener)
+   (draft-experts :initarg :draft-experts :initform '() :reader %draft-experts
+                  :documentation "The names of the experts that ask a model and may run in it.")
    (draft-seed :initform nil :accessor %draft-seed
                :documentation "(:SEED . ENTRIES) before its first opening: what it starts from.")
    (draft-base :initform '() :accessor %draft-base

@@ -334,3 +334,21 @@ takes back what it registered."
   (%drop-space-expert (demiurge/space:space-board space)
                       (demiurge/space:expert-entry-name expert))
   expert)
+
+(defun %acp-by-its-domain (expert)
+  "Why EXPERT cannot run in a draft when its expert-domain brings a harness over ACP, and the
+manifest puts no other in its place; else NIL."
+  (let ((domain (and (null (demiurge/space:expert-entry-harness expert))
+                     (find-expert (%expert-domain-name expert)))))
+    (and domain
+         (some (lambda (ks)
+                 (and (agent-ks-p ks) (typep (agent-ks-harness ks) 'acp-harness)))
+               (expert-ks-set domain))
+         "brings a program that is driven over ACP, with tools of its own that a draft cannot hold back")))
+
+(defmethod demiurge/space:expert-draft-problem (space expert (kind (eql :agent)))
+  (or (call-next-method) (%acp-by-its-domain expert)))
+
+(defmethod demiurge/space:expert-draft-problem (space expert (kind (eql :reflection)))
+  (or (call-next-method)
+      (and (demiurge/space:expert-entry-bundle expert) (%acp-by-its-domain expert))))
