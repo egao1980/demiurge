@@ -75,12 +75,24 @@ text is said to be there."
                    "tool" (getf call :tool)
                    "by" (getf call :by)
                    "at" (%when-text (getf call :at))
+                   ;; nothing that the draft changed led to it
+                   "asInSpace" (if (getf call :as-in-space) t :omit)
                    "arguments" (if (get-properties call '(:arguments))
                                    (let ((arguments (getf call :arguments)))
                                      (or (%value-text arguments)
                                          (handler-case (json:encode arguments)
                                            (error () :omit))))
                                    :omit)))
+
+(defun %cost-json (cost)
+  "What the models used in a draft. HIDDEN: who asks may not read all that they were given."
+  (flet ((given (field)
+           (or (getf cost field) :omit)))
+    (mcp:json-object "turns" (getf cost :turns)
+                     "input" (given :input)
+                     "output" (given :output)
+                     "unknown" (given :unknown)
+                     "hidden" (given :hidden))))
 
 (defun %seen-text (draft)
   "What DRAFT, a plist of DRAFT-CHANGES, was made from, as do accept takes it: the state of the
@@ -101,7 +113,9 @@ draft and that of the space, as one value, so that nobody can send the one witho
   (flet ((objects (function items)
            (%json-list (mapcar function items)))
          (given (field)
-           (or (getf draft field) :omit)))
+           (or (getf draft field) :omit))
+         (listed (field)
+           (if (getf draft field) (%json-list (getf draft field)) :omit)))
     (apply #'mcp:json-object
            "draft" (getf draft :id)
            "title" (given :title)
@@ -116,6 +130,8 @@ draft and that of the space, as one value, so that nobody can send the one witho
                                                       "text" (getf asked :text)))
                                    (getf draft :asked-for))
                           :omit)
+           "experts" (listed :experts)
+           "lessons" (listed :lessons)
            "decidedBy" (given :decided-by)
            "decidedAt" (%when-text (getf draft :decided))
            "reason" (given :reason)
@@ -123,7 +139,8 @@ draft and that of the space, as one value, so that nobody can send the one witho
             (and (get-properties draft '(:changes))
                  (list "changes" (objects #'%draft-change-json (getf draft :changes))
                        "hidden" (getf draft :hidden)
-                       "intended" (objects #'%intended-json (getf draft :intended))))
+                       "intended" (objects #'%intended-json (getf draft :intended))
+                       "cost" (if (getf draft :cost) (%cost-json (getf draft :cost)) :omit)))
             ;; of one that is open, and was looked at: SPACE-DRAFTS has another :SEEN
             (and (get-properties draft '(:follows))
                  (list "seen" (%seen-text draft)
@@ -145,13 +162,38 @@ draft and that of the space, as one value, so that nobody can send the one witho
      "drafts" (%json-list (mapcar #'%draft-json
                                   (space:space-drafts space :state state :member member))))))
 
+(defun %named-experts (space member arguments)
+  "The argument experts. Whom the policy lets name one is told what is wrong with it. Anybody
+else is told the same of each name, whether the space has such an expert or not, and not which
+rule says so: a rule can be for one expert."
+  (let ((names (%string-list-argument arguments "experts")))
+    (dolist (name names names)
+      (when (eq :forbid (%effect space member "ask-model" (format nil "expert/~a" name)))
+        (%bad-request "you may not have ~s asked in a draft, or there is no such expert. One that asks no model runs in every draft and is not named"
+                      name)))))
+
+(defun %named-lessons (server space member arguments)
+  "The argument lessons. OPEN-DRAFT asks whether MEMBER may try each."
+  (let ((ids (%argument arguments "lessons")))
+    (unless (and (typep ids '(or list vector))
+                 (not (stringp ids))
+                 (every (lambda (id) (typep id '(integer 1))) ids))
+      (%bad-request "\"lessons\" is an array of numbers of lessons"))
+    (map nil (lambda (id) (%require-known-lesson server space member id "trial")) ids)
+    (coerce ids 'list)))
+
 (defun %open-draft (server space member arguments)
-  (declare (ignore server))
-  (let ((id (space:open-draft space member :title (%string-argument arguments "title" :required t))))
-    ;; they look at what it starts with now, and not at the first write
-    (%work-off (space:draft-space space id))
-    (%draft-json (find id (space:space-drafts space :member member)
-                       :key (lambda (draft) (getf draft :id))))))
+  (let* ((title (%string-argument arguments "title" :required t))
+         (experts (%named-experts space member arguments))
+         (lessons (%named-lessons server space member arguments))
+         (id (space:open-draft space member :title title :experts experts :lessons lessons))
+         ;; they look at what it starts with now, and not at the first write
+         (done-p (%work-off (space:draft-space space id)))
+         (content (%draft-json (find id (space:space-drafts space :member member)
+                                     :key (lambda (draft) (getf draft :id))))))
+    (unless done-p
+      (setf (gethash "stillAtWork" content) t))
+    content))
 
 (defun %show-draft (space member id arguments)
   (declare (ignore arguments))
@@ -192,12 +234,14 @@ draft and that of the space, as one value, so that nobody can send the one witho
                               (t (%bad-request "the choice for ~s is \"draft\", \"space\" or {\"value\": the text of a value}"
                                                key)))))))
 
-(defun %conflict-result (conflict)
-  "MEMBER may read its section: a conflict in another one is a DRAFT-ERROR with their number."
+(defun %conflict-result (conflict experts)
+  "MEMBER may read its section: a conflict in another one is a DRAFT-ERROR with their number.
+EXPERTS are those the refresh may ask when it is done."
   (%data-result
    (mcp:json-object
     "error" (format nil "~a was changed in the draft and in the space; nothing was done. Say in \"choices\" which holds"
                     (space:draft-conflict-key conflict))
+    "mayAsk" (if experts (%json-list experts) :omit)
     "conflict" (apply #'mcp:json-object
                       "key" (space:draft-conflict-key conflict)
                       "by" (or (space:draft-conflict-by conflict) :omit)
@@ -221,16 +265,18 @@ draft and that of the space, as one value, so that nobody can send the one witho
         (t (and counterexample (princ-to-string counterexample)))))
 
 (defun %refresh-draft (space member id arguments)
-  "All choices are made before anything is done: a conflict without one is the answer."
+  "All choices are made before anything is done: a conflict without one is the answer. It says
+which experts a refresh may ask, whether it was done or not."
   (let* ((choices (%choices arguments))
          (unused (mapcar #'first choices))
+         (experts (getf (space:draft-record space member id) :experts))
          (after (handler-bind
                     ((space:draft-conflict
                        (lambda (conflict)
                          (let* ((key (space:draft-conflict-key conflict))
                                 (choice (rest (assoc key choices :test #'string=))))
                            (unless choice
-                             (throw 'draft-answer (%conflict-result conflict)))
+                             (throw 'draft-answer (%conflict-result conflict experts)))
                            (setf unused (remove key unused :test #'string=))
                            (apply #'invoke-restart (find-restart (first choice) conflict)
                                   (rest choice))))))
@@ -247,6 +293,8 @@ draft and that of the space, as one value, so that nobody can send the one witho
                                                             (getf refusal :counterexample)
                                                             (getf refusal :failed))
                                       :omit)))))
+    (when experts
+      (setf (gethash "mayAsk" content) (%json-list experts)))
     (when unused
       (setf (gethash "unused" content) (%json-list unused)))
     content))
@@ -267,6 +315,9 @@ member the wire authenticated.")
     ;; before anything else: everybody on that wire is the same member, its authors too
     (when (and decides (not (server-authenticates-p server)))
       (%bad-request "a draft is decided by a member the wire has authenticated; this one authenticates nobody"))
+    (when (and (string/= name "open")
+               (or (%argument arguments "experts") (%argument arguments "lessons")))
+      (%bad-request "experts and lessons are named when a draft is opened; do ~a takes none" name))
     (if (member name '("open" "list") :test #'string=)
         (call-with-server-approvals server space
                                     (lambda () (funcall function server space member arguments)))

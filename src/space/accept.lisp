@@ -62,8 +62,8 @@ many sections that is, and no name."
     (require-space-permission space member :accept name :arguments arguments)))
 
 (defun %decided-record (space record state member view &rest more)
-  "RECORD of a draft of SPACE that MEMBER decided: STATE is :ACCEPTED or :REJECTED. What it
-cost is kept here: its journal goes."
+  "RECORD of a draft of SPACE that MEMBER decided: STATE is :ACCEPTED or :REJECTED. How many
+turns it took is kept here, and what they used in %DRAFTED-RECORD: its journal goes."
   (append (list :id (getf record :id) :title (getf record :title) :by (getf record :by)
                 :state state :opened (getf record :opened))
           (loop for field in '(:note :asked-for :experts :lessons)
@@ -71,23 +71,28 @@ cost is kept here: its journal goes."
                   append (list field (getf record field)))
           (list :decided-by (%member-name member) :decided (get-universal-time)
                 :changed (length (view-changes view))
-                :cost (call-with-held-draft space (getf record :id) #'%cost))
+                :cost (list :turns (getf (call-with-held-draft space (getf record :id) #'%cost)
+                                         :turns)))
           more))
 
 (defun %drafted-record (space id view &optional (more (constantly '())))
   "What the draft ID of SPACE changed, for space/drafted/<n>: the names, who wrote each and from
-what; MORE gives what is to be kept besides of a DRAFTED."
-  (list :id id
-        :each (loop for change in (view-changes view)
-                    collect (append (list :entry (drafted-name change)
-                                          :kind (drafted-kind change)
-                                          :written-by (drafted-writers change)
-                                          :from (remove-duplicates
-                                                 (append (getf (drafted-grounds change) :from)
-                                                         (getf (drafted-grounds change) :support))
-                                                 :key #'first :test #'string= :from-end t))
-                                    (funcall more change)))
-        :intended (%calls-not-made space (view-calls view))))
+what; MORE gives what is to be kept besides of a DRAFTED. And what it cost, with the sections
+that tells something of."
+  (multiple-value-bind (cost sections) (call-with-held-draft space id #'%cost)
+    (list :id id
+          :each (loop for change in (view-changes view)
+                      collect (append (list :entry (drafted-name change)
+                                            :kind (drafted-kind change)
+                                            :written-by (drafted-writers change)
+                                            :from (remove-duplicates
+                                                   (append (getf (drafted-grounds change) :from)
+                                                           (getf (drafted-grounds change) :support))
+                                                   :key #'first :test #'string= :from-end t))
+                                      (funcall more change)))
+          :intended (%calls-not-made space (view-calls view))
+          :cost cost
+          :cost-sections sections)))
 
 (defun %end-draft (space id)
   "The draft ID of SPACE is decided and written down: it goes. What cannot be removed now is
@@ -367,7 +372,11 @@ learn from it, it is one of LEARNING-CASES. Returns the record, as DRAFT-RECORD 
     (flet ((readable-p (name)
              (section-readable-p space member name)))
       (if drafted
-          (append record
+          (append (if (getf drafted :cost)
+                      (%revised record :cost (%shown-cost space member (getf drafted :cost)
+                                                          (getf drafted :cost-sections)))
+                      ;; decided before 0.46.0: all of it is in the record
+                      record)
                   (list :changes
                         (loop for (nil name . more) in each
                               when (readable-p name)

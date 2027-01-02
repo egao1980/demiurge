@@ -146,13 +146,11 @@ and the state."
                                           :cases cases :replaces replaces :reason reason)))))))
       (%data-result (%lesson-json space member (%find-lesson space id))))))
 
-(defun %known-lesson (server space member arguments action)
-  "The lesson the argument id names. Who may not read it, nor do ACTION about it, gets the
-refusal of one that is not there."
-  (let* ((id (or (%integer-argument arguments "id" 1 most-positive-fixnum nil)
-                 (%bad-request "\"id\" is the number of a lesson")))
-         (lesson (%find-lesson space id))
-         (entry (format nil "space/lesson/~d" id)))
+(defun %require-known-lesson (server space member id action)
+  "The lesson ID. Who may not read it, nor do ACTION about it, gets the refusal of one that is
+not there."
+  (let ((lesson (%find-lesson space id))
+        (entry (format nil "space/lesson/~d" id)))
     (unless (or (space:section-readable-p space member entry)
                 (and lesson
                      (or (equal member (getf lesson :by))
@@ -160,6 +158,13 @@ refusal of one that is not there."
                                                    (%learned-resource (getf lesson :expert))))))))
       (%require server space member :read entry))
     (or lesson (%bad-request "there is no such lesson: ~d" id))))
+
+(defun %known-lesson (server space member arguments action)
+  "%REQUIRE-KNOWN-LESSON for the one the argument id names."
+  (%require-known-lesson server space member
+                         (or (%integer-argument arguments "id" 1 most-positive-fixnum nil)
+                             (%bad-request "\"id\" is the number of a lesson"))
+                         action))
 
 (defun %call-on-lesson (server space member lesson function)
   "The answer with what FUNCTION, called with the space, the member and the number of

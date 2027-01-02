@@ -34,7 +34,8 @@
 ;;; What the gate asks
 
 (defparameter *draft-actions* '("read" "write" "call" "work")
-  "The actions there are in a draft. Any other one is refused: it may have an effect.")
+  "The actions there are in a draft, besides to ask an expert that was named for it. Any other
+one is refused: it may have an effect.")
 
 (defun %acting-draft ()
   "The draft this thread works in, for a member or as an expert, or NIL."
@@ -61,10 +62,15 @@ it."
         (eq :permit (policy-protocol:decision-effect
                      (%plain-request space name action (%draft-name id)))))))
 
-(defun %draft-facts (space draft member action effects)
+(defun %draft-facts (space draft member action resource effects)
   "The facts for the layer of a draft, about a request on SPACE while DRAFT is at work."
   (append (and (%without-effects-p effects) '(("without-effects")))
-          (and (member action *draft-actions* :test #'string=) '(("draft-action")))
+          (and (or (member action *draft-actions* :test #'string=)
+                   ;; a write of its question and a read of its answer; the cost was decided
+                   ;; when the draft was opened for it
+                   (and (string= action "ask")
+                        (member resource (%draft-experts draft) :test #'string-equal)))
+               '(("draft-action")))
           (and (if (eq space draft)
                    (%admitted-p (draft-parent draft) (draft-id draft) (%draft-opener draft)
                                 member (if (string= action "read") "read" "work"))

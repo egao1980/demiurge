@@ -632,6 +632,13 @@ first: a write of the value that is there is no change, and wakes no expert."
     (call-with-server-approvals server space
                      (lambda () (space:space-write space member key prompt)))))
 
+(defun %answered-p (space name)
+  "Has SPACE the answer of the expert NAME to what it is asked now, so that it was not asked
+again? One that came with a draft, or that a draft was given."
+  (let ((ks (space-expert-ks space name)))
+    (space:answered-p space name (adjoin (agent-ks-prompt-key ks) (agent-ks-watch ks))
+                      (agent-ks-result-key ks))))
+
 (defun %ask-op (server space member arguments)
   (let* ((name (%string-argument arguments "expert" :required t))
          (prompt (%string-argument arguments "prompt" :required t))
@@ -649,10 +656,11 @@ first: a write of the value that is there is no change, and wakes no expert."
           (handler-case (%run-experts space timeout)
             (bb:scheduler-timeout ()
               (%bad-request "~s has not answered in ~d seconds" name timeout)))
-          (unless (find-if (lambda (event)
-                             (and (eq :write (third event))
-                                  (string= result-name (fourth event))))
-                           (%board-events space before))
+          (unless (or (find-if (lambda (event)
+                                 (and (eq :write (third event))
+                                      (string= result-name (fourth event))))
+                               (%board-events space before))
+                      (%answered-p space name))
             (%bad-request "~s gave no answer" name))
           (%require server space member :read result-name)
           (%data-result
@@ -676,7 +684,7 @@ first: a write of the value that is there is no change, and wakes no expert."
     ("fork" %fork-op "a workspace of your own; pass it as workspace to list, read, write, remove, update. On its way out, with merge and discard: use a draft")
     ("merge" %merge-op "workspace, strategy: overwrite, union or fail-on-conflict")
     ("discard" %discard-op "workspace")
-    ("draft" %draft-op "do, draft (its number): a copy of the space to work in, accepted as one update by somebody else who looked at it. Pass draft to list, read, write, remove, update, history. do: open (title); list (state); show: what it would change, and seen; ready (note); refresh (choices): take what changed in the space since; accept (seen); reject (reason); return (reason): ask for changes; close. No tool with an effect runs in it. What changes member.<name>/ nobody but that member can accept")
+    ("draft" %draft-op "do, draft (its number): a copy of the space to work in, accepted as one update by somebody else who looked at it. Pass draft to list, read, write, remove, update, history, and to ask for an expert that was named for the draft. do: open (title; experts: the names of those that may ask their model in it, which costs; lessons: the numbers of those to have in force in it only); list (state); show: what it would change, what it cost, and seen; ready (note); refresh (choices): take what changed in the space since, which may ask the experts named for the draft again, and cost; accept (seen); reject (reason); return (reason): ask for changes; close. No tool with an effect runs in it. What changes member.<name>/ nobody but that member can accept")
     ("approvals" %approvals-op "the open approvals you may answer")
     ("answer" %answer-op "id, answer (approve or deny), note: persons only")
     ("ask" %ask-op "expert, prompt, timeout: the expert's answer")
@@ -751,6 +759,12 @@ of this program is logged by its type, and the client is told only that."
                 "description" "What op draft does")
         "title"
         (text "What the new draft is for")
+        "experts"
+        (object "type" "array" "items" (object "type" "string")
+                "description" "For a new draft: the experts that may ask their model there. It costs, and is for who the policy lets have them asked")
+        "lessons"
+        (object "type" "array" "items" (object "type" "integer")
+                "description" "For a new draft: the lessons in force there and not in the space, of those you may try")
         "seen"
         (object "type" (vector "string" "integer")
                 "description" "To accept a draft: the seen of the do show you looked at, as it is, such as \"41-2071\". It is for the draft and for the space; a number alone is refused")

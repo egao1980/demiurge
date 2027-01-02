@@ -31,5 +31,8 @@ characters~].~@[~2%The memory so far, which has older entries too:~%~a~]~
                             ;; some of which may be withdrawn
                             (list :prompt (%reflection-prompt space expert entries previous)
                                   :session (format nil "~a/~a/~a" (ds:space-name space) name (%turn-id))
+                                  :sections (cons (ds:expert-entry-section expert)
+                                                  (mapcar (lambda (entry) (getf entry :entry))
+                                                          entries))
                                   :agent (agent-ks-agent ks)))
           :text)))
