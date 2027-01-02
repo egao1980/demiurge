@@ -40,7 +40,7 @@
 
 (defun without-times (text)
   "TEXT without the members of a JSON object that differ from run to run."
-  (dolist (name '("time" "askedAt" "deadline") text)
+  (dolist (name '("time" "askedAt" "deadline" "openedAt" "decidedAt") text)
     (loop for start = (search (format nil ",\"~a\":" name) text)
           while start
           do (setf text (concatenate 'string (subseq text 0 start)
@@ -78,9 +78,11 @@
                                               (apply #'mcp:json-object arguments))))))
 
 (defun show (who arguments content)
+  "Print the call and its answer, and return that."
   (say "~a ~a" (format nil "~10a" who) (without-times (json-protocol:encode
                                                        (apply #'mcp:json-object arguments))))
-  (format t "~&~13@t=> ~a~%" (without-times (json-protocol:encode content))))
+  (format t "~&~13@t=> ~a~%" (without-times (json-protocol:encode content)))
+  content)
 
 (defun owner (&rest arguments)
   (show "owner" arguments (apply #'call "owner-token" arguments)))
@@ -160,16 +162,14 @@ prints it."
   (claude-win "op" "write" "key" "release" "value" "\"0.9.0\"")
   (owner "op" "read" "key" "release"))
 
-(defun forks ()
-  (heading 6 "A workspace: nothing is on the board until it is merged")
-  (let ((workspace (gethash "workspace" (call "agent-token" "op" "fork"))))
-    (flet ((agent (&rest arguments)
-             (show "claude-win" (append arguments (list "workspace" "<its workspace>"))
-                   (apply #'call "agent-token" (append arguments (list "workspace" workspace))))))
-      (agent "op" "write" "key" "collab/tasks" "value" "(\"try another order\")")
-      (owner "op" "read" "key" "collab/tasks")
-      (agent "op" "merge" "strategy" "union")
-      (owner "op" "read" "key" "collab/tasks"))))
+(defun aside ()
+  (heading 6 "A draft: nothing is in the space until somebody else accepts it")
+  (let ((n (gethash "draft" (claude-win "op" "draft" "do" "open" "title" "Another order"))))
+    (claude-win "op" "write" "draft" n "key" "collab/tasks" "value" "(\"try another order\")")
+    (owner "op" "read" "key" "collab/tasks")
+    (let ((shown (owner "op" "draft" "do" "show" "draft" n)))
+      (owner "op" "draft" "do" "accept" "draft" n "seen" (gethash "seen" shown)))
+    (owner "op" "read" "key" "collab/tasks")))
 
 (defun expert-and-board ()
   (heading 7 "Ask an expert; its answer is a section too")
@@ -228,7 +228,7 @@ prints it."
            (sections)
            (refusals)
            (approvals)
-           (forks)
+           (aside)
            (expert-and-board)
            (open-server s))
       (when *service* (serve:stop-serving-spaces *service*))

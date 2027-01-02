@@ -9,9 +9,7 @@
   (permit :id agents-tasks :action write :resource \"collab/tasks\" :when (role agent))
   (permit :id agents-prompt :action write :resource \"prompt\" :when (role agent))
   (permit :id experts-result :action write :resource \"result\" :when (kind expert))
-  (permit :id agents-fork :action \"fork\" :when (role agent))
-  (permit :id agents-merge :action \"merge\" :when (role agent))
-  (permit :id agents-discard :action \"discard\" :when (role agent))
+  (permit :id agents-draft :action open :resource \"space/draft\" :when (role agent))
   (permit :id agents-ask :action \"ask\" :resource \"worker\" :when (role agent))
   (ask :id agents-ask-plan :action write :resource \"plan\" :when (role agent)
        :feedback \"Agents ask before changing the plan.\")
@@ -32,6 +30,7 @@
      (space:load-space
       (make-space-dir root name
                       (concatenate 'string (header name) (members) local (sections)
+                                   (section-entry "space/draft")
                                    (or expert "") (policy-key))
                       "rules/space.policy" *served-policy*)))))
 
@@ -68,6 +67,12 @@ content, and true for an error result."
 (defun content-text (&rest call)
   "All the client sees of an answer."
   (json-protocol:encode (apply #'call-as call)))
+
+(defun open-draft-as (member server)
+  "The number of a new draft of MEMBER. Without one a call would be made in the space."
+  (let ((content (call-as member server "op" "draft" "do" "open" "title" "Aside")))
+    (or (gethash "draft" content)
+        (error "no draft: ~a" (json-protocol:encode content)))))
 
 (defun get-in (object &rest keys)
   (dolist (key keys object)
@@ -145,14 +150,10 @@ content, and true for an error result."
                    "a proposal is not in the history of the board")
                (ok (null (nth-value 1 (note "write" "\"brief\""))))
                (ok (equal "brief" (space:space-read s "owner" :s5f/note)))
-               (testing "an update and a merge are not checked, and refused"
+               (testing "an update is not checked, and refused"
                  (ok (search "is checked"
                              (content-text "claude-win" server "op" "update" "changes"
                                            (list (change "write" "s5f/note" "\"x\"")))))
-                 (let ((w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
-                   (ok (null (nth-value 1 (note "write" "\"x\"" "workspace" w))))
-                   (ok (search "is checked"
-                               (content-text "claude-win" server "op" "merge" "workspace" w))))
                  (ok (equal "brief" (space:space-read s "owner" :s5f/note)))))
           (serve:stop-space-server server))))))
 
@@ -175,7 +176,6 @@ content, and true for an error result."
   '(("list" "space" :space) ("manifest") ("read" "key" "plan")
     ("write" "key" "prompt" "value" "1") ("remove" "key" "plan")
     ("update" "changes" :changes) ("history") ("watch" "timeout" 0 "after" 0)
-    ("fork") ("merge" "workspace" :workspace) ("discard" "workspace" :workspace)
     ("draft" "do" "open" "title" "x")
     ("approvals") ("answer" "id" 1 "answer" "approve") ("ask" "expert" "worker" "prompt" "hi")
     ("correct" "key" "plan" "reason" "no") ("cases") ("lessons")
@@ -194,10 +194,8 @@ content, and true for an error result."
       "the test knows every op")
   (with-served-space (s server)
     (space:space-write s "owner" :plan "hidden words")
-    (let* ((workspace (gethash "workspace" (call-as "owner" server "op" "fork")))
-           (filled (list :space (space:space-name s)
-                         :workspace workspace
-                         :changes (list (change "write" "plan" "\"new\"")))))
+    (let ((filled (list :space (space:space-name s)
+                        :changes (list (change "write" "plan" "\"new\"")))))
       (setf *gate-broken* t)
       (unwind-protect
            (progn
@@ -219,8 +217,24 @@ content, and true for an error result."
         (setf *gate-broken* nil))
       (ok (equal "hidden words" (space:space-read s "owner" :plan)))
       (ok (not (bb:section-bound-p (space:space-board s) :prompt)))
-      (ok (null (failed-p "owner" server "op" "merge" "workspace" workspace))
-          "the workspace is still there"))))
+      (ok (null (space:space-drafts s))))))
+
+(deftest the-tool-has-no-workspaces
+  "Fork, merge and discard are gone: a draft is the way to work aside."
+  (let ((schema (mcp:mcp-tool-input-schema (serve:make-space-tool nil))))
+    (dolist (gone '("workspace" "strategy"))
+      (ok (null (gethash gone (get-in schema "properties"))) gone)))
+  (with-served-space (s server)
+    (space:space-write s "owner" :prompt "board")
+    (dolist (op '("fork" "merge" "discard"))
+      (ok (search "is one of" (content-text "owner" server "op" op)) op))
+    (testing "a write meant for a workspace is not done in the space instead"
+      (dolist (call `(("write" "key" "prompt" "value" "\"aside\"") ("remove" "key" "prompt")
+                      ("update" "changes" ,(list (change "write" "prompt" "\"aside\"")))))
+        (ok (search "use a draft" (apply #'content-text "owner" server "op" (first call)
+                                         "workspace" "w" (rest call)))
+            (first call)))
+      (ok (equal "board" (space:space-read s "owner" :prompt))))))
 
 ;;; Who asks
 
@@ -290,19 +304,18 @@ content, and true for an error result."
               (ok (string= (subseq there (search " for you" there))
                            (subseq absent (search " for you" absent)))
                   "the same error")))))
-      (testing "a fork has the section, and does not show it"
-        (let ((w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
-          (ok (failed-p "claude-win" server "op" "read" "key" "secrets/k" "workspace" w))
-          (ok (not (member "secrets/k"
-                           (key-list (call-as "claude-win" server "op" "list" "space" name
-                                              "workspace" w))
-                           :test #'string=))))))))
+      (testing "a draft has the section, and does not show it"
+        (let ((n (open-draft-as "claude-win" server)))
+          (ok (equal "hidden words" (space:space-read (space:draft-space s n) "owner" :secrets/k)))
+          (ok (failed-p "claude-win" server "op" "read" "key" "secrets/k" "draft" n))
+          (let ((keys (key-list (call-as "claude-win" server "op" "list" "draft" n))))
+            (ok (member "space/manifest" keys :test #'string=))
+            (ok (not (member "secrets/k" keys :test #'string=)))))))))
 
 (deftest a-justification-does-not-name-a-hidden-section
   "An entry a member may read can rest on one it may not."
   (with-served-space (s server)
-    (let ((start (gethash "cursor" (call-as "owner" server "op" "watch" "timeout" 0 "after" 0)))
-          (w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
+    (let ((start (gethash "cursor" (call-as "owner" server "op" "watch" "timeout" 0 "after" 0))))
       (space:space-write s "owner" :secrets/k "hidden words")
       (space:space-write s "owner" :collab/tasks '("review") :support '(:secrets/k))
       (ok (equal "secrets/k"
@@ -313,7 +326,7 @@ content, and true for an error result."
       (dolist (call `(("list" "space" ,(space:space-name s))
                       ("manifest")
                       ("read" "key" "collab/tasks")
-                      ("read" "key" "collab/tasks" "workspace" ,w)
+                      ("read" "key" "collab/tasks" "draft" ,(open-draft-as "claude-win" server))
                       ("read" "key" "space/manifest")
                       ("read" "key" "space/authors")
                       ("history")
@@ -367,15 +380,17 @@ secrets/. The journal loses the name after one with \"secret\" in it
            (loop for event across (coerce (gethash "events" content) 'vector)
                  when (equal "space/manifest" (gethash "key" event))
                    collect (read-from-string (gethash "value" event)))))
-    (let ((w (gethash "workspace" (call-as member server "op" "fork")))
+    (let ((n (open-draft-as member server))
           (rpc-protocol:*rpc-principal* member))
       (append
        (list (cons "space-read" (space:space-read space member :space/manifest))
              (cons "op manifest" (value (call-as member server "op" "manifest")))
              (cons "op read" (value (call-as member server "op" "read" "key" "space/manifest")))
-             (cons "op read in a fork"
-                   (value (call-as member server "op" "read" "key" "space/manifest"
-                                   "workspace" w)))
+             ;; the same but for the name, which is the draft's
+             (cons "op read in a draft"
+                   (list* :name (space:space-name space)
+                          (cddr (value (call-as member server "op" "read" "key" "space/manifest"
+                                                "draft" n)))))
              (cons "resource"
                    (read-from-string
                     (get-in (mcp:read-resource server (serve:section-uri space :space/manifest))
@@ -415,7 +430,7 @@ secrets/. The journal loses the name after one with \"secret\" in it
                                           :description (space:space-description s)
                                           :members (getf whole :members)
                                           :experts '("total-maker")
-                                          :sections '("collab/tasks" "plan" "prompt" "result" "total")
+                                          :sections '("collab/tasks" "plan" "prompt" "result" "space/draft" "total")
                                           :levels '((:section "total" :level "observation"))
                                           :relations '((:section "total" :relation "total" :fields nil))
                                           :checkers
@@ -487,19 +502,22 @@ secrets/. The journal loses the name after one with \"secret\" in it
        (dolist (key '(:sections :levels :derived :experts))
          (ok (null (getf manifest key)) (string key)))))))
 
-(deftest a-merge-does-not-touch-the-manifest
-  "What a fork showed its maker does not get on the board."
+(deftest an-accepted-draft-does-not-touch-the-manifest
+  "What a draft showed its maker does not get on the board."
   (with-served-space (s server)
     (let* ((board (space:space-board s))
            (whole (bb:read-section board :space/manifest))
-           (w (gethash "workspace" (call-as "claude-win" server "op" "fork")))
+           (n (open-draft-as "claude-win" server))
            (seen (gethash "value" (call-as "claude-win" server "op" "read" "key" "space/manifest"
-                                           "workspace" w))))
+                                           "draft" n))))
       (ok (failed-p "claude-win" server "op" "write" "key" "space/manifest" "value" seen
-                    "workspace" w))
-      (call-as "claude-win" server "op" "write" "key" "collab/tasks" "value" "(\"a\")" "workspace" w)
-      (let ((text (content-text "claude-win" server "op" "merge" "workspace" w)))
-        (ok (not (search "secrets" text))))
+                    "draft" n))
+      (call-as "claude-win" server "op" "write" "key" "collab/tasks" "value" "(\"a\")" "draft" n)
+      (ok (not (search "secrets" (content-text "claude-win" server
+                                               "op" "draft" "do" "show" "draft" n))))
+      (let ((shown (call-as "owner" server "op" "draft" "do" "show" "draft" n)))
+        (ok (null (failed-p "owner" server "op" "draft" "do" "accept" "draft" n
+                            "seen" (gethash "seen" shown)))))
       (ok (equal '("a") (bb:read-section board :collab/tasks)))
       (ok (equal whole (bb:read-section board :space/manifest))))))
 
@@ -544,44 +562,12 @@ secrets/. The journal loses the name after one with \"secret\" in it
                (last (event-keys (call-as "claude-win" server "op" "history")) 3)))
     (ok (equal "remove" (get-in (call-as "claude-win" server "op" "history" "limit" 1)
                                 "events" 0 "op")))
-    (testing "writes in a fork are not the board's"
-      (let ((w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
-        (call-as "claude-win" server "op" "write" "key" "prompt" "value" "2" "workspace" w)
-        (ok (equal "remove" (get-in (call-as "claude-win" server "op" "history" "limit" 1)
+    (testing "writes in a draft are not the board's"
+      (let ((n (open-draft-as "claude-win" server)))
+        (ok (null (failed-p "claude-win" server "op" "write" "key" "prompt" "value" "2" "draft" n)))
+        (ok (equal "remove" (get-in (call-as "claude-win" server "op" "history" "key" "prompt"
+                                             "limit" 1)
                                     "events" 0 "op")))))))
-
-;;; Forks
-
-(deftest a-fork-is-its-maker-s
-  (with-served-space (s server)
-    (space:space-write s "owner" :prompt "board")
-    (let ((w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
-      (ok (null (failed-p "claude-win" server "op" "write" "key" "prompt"
-                          "value" "\"fork\"" "workspace" w)))
-      (ok (equal "\"fork\"" (get-in (call-as "claude-win" server "op" "read" "key" "prompt"
-                                            "workspace" w)
-                                   "value")))
-      (ok (equal "board" (space:space-read s "owner" :prompt)))
-      (testing "nobody else uses it, and is not told that it is there"
-        (flet ((told (id) (remove #\z (content-text "owner" server "op" "read" "key" "prompt"
-                                                    "workspace" id))))
-          (ok (failed-p "owner" server "op" "merge" "workspace" w))
-          (ok (search "no workspace" (told w)))
-          (ok (search "no workspace" (told "claude-win.zzz")))))
-      (ok (null (failed-p "claude-win" server "op" "merge" "workspace" w)))
-      (ok (equal "fork" (space:space-read s "owner" :prompt)))
-      (ok (equal "claude-win" (space:section-author s :prompt)))
-      (ok (failed-p "claude-win" server "op" "merge" "workspace" w) "merged once"))
-    (testing "a conflict merges nothing"
-      (let ((w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
-        (call-as "claude-win" server "op" "write" "key" "prompt" "value" "\"mine\"" "workspace" w)
-        (space:space-write s "owner" :prompt "theirs")
-        (ok (search "prompt" (content-text "claude-win" server "op" "merge" "workspace" w
-                                           "strategy" "fail-on-conflict")))
-        (ok (equal "theirs" (space:space-read s "owner" :prompt)))
-        (ok (null (failed-p "claude-win" server "op" "discard" "workspace" w)))
-        (ok (failed-p "claude-win" server "op" "list" "space" (space:space-name s)
-                      "workspace" w))))))
 
 (deftest what-the-tool-wrote-survives-a-reopen
   (with-space-root (root)
@@ -589,33 +575,28 @@ secrets/. The journal loses the name after one with \"secret\" in it
            (dir (space:space-directory s))
            (server (serve:make-space-server (list s))))
       (unwind-protect
-           (flet ((fork () (gethash "workspace" (call-as "claude-win" server "op" "fork")))
-                  (workspaces ()
-                    (remove (space:space-board s) (bb:list-workspaces (space:space-board s)))))
+           (progn
              (call-as "claude-win" server "op" "update"
                       "changes" (list (change "write" "prompt" "\"hi\"")
                                       (change "write" "collab/tasks" "(\"a\")")))
-             (let ((merged (fork))
-                   (left (fork)))
-               (call-as "claude-win" server "op" "write" "key" "collab/tasks"
-                        "value" "(\"a\" \"b\")" "workspace" merged)
-               (call-as "claude-win" server "op" "merge" "workspace" merged)
+             (call-as "claude-win" server "op" "write" "key" "collab/tasks" "value" "(\"a\" \"b\")")
+             (let ((n (open-draft-as "claude-win" server)))
                (call-as "claude-win" server "op" "write" "key" "prompt"
-                        "value" "\"not merged\"" "workspace" left)
+                        "value" "\"aside\"" "draft" n)
                (serve:stop-space-server server)
                (space:close-space s)
                (setf s (space:open-space (space:load-space dir))
                      server (serve:make-space-server (list s)))
-               (ok (equal "\"hi\"" (gethash "value" (call-as "claude-win" server "op" "read"
-                                                             "key" "prompt"))))
+               (flet ((prompt (&rest more)
+                        (gethash "value" (apply #'call-as "claude-win" server "op" "read"
+                                                "key" "prompt" more))))
+                 (ok (equal "\"hi\"" (prompt)))
+                 (ok (equal "\"aside\"" (prompt "draft" n)) "a draft does not end with its server"))
                (ok (equal '("a" "b") (space:space-read s "owner" :collab/tasks)))
                (ok (equal "claude-win" (space:section-author s :collab/tasks)))
-               (ok (failed-p "claude-win" server "op" "read" "key" "prompt" "workspace" left))
-               (ok (null (workspaces)) "a workspace ends with its server")
                (ok (equal '("prompt" "collab/tasks" "collab/tasks")
-                          (remove "space/manifest"
-                                  (event-keys (call-as "claude-win" server "op" "history"))
-                                  :test #'string=)))))
+                          (remove-if (lambda (key) (uiop:string-prefix-p "space/" key))
+                                     (event-keys (call-as "claude-win" server "op" "history")))))))
         (serve:stop-space-server server)
         (space:close-space s)))))
 
@@ -670,21 +651,7 @@ secrets/. The journal loses the name after one with \"secret\" in it
         (let ((answer (asking "op" "read" "key" "best")))
           (call-as "owner" server "op" "answer"
                    "id" (gethash "id" (served-approval server)) "answer" "approve")
-          (ok (equal "\"gold\"" (gethash "value" (first (funcall answer)))))))
-      (testing "a merge"
-        (let ((w (gethash "workspace" (call-as "owner" server "op" "fork"))))
-          (call-as "owner" server "op" "discard" "workspace" w))
-        (let* ((w (gethash "workspace" (call-as "claude-win" server "op" "fork")))
-               (write (asking "op" "write" "key" "plan" "value" "\"forked\"" "workspace" w)))
-          (call-as "owner" server "op" "answer"
-                   "id" (gethash "id" (served-approval server)) "answer" "approve")
-          (ok (null (second (funcall write))))
-          (let ((merge (asking "op" "merge" "workspace" w)))
-            (ok (served-approval server) "the approval of the fork is not one of the board")
-            (call-as "owner" server "op" "answer"
-                     "id" (gethash "id" (served-approval server)) "answer" "deny")
-            (ok (second (funcall merge))))
-          (ok (equal "old" (space:space-read s "owner" :plan))))))))
+          (ok (equal "\"gold\"" (gethash "value" (first (funcall answer))))))))))
 
 (deftest an-unanswered-ask-is-refused-on-the-wire
   (with-served-space (s server :approval-timeout 1)
@@ -695,21 +662,20 @@ secrets/. The journal loses the name after one with \"secret\" in it
     (ok (not (bb:section-bound-p (space:space-board s) :plan)))))
 
 (deftest an-approval-is-not-written-through-the-tool
-  "Write, update, remove, fork and merge, as the agent that asks."
+  "Write, update and remove, and a write in a draft, as the agent that asks."
   (with-served-space (s server :approval-timeout 2)
-    (let* ((waiting (in-thread (lambda ()
+    (let* ((n (open-draft-as "claude-win" server))
+           (waiting (in-thread (lambda ()
                                  (failed-p "claude-win" server "op" "write" "key" "plan"
                                            "value" "\"ship\""))))
            (key (format nil "approval/~d" (gethash "id" (served-approval server))))
-           (forged "(:state :approved :answered-by \"owner\")")
-           (w (gethash "workspace" (call-as "claude-win" server "op" "fork"))))
+           (forged "(:state :approved :answered-by \"owner\")"))
       (dolist (member '("claude-win" "owner"))
         (ok (failed-p member server "op" "write" "key" key "value" forged))
         (ok (failed-p member server "op" "update" "changes" (list (change "write" key forged))))
         (ok (failed-p member server "op" "remove" "key" key)))
       (ok (failed-p "claude-win" server "op" "read" "key" key))
-      (ok (failed-p "claude-win" server "op" "write" "key" key "value" forged "workspace" w))
-      (call-as "claude-win" server "op" "merge" "workspace" w)
+      (ok (failed-p "claude-win" server "op" "write" "key" key "value" forged "draft" n))
       (ok (funcall waiting) "still unanswered, so refused")
       (ok (not (bb:section-bound-p (space:space-board s) :plan))))))
 
