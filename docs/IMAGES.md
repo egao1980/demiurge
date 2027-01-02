@@ -73,6 +73,9 @@ readers `image-name`, `image-space`, `image-member`, `image-unit`,
   under `cl-repo run` in the directory of that project. That is not one in the
   space directory (line 6 above). Without one, the image finds the
   systems, and what they need, where the instance finds them.
+- **The first start is slow.** What the image loads is compiled once, where
+  cl-repo keeps compiled files for images that have Slynk: a minute or so for
+  `demiurge/client`. After that a start takes a few seconds.
 - **Its environment** is the instance's without what looks like a secret:
   `DEMIURGE_*`, and names with `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`,
   `API_KEY` or `PRIVATE_KEY` in them.

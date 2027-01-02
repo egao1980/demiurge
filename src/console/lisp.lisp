@@ -271,7 +271,10 @@ gate is said in words, and an image that ended is said too."
            model)
           (t
            (let* ((entry (make-lisp-entry :id (incf (model-lisp-count model))
-                                          :place place :form form))
+                                          :place place :form form
+                                          :lines (when (and (eq :own place)
+                                                            (null (console-person-image console)))
+                                                   '("Your Lisp starts. What it loads is compiled the first time, which can take a minute or two."))))
                   (left (stopped-entry model))
                   (name (open-item model)))
              (when left (put-entry model (left-alone left)))

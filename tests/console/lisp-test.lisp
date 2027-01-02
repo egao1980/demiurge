@@ -211,7 +211,8 @@ reads as one, sees nothing."
       (with-own-console (run s "ada")
         (push-button run "Lisp")
         (evaluate run "(defparameter cl-user::*mine* (* 6 7))")
-        (ok (see run "=> COMMON-LISP-USER::*MINE*"))
+        ;; what the image loads may have to be compiled first
+        (let ((*patience* 300)) (ok (see run "=> COMMON-LISP-USER::*MINE*")))
         (setf pid (sup:unit-pid (first (units))))
         (ok (/= pid (sup:current-pid)))
         (ng (boundp (intern "*MINE*" :cl-user)) "it is another image")
@@ -303,11 +304,14 @@ reads as one, sees nothing."
            (run (ui:make-ui-run console (uit:make-ui-tui-backend :cols 150 :rows 44 :clock :virtual)
                                 :agent-access :none)))
       (flet ((shows (text)
-               (loop repeat 6000
+               (loop with end = (+ (get-internal-real-time)
+                                   (* 300 internal-time-units-per-second))
                      do (ui:ui-run-step run)
                         (when (search text (screen run)) (return t))
-                        (sleep 0.01)
-                     finally (format t "~&not seen: ~a~%~a~%" text (screen run)))))
+                        (when (> (get-internal-real-time) end)
+                          (format t "~&not seen: ~a~%~a~%" text (screen run))
+                          (return nil))
+                        (sleep 0.01))))
         (unwind-protect
              (progn
                (ui:ui-run-start run)

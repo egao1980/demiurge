@@ -204,30 +204,32 @@ knows by then: reading an .asd file can need one that no dependency tells of."
            (asdf:registered-systems))
    :test #'string= :from-end t))
 
-(defun system-places (names)
+(defun system-places (names slynk)
   "A form, as a string, that makes the systems NAMES found where this image finds them, and
-their compiled files where this image has them."
+their compiled files where this image has them. SLYNK: the other image has Slynk, which
+cl-repo gives compiled files of its own, whether this one has it or not."
   (flet ((plain (directory)
            ;; an SBCL namestring prints as a base string where that can be read back
            (coerce (namestring (uiop:pathname-directory-pathname directory))
                    '(simple-array character (*)))))
-    (let ((places (remove-duplicates
-                   (loop for name in names
-                         for directory = (asdf:system-source-directory name)
-                         when directory
-                           collect (list (plain directory)
-                                         (plain (asdf:apply-output-translations directory))))
-                   :test #'equal)))
+    (let* ((*features* (if slynk (adjoin :slynk *features*) (remove :slynk *features*)))
+           (places (remove-duplicates
+                    (loop for name in names
+                          for directory = (asdf:system-source-directory name)
+                          when directory
+                            collect (list (plain directory)
+                                          (plain (asdf:apply-output-translations directory))))
+                    :test #'equal)))
       (with-standard-io-syntax
           (format nil "(progn ~a (asdf:initialize-output-translations '(:output-translations ~{~s ~}:inherit-configuration)))"
                   (repl:system-registry-form names)
                   (loop for (source compiled) in places
                         collect `((,source :**/ :*.*.*) (,compiled :**/ :*.*.*))))))))
 
-(defun systems-forms (names &key here)
+(defun systems-forms (names &key here slynk)
   "Forms, strings, that load the systems NAMES in another image. HERE: that image is this
-same Lisp and has to find them where this one does."
-  (append (and here names (list (system-places (needed-systems names))))
+same Lisp and has to find them where this one does. SLYNK: it has Slynk loaded."
+  (append (and here names (list (system-places (needed-systems names) slynk)))
           (loop for name in names
                 collect (format nil "(asdf:load-system ~s)"
                                 (coerce name '(simple-array character (*)))))))
@@ -372,7 +374,9 @@ whose restart USE-EXISTING returns the other one. A start that fails leaves no p
                                             :member (if (stringp member)
                                                         member
                                                         (space:member-name member))))
-         (load-forms (systems-forms systems :here (not lock)))
+         (load-forms (systems-forms systems :here (not lock)
+                                            :slynk (and (eq :repl talk)
+                                                        (typep backend 'slynk:slynk-backend))))
          (started nil))
     (multiple-value-bind (scope other) (put-up image)
       (unless scope
