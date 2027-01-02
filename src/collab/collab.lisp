@@ -201,10 +201,8 @@ and texts. The gate is asked first for each call: action call, resource
 collab/<op>, for the member that the wire authenticated. The names of lanes, hosts
 and authors in the arguments are what the caller says."
   (lambda (server)
-    (let* ((tool (collab-mcp/tool:make-collab-tool (collab-mount-store mount)))
-           (handler (mcp:mcp-tool-handler tool)))
-      (mcp:make-mcp-tool (mcp:mcp-tool-name tool)
-                         :description (mcp:mcp-tool-description tool)
-                         :input-schema (mcp:mcp-tool-input-schema tool)
-                         :handler (lambda (arguments)
-                                    (%call mount server handler arguments))))))
+    (let ((handler (mcp:mcp-tool-handler
+                    (collab-mcp/tool:make-collab-tool (collab-mount-store mount)))))
+      ;; its schema only describes: the handler checks the arguments
+      (collab-mcp/tool:make-forwarding-tool
+       (lambda (arguments) (%call mount server handler arguments))))))
