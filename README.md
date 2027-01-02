@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.36.0.
+All systems have one version, 0.37.0.
 
 | System | Role |
 |--------|------|
