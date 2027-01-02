@@ -9,7 +9,7 @@ may what is [week/rules/space.policy](week/rules/space.policy), the script is
 the agents' words. How agents do it from elsewhere, over the tool `space`, is
 [demos/drafts](../drafts/README.md).
 
-- [drafts.mp4](drafts.mp4) is the film (two and a half minutes). Amber captions are steps of the
+- [drafts.mp4](drafts.mp4) is the film (two minutes). Amber captions are steps of the
   owner, blue ones what an agent did.
 - [demo-output.txt](demo-output.txt) has the same screens as text, from [run.lisp](run.lisp).
   Every run prints the same.
