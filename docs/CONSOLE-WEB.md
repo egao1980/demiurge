@@ -1,0 +1,79 @@
+# The console in a browser
+
+Queue item: egao1980/demiurge#223. The program is the one of
+[CONSOLE-PEOPLE.md](CONSOLE-PEOPLE.md): the same commands, rules, words, forms,
+assistant and drafts. Only the view is another. Who may come in over a network is
+[SPACE-S6.md, Over the wire](SPACE-S6.md#over-the-wire), and holds here too.
+
+---
+
+## 1. Refused, first
+
+A browser has other pages open, keeps addresses, and runs what it is given. Each line
+is a test.
+
+| # | What | Answer |
+|---|---|---|
+| 1 | a request without a login, on loopback too | the sign-in page, or 403 for anything but the page. Nothing of the space |
+| 2 | a wrong token, the token of another member, no such member, app or space, an agent's token | the same page with the same sentence, and the same status |
+| 3 | a token in the address | not looked at. The sign-in form sends it in the body |
+| 4 | the address of a console on this machine, used a second time | 403, and the session ends |
+| 5 | a request that names another host (DNS rebinding) | 403, whatever it asks for |
+| 6 | a request or a WebSocket from a page of another origin | 403, also with the cookie |
+| 7 | the session id of ada at the address of owner | the sign-in page |
+| 8 | a session id after signing out, after its end, or after its pairing was taken back | the sign-in page. A page that is open gets nothing more |
+| 9 | an agent signs in with its token | as line 2: a page is for persons |
+| 10 | a write the gate refuses, from a page | the sentence the terminal shows. Nothing is written |
+| 11 | HTML, a script, a `javascript:` address or control characters in what people, agents and models wrote | shown as text, never run |
+| 12 | the Lisp console | refused with a sentence, whatever the policy says |
+| 13 | an address that is not loopback, without TLS | `apps-in-clear`, before anything is bound |
+
+---
+
+## 2. Which path a served space takes
+
+**The page is served by `ui-backend-webview`, in the run the member has already.**
+The other way was a view end in the browser over `ui-wire`, as `ui-flutter` is one.
+
+| | `ui-backend-webview` on the server | a view end over `ui-wire` |
+|---|---|---|
+| draws tables, tabs, split panes, forms, menus, palettes | yes, tested in a browser | `dom-view.js` draws none of these ([ui-wire#49](https://github.com/egao1980/ui-wire/issues/49)) |
+| what the browser gets | HTML that the server escaped | the tree, and a program in JavaScript that draws it |
+| where the login is kept | a cookie no script can read | the memory of the page: a reload signs in again |
+| what is new | a mount in a server with a login | a second renderer |
+
+It is the smaller one. What it costs: the server renders HTML for each commit of a run
+that may have a page, and two pages of one member are one view of the run, so they
+share the tab and the open item, as two terminals do.
+
+**Open, for the owner.** If a page should work through a lost link for long, or beside
+other views with a tab of its own, the way over `ui-wire` is the better one. Nothing
+here stands in its way: the login, the addresses and the checks would stay.
+
+---
+
+## 3. One member, one run
+
+- The address names the member, the login proves it: `/apps/<space>/<app>/<member>`,
+  the same address a terminal dials. A browser gets a page there, a WebSocket the wire.
+- A page is the display of the run. What is done on it is done by the member of that
+  run, and by nobody else. Terminals of the same member are on the same run.
+- So a second tab, a reload and a stolen session id are that member, at that address,
+  until the session ends. None of them can name another member.
+
+## 4. The login
+
+- The sign-in page has one field. It takes a token of `serve-spaces`, or a pairing code
+  (`pair-member`).
+- What is right is answered with a cookie: 32 random bytes, `HttpOnly`,
+  `SameSite=Strict`, for this address only, `Secure` when the browser came over https.
+  The token is not in it.
+- A session ends with the browser, after twelve hours (`:session-life`), by signing out
+  (`…/leave`), and with the service. One that came by a pairing ends with
+  `unpair-member` too.
+- `Referrer-Policy: no-referrer` and `Cache-Control: no-store` are on every page.
+
+## 5. What a page may do
+
+`default-src 'none'`, and scripts, styles, frames of the run and forms from this server
+only. No inline script, no `eval`, and no other page may show it in a frame.
