@@ -107,6 +107,6 @@
              (let ((run (ui:find-ui-run name))) (when run (ui:ui-stop run)))
              (bt2:join-thread thread))
            (format out "Done. The window is closed.~%")))))
-    (film:record-pages (nreverse pages) (merge-pathnames "console-window.mp4" *here*) 1280 860)))
+    (film:record-pages (nreverse pages) (merge-pathnames "console-window.mp4" *here*) 1280 600)))
 
 (make-film)

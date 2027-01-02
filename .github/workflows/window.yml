@@ -2,7 +2,7 @@ name: window
 
 on:
   push:
-    branches: [main, agent/console-window-71d8]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
