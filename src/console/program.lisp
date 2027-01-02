@@ -15,7 +15,7 @@
   ;; a projection is under way; something changed since it began
   projecting dirty
   ;; the last thing that happened, for the person, and the same in the program's terms
-  (notice "") notice-exact
+  (notice "") (lisp-shown nil) (lisp-place :own) (lisp-typed "") (lisp-entries '()) (lisp-count 0) notice-exact
   ;; are the precise terms shown beside the plain words
   exact
   ;; the principals of the views that are connected
@@ -35,8 +35,16 @@
    (last-event :initform 0 :accessor console-last-event
                :documentation "The journal event the feed was read up to.")
    (feed-lock :initform (bt2:make-lock :name "space console feed") :reader console-feed-lock)
+   (remote-p :initform nil :accessor console-remote-p
+             :documentation "Is its person on the other end of a wire? Another rule says then
+whether an image may run for them here.")
+   (person-image :initform nil :accessor console-person-image
+                 :documentation "The DEMIURGE/IMAGES:PERSON-IMAGE of the Lisp console, or NIL.")
+   (instance-link :initform nil :accessor console-instance-link
+                  :documentation "The DEMIURGE/IMAGES:INSTANCE-LINK of the Lisp console, or NIL.")
+   (lisp-lock :initform (bt2:make-lock :name "space console lisp") :reader console-lisp-lock)
    (lock :initform (bt2:make-lock :name "space console") :reader console-lock))
-  (:default-initargs :surfaces-at '("main"))
+  (:default-initargs :surfaces-at '("main") :command-shortcuts t)
   (:documentation "A ui-protocol program over a space. See MAKE-CONSOLE."))
 
 (defun manifest-member (space name)
@@ -98,11 +106,13 @@ inside a write, with the board's lock held, so it only sends."
      (tell-changed console))))
 
 (defun close-console (console)
-  "Stop following the space. The run, if it is still there, shows what it has."
+  "Stop following the space, and end the Lisp image of the person. The run, if it is still
+there, shows what it has."
   (setf (console-run console) nil)
   (let ((board (space:space-board (console-space console))))
     (when board
       (bb:remove-section-write-interceptor board console)))
+  (close-lisp console)
   console)
 
 (defparameter *feed-length* 500 "A console remembers so many things that happened.")
@@ -197,6 +207,11 @@ an agent is one of another kind."
                                       :test #'equal))
                           expert))
           ((equal action "write") (format nil "change ~a" resource))
+          ((equal action "start-image")
+           (if (equal resource "repl/remote")
+               "have a Lisp of their own on the machine of this space"
+               "have a Lisp of their own here"))
+          ((equal action "attach-instance") "use Lisp in the instance itself")
           (t (format nil "~a ~a" action resource)))))
 
 (defun refusal-text (space condition)
@@ -391,7 +406,13 @@ message DEFAULT."
                           (list* command :entry item :reason (or (getf filled :reason) "")
                                  (and expect (list :expect expect))))))))))))
         (:view (values model (ui:effect (lambda () (presence ui:*ui*)))))
-        (:here (setf (model-here model) (first arguments)) model)
+        (:here
+         (setf (model-here model) (first arguments))
+         (hide-when-watched console model))
+        ((lisp-console evaluate-form restart-lisp use-instance leave-instance
+                       :lisp-answer :lisp-failed :lisp-view :lisp-no-view :lisp-instance :lisp-left
+                       :lisp-typed :lisp-paste :lisp-pick :lisp-interrupt :lisp-look :lisp-part :lisp-back)
+         (do-lisp console model name arguments))
         (t
          (setf (model-picking model) nil
                (model-form model) nil)

@@ -366,6 +366,8 @@
   :depends-on ("demiurge/space"
                ;; the trial of a lesson
                "demiurge/improve"
+               "demiurge/images"
+               (:version "repl-protocol" "0.20.0")
                (:version "blackboard-protocol" "0.9.0")
                ;; what happened is read from the journal of the board
                "blackboard-journal"
@@ -392,6 +394,7 @@
                (:file "forms")
                (:file "program")
                (:file "screen")
+               (:file "lisp")
                (:file "lessons")
                (:file "run")))
 
@@ -715,6 +718,9 @@
                "demiurge/console/terminal"
                "demiurge/console/wire"
                "demiurge/serve"
+               "demiurge/images"
+               "supervisor-protocol"
+               "process-protocol"
                "ui-wire/ws"
                "ui-protocol/headless"
                "ui-backend-tui/wire"
@@ -739,7 +745,8 @@
                (:file "console-test")
                (:file "lesson-test")
                (:file "people-test")
-               (:file "wire-test"))
+               (:file "wire-test")
+               (:file "lisp-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

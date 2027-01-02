@@ -1,0 +1,10 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id builders-read :action read :when (role builder))
+  (permit :id builders-plan :action write :resource "plan" :when (role builder))
+  ;; where images may run: a builder has a Lisp of their own on this machine
+  (permit :id builders-lisp :action start-image :resource "repl/here" :when (role builder))
+  ;; and who may use Lisp in the instance itself: named, or nobody may, the owner included
+  (permit :id owner-attaches :action attach-instance :resource "instance" :when (member owner))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

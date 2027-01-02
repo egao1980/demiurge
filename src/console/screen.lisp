@@ -88,11 +88,19 @@ the place of the words."
               :on-activate (entry-message model))))
 
 (defun part-node (model part key)
-  (cond ((stringp part) (ui:text part :key key))
-        ((eq :lesson (first part))
-         (ui:button (part-text part) :key key :on-click (list 'show-lesson :id (second part))))
-        (t (ui:button (shown-name (second part) (model-exact model)) :key key
-                                                                     :on-click (append (entry-message model) (list (second part)))))))
+  (if (stringp part)
+      (ui:text part :key key)
+      (destructuring-bind (kind name) part
+        (ecase kind
+          (:item (ui:button (shown-name name (model-exact model))
+                            :key key :on-click (append (entry-message model) (list name))))
+          (:lesson (ui:button (part-text part) :key key :on-click (list 'show-lesson :id name)))
+          (:helper (ui:button name :key key
+                                   :on-click (append (click-message model :expert
+                                                                    '(why-ran :expert))
+                                                     (list name))))
+          ;; what it asks, and the answers to it, are on Home
+          (:request (ui:button (part-text part) :key key :on-click '(:tab "home")))))))
 
 (defparameter *detail-width* 46
   "Characters of a sentence on a row of the right side; *FEED-WIDTH* of the left. A row of
@@ -434,7 +442,11 @@ asked of it in one row, what changes it in the next."
                                               :tooltip "Every command, by its name")
                     (ui:button (if (model-exact model) "Plain words" "Exact terms")
                                :key "exact" :on-click '(:exact)
-                               :tooltip "Show the program's own terms beside the plain words, and values as Lisp"))
+                               :tooltip "Show the program's own terms beside the plain words, and values as Lisp")
+                    (cmd:command-button 'lisp-console :key "lisp"
+                                                      :label (if (model-lisp-shown model)
+                                                                 "Hide Lisp"
+                                                                 "Lisp")))
               :key "commands" :label "Commands"))
 
 (defun presented-word (type)
@@ -489,16 +501,21 @@ window, so it is said here only when the space does not say what it is for."
      (if (null snapshot)
          (list (ui:text "Reading the space..." :key "head") notice)
          ;; what is said to the person stays in sight: above what grows
-         (remove nil
-                 (list* (ui:text (head-text snapshot (console-member console))
-                                 :key "head")
-                        (command-bar model)
-                        (if (model-picking model) (picking-bar model) notice)
-                        (and (model-exact model) (model-notice-exact model)
-                             (ui:text (model-notice-exact model) :key "notice-exact"))
-                        (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
-                                  :key "body" :position 60)
-                        (or (and (model-form model) (item-form snapshot (model-form model))
-                                 (list (item-form snapshot (model-form model))))
-                            (cmd:command-surfaces model)))))
+         (let ((body (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
+                               :key "body" :position 60)))
+           (remove nil
+                   (list* (ui:text (head-text snapshot (console-member console))
+                                   :key "head")
+                          (command-bar model)
+                          (if (model-picking model) (picking-bar model) notice)
+                          (and (model-exact model) (model-notice-exact model)
+                               (ui:text (model-notice-exact model) :key "notice-exact"))
+                          (attached-sign model)
+                          (if (model-lisp-shown model)
+                              (ui:split (list body (lisp-pane console model snapshot))
+                                        :key "work" :direction :vertical :position 50)
+                              body)
+                          (or (and (model-form model) (item-form snapshot (model-form model))
+                                   (list (item-form snapshot (model-form model))))
+                              (cmd:command-surfaces model))))))
      :key "main" :title (format nil "Space ~a" (space:space-name (console-space console))))))

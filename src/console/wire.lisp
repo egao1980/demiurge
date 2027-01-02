@@ -94,7 +94,12 @@ log of operations, and an error of the program is not the end of the process."))
 (defgeneric seat-program (seat)
   (:documentation "A new program for the run of SEAT, and what to call at its end.")
   (:method ((seat seat))
-    (space:make-app (seat-space seat) (seat-app seat) (second (seat-principal seat)))))
+    (multiple-value-bind (program close)
+        (space:make-app (seat-space seat) (seat-app seat) (second (seat-principal seat)))
+      ;; whoever dials, from this machine too: an image for them is another rule's
+      (when (typep program 'console:console)
+        (setf (console:console-remote-p program) t))
+      (values program close))))
 
 (defun known-token-p (token tokens)
   "Every one of TOKENS is compared, each in constant time."

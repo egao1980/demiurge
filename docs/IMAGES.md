@@ -35,7 +35,7 @@ Each line is a test.
 | 11 | attaching to the instance, and no operator rule names it | `space-forbidden`, the owner too |
 | 12 | attaching as an agent | `space-forbidden`, also when a rule names it |
 | 13 | an evaluation in the instance that cannot be recorded | it does not run |
-| 14 | an agent opens the pane, evaluates, or picks a restart | `Only a person does this.` |
+| 14 | an agent runs a command of the pane | not available to it |
 | 15 | an agent, or anybody else, can look at the window | the pane does not open, and closes when they come |
 | 16 | a second connection to the image's port | refused by the system: nothing listens |
 
@@ -117,9 +117,10 @@ An `ask` counts too; then a person answers first.
 
 ## 3. The person's image (#129)
 
-**One for each person in each console**, started at the first evaluation, kept
+**One for each person in a space**, started at the first evaluation, kept
 while the pane is hidden, and gone with the console. "Start it again" gives a
-new one. What was loaded or defined in it is the person's and is kept nowhere.
+new one. What was loaded or defined in it is the person's and is kept nowhere. A
+second console of the same person is told that the other one has it.
 
 ### How it reaches the space
 
@@ -169,15 +170,16 @@ body, in a split with it. Hidden, it is not in the tree. The prompt line of #150
 goes under it.
 
 ```
-──────────────────────────────────────────────────────────────────────────
+─── 50% ─────────────────────────────────────────────────────────────────────
 Your own Lisp, as ada. Nothing typed here runs in the instance.
-[ Put report in the prompt ] [ Start it again ] [ Use the instance... ]
-Lisp: (find-item "report")
-ada> (write-item "done" "verdicts")
-  ada may not change verdicts. owner may.
-  [ Try again ] [ Give another value ] [ Stop ]
-ada> (items)
-  ( [ incidents ] [ report ] [ verdicts ] )                    [ Look inside ]
+[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+Lisp:
+> [ (write-item "All is well." "report") ]
+  You may not write report.
+  ...
+[ Try again ] [ Go on with another value (the value in the prompt) ] [ Stop ]
+> [ (items) ] [ Look inside ]
+  => ([ report ] [ timings ])
 ```
 
 - The newest is on top, under the prompt: it is in sight in a small window.
@@ -186,22 +188,25 @@ ada> (items)
   that object, it is the button it is everywhere else: a click opens it, or
   fills the argument a command waits for. A text that looks like one is no more
   than that: a click shows what the person may see anyway.
-- "Put report in the prompt" is the way back: the item that is open on the
-  right, as `(find-item "report")`.
+- "Put timings in the prompt" is the way back: the item that is open on the
+  right, as `(find-item "timings")`. `*item*` is that item, too.
 - A click on a form that was typed puts it in the prompt again.
-- "Look inside" walks a value with the inspector of `repl-protocol`.
+- "Look inside" walks a value with the inspector of `repl-protocol`. Not on the
+  instance, where only what is typed is recorded.
 - **A stop** shows what went wrong and the restarts as buttons. No backtrace;
   with "Exact terms" the type of the condition and the first frames.
-- An evaluation that runs has a button to interrupt it. The console goes on.
+- An evaluation that runs has a button to interrupt it. The console goes on. One
+  form at a time. A new form while another is stopped leaves that one.
 
 ### Who sees it
 
 The pane belongs to the person of the console. Its commands are for people
 (`for-people`), and for this person only. It shows only while nobody else can
 look at the window: no agent may read the run (`:agent-access`), and no other
-member has a view of it. Otherwise it stays closed and says why. ui-protocol
-does not filter a tree by who reads it (egao1980/ui-protocol, filed), so this is
-the strict answer.
+member has a view of it. Otherwise it stays closed and says why. A policy of
+ui-protocol that hides a part of a tree from an agent does not hold for who reads
+the whole of it (egao1980/ui-protocol#144), so this is the strict answer. These
+conditions are rules too: `*lisp-rules*` in `src/console/lisp.lisp`.
 
 ---
 
@@ -221,12 +226,14 @@ and it is never offered over ui-wire unless a rule names
 (permit :id owner-attaches :action attach-instance :resource "instance" :when (member ada))
 ```
 
-While it is on, the pane says so on every screen, in the place of "Your own
+While it is on, the pane says so, in the place of "Your own
 Lisp": **"THE INSTANCE ITSELF. What you type runs in Demiurge and is
-recorded."** Every prompt of the transcript says `instance>`.
+recorded as ada's."** Every prompt of the transcript says `instance>`. With the
+pane hidden, a line under the commands says that the instance is still attached,
+with the button to leave it.
 
 - **Recorded before it runs.** Each form, each restart, attaching and leaving is
-  an event in the journal: section `space/evaluation`, `(:number 3 :by "ada"
+  an event in the journal: section `space/evaluation`, `(:number 3 :who "ada"
   :at … :form "…")`. The instance writes it. No member does. When it cannot be
   written, nothing is evaluated. "What happened" shows it.
 - The gate is asked again at each evaluation. A rule that changed in between
@@ -251,3 +258,5 @@ recorded."** Every prompt of the transcript says `instance>`.
   find an image with no credential in it: the token is sent after the port is
   closed.
 - An agent gets no image. That is another design.
+
+Demo with a film: [demos/lisp-console](../demos/lisp-console/README.md).

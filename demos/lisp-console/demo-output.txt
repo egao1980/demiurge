@@ -1,0 +1,624 @@
+
+1. The console for people. Ada likes Lisp: it is one button away
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item     Says                          Where it comes from                    │
+   | plan     nothing yet                                                          │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+2. A pane with a prompt. Nothing is started before the first form
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item     Says                          Where it comes from                    │
+   | plan     nothing yet                                                          │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |                                                                                                                                   │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+3. Her form runs in an image of her own. What it prints of the space are the items themselves
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item     Says                          Where it comes from                    │
+   | plan     nothing yet                                                          │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+4. A click on one in an answer opens it, like anywhere else
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ link     5
+   |owner wrote [ report ]: The build takes two minutes.                           │ tests    75
+   |What is here                                                                   │[ How do we know? ] [ What is it for? ]
+   | Item     Says                          Where it comes from                    │[ This is wrong... ]
+   | plan     nothing yet                                                          │[ Close ]
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+5. (read-item) reads what is open. Values are Lisp data here
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ link     5
+   |owner wrote [ report ]: The build takes two minutes.                           │ tests    75
+   |What is here                                                                   │[ How do we know? ] [ What is it for? ]
+   | Item     Says                          Where it comes from                    │[ This is wrong... ]
+   | plan     nothing yet                                                          │[ Close ]
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+6. What she defines stays in her image, until she starts it again
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ link     5
+   |owner wrote [ report ]: The build takes two minutes.                           │ tests    75
+   |What is here                                                                   │[ How do we know? ] [ What is it for? ]
+   | Item     Says                          Where it comes from                    │[ This is wrong... ]
+   | plan     nothing yet                                                          │[ Close ]
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (defun slowest (rows) (getf (first (sort rows #'> :key #'fourth)) :step)) ] [ Look inside ]                                    │
+   |  => SLOWEST                                                                                                                       │
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+7. She may change the plan. The write passed the gate as hers, and the page above follows
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |ada wrote [ plan ]: Split the tests.                                           │ link     5
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.                           │[ How do we know? ] [ What is it for? ]
+   |What is here                                                                   │[ This is wrong... ]
+   | Item     Says                          Where it comes from                    │[ Close ]
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (write-item (format nil "Split the ~a." (slowest (read-item))) "plan") ] [ Look inside ]                                       │
+   |  => "Split the tests."                                                                                                            │
+   |> [ (defun slowest (rows) (getf (first (sort rows #'> :key #'fourth)) :step)) ] [ Look inside ]                                    │
+   |  => SLOWEST                                                                                                                       │
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+8. She may not change the report. It stops in her image, and the restarts are buttons
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |ada wrote [ plan ]: Split the tests.                                           │ link     5
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.                           │[ How do we know? ] [ What is it for? ]
+   |What is here                                                                   │[ This is wrong... ]
+   | Item     Says                          Where it comes from                    │[ Close ]
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (write-item "All is well." "report") ]                                                                                         │
+   |  You may not write report.                                                                                                        │
+   |  Decision: forbid.                                                                                                                │
+   |  Deciding layer: operator.                                                                                                        │
+   |  No rule decided; the layer's default no-operator-rule (forbid) applies.                                                          │
+   |  Feedback: No operator rule permits this.                                                                                         │
+   |[ Try again ] [ Go on with another value (the value in the prompt) ] [ Stop ]                                                      │
+   |> [ (write-item (format nil "Split the ~a." (slowest (read-item))) "plan") ] [ Look inside ]                                       │
+   |  => "Split the tests."                                                                                                            │
+   |> [ (defun slowest (rows) (getf (first (sort rows #'> :key #'fourth)) :step)) ] [ Look inside ]                                    │
+   |  => SLOWEST                                                                                                                       │
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+
+9. She goes on with a value from the prompt. The report is as it was
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |ada wrote [ plan ]: Split the tests.                                           │ link     5
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.                           │[ How do we know? ] [ What is it for? ]
+   |What is here                                                                   │[ This is wrong... ]
+   | Item     Says                          Where it comes from                    │[ Close ]
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (write-item "All is well." "report") ] [ Look inside ]                                                                         │
+   |  => :LEFT-AS-IT-IS                                                                                                                │
+   |> [ (write-item (format nil "Split the ~a." (slowest (read-item))) "plan") ] [ Look inside ]                                       │
+   |  => "Split the tests."                                                                                                            │
+   |> [ (defun slowest (rows) (getf (first (sort rows #'> :key #'fourth)) :step)) ] [ Look inside ]                                    │
+   |  => SLOWEST                                                                                                                       │
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+10. A mistake is hers alone: the space and the instance go on
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |ada wrote [ plan ]: Split the tests.                                           │ link     5
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.                           │[ How do we know? ] [ What is it for? ]
+   |What is here                                                                   │[ This is wrong... ]
+   | Item     Says                          Where it comes from                    │[ Close ]
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (/ 120 (length '())) ]                                                                                                         │
+   |  arithmetic error DIVISION-BY-ZERO signalled                                                                                      │
+   |  Operation was (/ 120 0).                                                                                                         │
+   |[ Stop ]                                                                                                                           │
+   |> [ (write-item "All is well." "report") ] [ Look inside ]                                                                         │
+   |  => :LEFT-AS-IT-IS                                                                                                                │
+   |> [ (write-item (format nil "Split the ~a." (slowest (read-item))) "plan") ] [ Look inside ]                                       │
+   |  => "Split the tests."                                                                                                            │
+   |> [ (defun slowest (rows) (getf (first (sort rows #'> :key #'fourth)) :step)) ] [ Look inside ]                                    │
+   |  => SLOWEST                                                                                                                       │
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+
+11. Lisp in the instance itself is refused: no rule of the policy names her
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |ada may not use Lisp in the instance itself. owner may.
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |ada wrote [ plan ]: Split the tests.                                           │ link     5
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.                           │[ How do we know? ] [ What is it for? ]
+   |What is here                                                                   │[ This is wrong... ]
+   | Item     Says                          Where it comes from                    │[ Close ]
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as ada. Nothing typed here runs in the instance.
+   |[ Put timings in the prompt ] [ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |> [ (/ 120 (length '())) ]                                                                                                         │
+   |  Stopped.                                                                                                                         │
+   |> [ (write-item "All is well." "report") ] [ Look inside ]                                                                         │
+   |  => :LEFT-AS-IT-IS                                                                                                                │
+   |> [ (write-item (format nil "Split the ~a." (slowest (read-item))) "plan") ] [ Look inside ]                                       │
+   |  => "Split the tests."                                                                                                            │
+   |> [ (defun slowest (rows) (getf (first (sort rows #'> :key #'fourth)) :step)) ] [ Look inside ]                                    │
+   |  => SLOWEST                                                                                                                       │
+   |> [ (reduce #'+ (read-item) :key (lambda (row) (getf row :seconds))) ] [ Look inside ]                                             │
+   |  => 120                                                                                                                           │
+   |> [ (items) ] [ Look inside ]                                                                                                      │
+   |  => ([ report ] [ timings ])                                                                                                      │
+   |
+   |
+   |
+   |
+   |
+   |Use Lisp in the instance itself, in place of your own. It is recorded
+
+12. Ctrl+L hides the pane. The image is kept until the console closes
+
+   |Space builds
+   |Why is the build slow?   You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |ada may not use Lisp in the instance itself. owner may.
+   | Home   Helpers   People   History                                             │timings
+   |Needs you                                                                      │owner wrote it.
+   |Nothing needs you.                                                             │ Step     Seconds
+   |What happened                                                                  │ compile  40
+   |ada wrote [ plan ]: Split the tests.                                           │ link     5
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.                           │[ How do we know? ] [ What is it for? ]
+   |What is here                                                                   │[ This is wrong... ]
+   | Item     Says                          Where it comes from                    │[ Close ]
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+SLYNK's ASDF loader finished.
+
+13. Another console: in this space a rule names the owner. The pane says so as long as it is on
+
+   |Space builds
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner, in the instance itself: ;; attached to the instance                     │
+   |ada wrote [ plan ]: Split the tests.                                           │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item     Says                          Where it comes from                    │
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |THE INSTANCE ITSELF. What you type runs in Demiurge, and is recorded as owner's.
+   |[ Leave the instance ]
+   |Instance: a form, such as (items)
+   |                                                                                                                                   │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+14. This ran in Demiurge. It was written to the journal first, and What happened tells it
+
+   |Space builds
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner, in the instance itself: (mapcar #'demiurge/space:space-name             │
+   |(demiurge/space:list-spaces))                                                  │
+   |owner, in the instance itself: ;; attached to the instance                     │
+   |ada wrote [ plan ]: Split the tests.                                           │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item     Says                          Where it comes from                    │
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |THE INSTANCE ITSELF. What you type runs in Demiurge, and is recorded as owner's.
+   |[ Leave the instance ]
+   |Instance: a form, such as (items)
+   |instance> [ (mapcar #'demiurge/space:space-name (demiurge/space:list-spaces)) ]                                                    │
+   |  => ("builds")                                                                                                                    │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+15. Back in a Lisp of one's own
+
+   |Space builds
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Hide Lisp ]
+   |Back in your own Lisp.
+   | Home   Helpers   People   History                                             │Pick an item to read it, to ask how we know it, or
+   |Needs you                                                                      │to change it.
+   |Nothing needs you.                                                             │
+   |What happened                                                                  │
+   |owner, in the instance itself: (mapcar #'demiurge/space:space-name             │
+   |(demiurge/space:list-spaces))                                                  │
+   |owner, in the instance itself: ;; attached to the instance                     │
+   |ada wrote [ plan ]: Split the tests.                                           │
+   |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
+   |owner wrote [ report ]: The build takes two minutes.                           │
+   |What is here                                                                   │
+   | Item     Says                          Where it comes from                    │
+   | plan     Split the tests.              written by ada                         │
+   | report   The build takes two minutes.  written by owner                       │
+   | timings  compile 40 · … (3 rows)       written by owner                       │
+   |─── 50% ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   |Your own Lisp, as owner. Nothing typed here runs in the instance.
+   |[ Start it again ] [ Use the instance... ]
+   |Lisp: a form, such as (items)
+   |instance> [ (mapcar #'demiurge/space:space-name (demiurge/space:list-spaces)) ]                                                    │
+   |  => ("builds")                                                                                                                    │
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+What was evaluated in the instance, from the journal:
+   owner: ;; attached to the instance
+   owner: (mapcar #'demiurge/space:space-name (demiurge/space:list-spaces))
+   owner: ;; left the instance
+
+Images left: 0.
+Done.
