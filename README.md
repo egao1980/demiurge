@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.32.1.
+All systems have one version, 0.34.0.
 
 | System | Role |
 |--------|------|
@@ -64,6 +64,44 @@ profile. For the command line, load it first: `sbcl --eval '(asdf:load-system
 "demiurge/corporate")' --load scripts/demiurge.lisp -- serve …`. Demo:
 [demos/corporate](demos/corporate/README.md).
 
+**A configuration that says corporate** (`kind = "corporate"` in `expert.toml`, the keyword `:corporate` in `make-expert-domain` / `defexpert` / `load-expert-config` / `install-expert` / `rollback-expert`, a bundle packed from a corporate expert) gives the corporate profile with everything it says, or is refused with a condition that names the key:
+
+```toml
+[profile]
+kind = "corporate"
+
+[profile.corporate]
+tenant.id = "acme"                       # only this tenant is let in; left out: "default", and the token says the tenant
+
+[profile.corporate.oidc]                 # needed
+issuer = "https://idp.example"
+client-id = "app"
+
+[profile.corporate.role-grants]          # needed: role -> operations, [] for none
+reader = ["lookup-symbol", "search-corpus"]
+
+[profile.corporate.otlp]
+endpoint = "http://127.0.0.1:4318"
+```
+
+| Also read | |
+|---|---|
+| `ldap.url`, `ldap.base-dn`, `ldap.group-role-map` | Need a directory given in Lisp (`:ldap-directory` of `make-corporate-profile`): `ldap-protocol` has no client that opens one yet, so `url` without it is refused. Without `ldap` the roles are those of the token |
+| `postgres.dsn` | Refused when there is no connection, not replaced by SQLite |
+
+- **Refused:** an unknown key, a value of the wrong type, an empty string, an unknown `kind`, `[profile.corporate]` under another `kind` (`expert-config-error`); no issuer, client id or role grants, and what cannot be done (`corporate-configuration-error`, `corporate-configuration-error-keys`). The text never repeats a value of `[profile.corporate]`.
+- **Secrets stay out of the file.** There is no key for the session secret, and a DSN with a password belongs in the environment: `DEMIURGE_CORPORATE__SESSION__SECRET`, `DEMIURGE_CORPORATE__POSTGRES__DSN`. What `expert.toml` leaves open is taken from `*demiurge-config*` (`load-demiurge-config`), then from the environment and the file `DEMIURGE_CONFIG` names.
+- **Served:** an expert that says corporate is not served without a login on any address, loopback and `--insecure-local` included, nor under a profile with other role grants than its own (`serve-error`).
+- A profile made in Lisp with `make-corporate-profile` is as before: no role grants there means the whole catalogue for whoever logs in. `make-configured-corporate-profile` makes the strict one ([#192](https://github.com/egao1980/demiurge/issues/192) asks whether it should be the only one).
+
+**Changed in 0.34.0: who was affected.**
+
+- The keyword `:corporate` ([#169](https://github.com/egao1980/demiurge/issues/169)), 0.3.4 (2026-09-14) to 0.33.0: it made no corporate profile, and in `install-expert` a personal one that called itself corporate. Such an expert was served on a loopback address **without a login** (up to 0.3.7 on every address), with all its tools. Treat what it could do as open to every local user of that machine.
+- `[profile.corporate]` in `expert.toml` ([#168](https://github.com/egao1980/demiurge/issues/168)), 0.3.6 (2026-09-14) to 0.33.0: read and dropped without a word. The tenant was `default`, the DSN gave SQLite, and no role was restricted. There was no issuer either, so nobody could log in over HTTP; a session cookie of another service with the same session secret was let in, with the whole catalogue.
+- A bundle packed from a corporate expert was installed with the personal profile.
+
+All three now need a complete configuration, or are refused. To install such a bundle as a personal expert, say `:profile :personal`.
+
 `(make-corporate-profile &key data-dir)` refuses to start without a strong external session secret/keyset (`corporate.session.secret` / `DEMIURGE_CORPORATE__SESSION__SECRET`; default `"demiurge-corporate-dev"`, empty, and short secrets signal `weak-session-secret`). OIDC login (`cl-stack-oauth2` + `cl-stack-jwt`) on the Clack app (session cookie = subject + tenant, `exp`/`iat`/`nbf`/`iss`/`aud` validated, kid rotation accepts the previous key; `Secure` cookie unless `insecure-local`; `/callback` answers 400 unless its `state` is a login the same browser started at `/login` in the last 10 minutes (`:oidc-login-ttl`) and has not used yet, checked before the token is read; `/healthz` and `/readyz` stay open); LDAP group → role → filtered capability catalogue (`capability-denied` on invoke, never mutate the root); `*tenant*` threaded into session / journal / corpus / budget ids (`tenant-isolation-error` on a cross-tenant reference); Postgres when `corporate.postgres.dsn` is set (sessions, journal, pgvector + hybrid), otherwise sqlite/memory; local `SELECT … FOR UPDATE SKIP LOCKED` claim helper; `sql-migrate` revisions per tenant schema; `apply-corporate-observability` with `otlp.endpoint`. Compose: `ops/docker-compose.corporate.yml` (pgvector, optional LDAP/Keycloak; reuse `ops/docker-compose.observability.yml` — loopback binds, Grafana admin password required, no anonymous Admin).
 
 **Serve** (`demiurge/serve`): `(make-expert-app domain profile)` is a Clack dispatcher (AG-UI POST→SSE, `/feedback`, `/healthz`, `/readyz`). `/readyz` probes the stores of the profile (`demiurge/observe`); a domain without them answers by `*readyz-fn*` / `domain-ready-p`. `(serve-expert domain &key transports)` starts stdio-MCP and/or HTTP; `serve-session-server` is the running HTTP server. Non-loopback HTTP requires a corporate profile or explicit `--insecure-local`. Request bodies are capped (`*max-request-bytes*`); `/feedback` requires `application/json` + schema and returns 4xx on malformed input with no dataset mutation. MCP `record_feedback` rejects unknown/missing fields. When `[workspace] root` (or `DEMIURGE_WORKSPACE` / `CL_WORKSPACE`) is set, the MCP server also mounts `workspace://` plus `search_workspace` / `read_workspace` (pathlib jail). Feedback (`demiurge.feedback` / MCP `record_feedback`) calls `eval-protocol:add-case` with `:source :human-feedback`.
@@ -94,7 +132,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.32.1). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.34.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered

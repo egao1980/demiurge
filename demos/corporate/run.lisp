@@ -180,11 +180,58 @@ kind = \"corporate\"
       (demiurge:weak-session-secret (condition)
         (say "  ~a" condition)))))
 
+(defun expert-toml (name &key (issuer "issuer") more
+                           (grants "reader = [\"lookup-symbol\", \"search-corpus\"]"))
+  "An expert that says corporate. The session secret is not in the file."
+  (write-toml name "[expert]
+name = \"cl-dev\"
+catalogue = \"cl-dev\"
+
+[profile]
+kind = \"corporate\"
+
+[profile.corporate]
+tenant.id = \"acme\"
+
+[profile.corporate.oidc]
+~a = \"https://idp.example\"
+client-id = \"app\"
+
+[profile.corporate.role-grants]
+~a
+~@[~%~a~%~]" issuer grants more))
+
+(defparameter *ldap-section* "[profile.corporate.ldap]
+url = \"ldap://directory.example\"
+base-dn = \"dc=example,dc=com\"
+
+[profile.corporate.ldap.group-role-map]
+\"cn=readers,ou=groups,dc=example,dc=com\" = \"reader\"")
+
+(defun refuse-what-the-file-cannot-give ()
+  (heading 5 "[profile.corporate] of expert.toml: everything it says, or a refusal")
+  ;; as in a new process: nothing loaded in Lisp, the secret in the environment
+  (setf demiurge:*demiurge-config* nil)
+  (setf (uiop:getenv "DEMIURGE_CORPORATE__SESSION__SECRET") *session-secret*)
+  (say "a key with a typing mistake; no role grants, which would be every tool for everybody;")
+  (say "a directory nothing here can open; a database that does not answer:")
+  (demiurge-command (expert-toml "typo.toml" :issuer "isuer"))
+  (demiurge-command (expert-toml "no-grants.toml" :grants ""))
+  (demiurge-command (expert-toml "ldap.toml" :more *ldap-section*))
+  (demiurge-command (expert-toml "database.toml" :more "[profile.corporate.postgres]
+dsn = \"postgres://demiurge:a-password@127.0.0.1:1/demiurge\""))
+  (say "the keyword, where no configuration says more:")
+  (handler-case (demiurge:make-expert-domain :name "keyword" :profile :corporate)
+    (demiurge:corporate-configuration-error (condition)
+      (say "  ~a" condition))))
+
 (heading 0 "Loaded: demiurge/cli. Not loaded: demiurge/corporate")
 (serve-as-the-file-says)
 (refuse-what-nothing-does)
 (ask-for-it-too-early)
 (load-it-and-retry)
+
+(refuse-what-the-file-cannot-give)
 
 ;;; login.lisp names packages of the system just loaded, so it is read only now.
 (load (merge-pathnames "login.lisp" *load-truename*))
