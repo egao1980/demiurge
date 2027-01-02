@@ -17,9 +17,14 @@
   "Start a Slynk server in this image on a free loopback port. Returns the port."
   (uiop:with-temporary-file (:pathname file)
     (uiop:delete-file-if-exists file)
-    (dolist (form (repl:server-loader-forms "slynk" (namestring file)
+    (let* ((forms (repl:server-loader-forms "slynk" (namestring file)
                                             :systems '("slynk" "slynk/mrepl")))
-      (eval (let ((*package* (find-package :cl-user))) (read-from-string form))))
+           (start (first (last forms))))
+      (dolist (form (append (butlast forms)
+                            ;; Slynk writes its news to the error output of the moment it was
+                            ;; loaded: the terminal of a console, or a stream that is closed
+                            (list "(setf slynk:*log-output* (make-broadcast-stream))" start)))
+        (eval (let ((*package* (find-package :cl-user))) (read-from-string form)))))
     (loop repeat 100
           for port = (and (uiop:file-exists-p file)
                           (ignore-errors (parse-integer (uiop:read-file-string file)
