@@ -387,19 +387,21 @@ when the draft began."
                  (format nil ". ~a works it out." by)))))
 
 (defun intended-text (call)
-  (destructuring-bind (&key tool by (arguments nil arguments-p) &allow-other-keys) call
-    (format nil "~a wanted to call ~a~:[, with something you may not read~;~@[, with ~a~]~]. That has not happened."
+  (destructuring-bind (&key tool by as-in-space (arguments nil arguments-p) &allow-other-keys) call
+    (format nil "~a wanted to call ~a~:[, with something you may not read~;~@[, with ~a~]~]. That has not happened~:[~;, and it is not because of this draft~]."
             by tool arguments-p
-            (and arguments (value-line arguments :width 120)))))
+            (and arguments (value-line arguments :width 120))
+            as-in-space)))
 
 (defun cost-text (cost)
   "What the models used in a draft, COST being the :COST of DRAFT-CHANGES."
-  (destructuring-bind (&key (turns 0) (input 0) (output 0) (unknown 0) &allow-other-keys) cost
+  (destructuring-bind (&key (turns 0) (input 0) (output 0) (unknown 0) hidden &allow-other-keys) cost
     (if (zerop turns)
         "No model was asked in it."
-        (format nil "Cost so far: ~d model turn~:p~@[, ~d tokens~].~@[ Of ~d of them the tokens are not known.~]"
+        (format nil "Cost so far: ~d model turn~:p~@[, ~d tokens~].~@[ Of ~d of them the tokens are not known.~]~:[~; How many tokens is not shown: you may not read all that the model was given.~]"
                 turns (and (plusp (+ input output)) (+ input output))
-                (and (plusp unknown) unknown)))))
+                (and (plusp unknown) unknown)
+                hidden))))
 
 (defun meanwhile-line (shown)
   "What changed in the space and does not stop the draft."

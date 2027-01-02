@@ -70,7 +70,8 @@ in one only. Values are the text of one S-expression. Keys are in lower case.
   text of `policy-explain`. That text names the rule that decided, so a rule name
   or its feedback is no place for a secret.
 - `list`, `read`, `write`, `remove`, `update`, `history` and `ask` take the argument `draft`, the
-  number of a draft, and are then done in it. Every other op refuses it.
+  number of a draft, and are then done in it; `ask` only for an expert that was named for the draft.
+  Every other op refuses it.
 - `fork`, `merge` and `discard` are on their way out: use a draft. They stay for at least one
   release beside it.
 - What a checker found is told to who may read all that the checker reads, since 0.40.0. The

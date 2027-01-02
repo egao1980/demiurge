@@ -186,9 +186,10 @@ that. reader sees and works in drafts, and tries no lesson; outsider does not se
                  (gethash "value" (ask-over-http service "token-scribe" id "go"))))
       (ok (= 1 (length *asked*)))
       (ok (equal '(1 10 5 0 nil) (cost-over-http service "token-scribe" id)))
-      (testing "the same question is answered, and nobody pays for it again"
+      (testing "the same question is asked again, as in the space, and that is in the cost"
         (ok (equal "\"answer to go\""
-                   (gethash "value" (ask-over-http service "token-scribe" id "go")))))
+                   (gethash "value" (ask-over-http service "token-scribe" id "go"))))
+        (ok (equal '(2 20 10 0 nil) (cost-over-http service "token-scribe" id))))
       (testing "nothing of it is in the space"
         (ok (equalp before (everything s)))
         (ok (null (demiurge:harness-turns s)))

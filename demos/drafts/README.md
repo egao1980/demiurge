@@ -4,8 +4,8 @@ Two agents each work in a draft, a copy of the board, over HTTP with the MCP too
 `space`. Somebody else looks at what a draft would change and accepts it as one update, or
 turns it down. The space is [builds/space.toml](builds/space.toml), its operator rules are
 [builds/rules/space.policy](builds/rules/space.policy), the work is [run.lisp](run.lisp).
-Everything runs on 127.0.0.1 on a free port. No model: the agents are scripted, and the
-experts are functions.
+Everything runs on 127.0.0.1 on a free port. No model: the agents are scripted, the experts are
+functions, and the one that asks a model (step 8) has a scripted one.
 
 Run it from the repository root, on Windows with `cl-repo.cmd`, elsewhere with `cl-repo`. It
 loads the whole of `demiurge` first and prints nothing while it does, which takes a few
@@ -18,7 +18,7 @@ cl-repo ros run --load demos/drafts/run.lisp --quit
 [demo-output.txt](demo-output.txt) is a captured run, and every run prints the same. A line
 with a member and a JSON object is a call, the `=>` line under it its answer, without its
 times. The space directory is copied to a temporary directory first. What is shown is
-described in [docs/DRAFTS.md](../../docs/DRAFTS.md), sections 15 to 17 and 20.
+described in [docs/DRAFTS.md](../../docs/DRAFTS.md), sections 15 to 18, 20 and 22.
 
 What to look for:
 
@@ -38,6 +38,11 @@ What to look for:
    the draft is not behind, and it is refused all the same: `seen` is for the draft and for the
    space. A client that sends only the number of the draft, as before 0.44.0, is told what to
    send.
-8. The failure path in Lisp: `draft-behind`, its restart `refresh-draft`, and in it
+8. An expert that asks a model is asked in the draft only. Who may not have one asked is told the
+   same of an expert that is there and of one that is not. The cost is in the draft and in its
+   record. After accepting, the space has the answer and asks nobody: one turn in all.
+9. A call marked `asInSpace`: the space could not make it, the expert tries again in the draft,
+   and nothing the draft changed is the reason.
+10. The failure path in Lisp: `draft-behind`, its restart `refresh-draft`, and in it
    `draft-conflict` with `use-draft`. Then it is looked at again and accepted.
-9. Without tokens everybody is the same member, so nobody accepts.
+11. Without tokens everybody is the same member, so nobody accepts.

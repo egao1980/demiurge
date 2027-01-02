@@ -500,9 +500,9 @@ who accept at once: one wins, the other gets `draft-not-open`.
 
 | `do` | Arguments | Answer |
 |---|---|---|
-| `open` | `title` | the draft: `draft` (its number), `title`, `by`, `state` |
+| `open` | `title`, `experts`, `lessons` | the draft: `draft` (its number), `title`, `by`, `state`, and the `experts` and `lessons` that were named (section 22) |
 | `list` | `state` | `drafts`: those you may see |
-| `show` | `draft` | what it would change: `changes`, `follows`, `hidden`, `moved`, `behind`, `hiddenBehind`, `intended`, and `seen`. Of a decided one the record |
+| `show` | `draft` | what it would change: `changes`, `follows`, `hidden`, `moved`, `behind`, `hiddenBehind`, `intended`, `cost`, and `seen`. Of a decided one the record |
 | `ready` | `draft`, `note` | the draft |
 | `refresh` | `draft`, `choices` | as `show`, and `refused`: what the checkers do not accept as things are now |
 | `accept` | `draft`, `seen` | the record |
@@ -550,8 +550,8 @@ who accept at once: one wins, the other gets `draft-not-open`.
   what was asked.
 - A draft has no scheduler. Its experts run when it is opened and after each write, before that is
   answered, for at most a minute; then the answer has `"experts": "still at work"`.
-- `ask` in a draft is refused by `not-in-a-draft`. An expert that was named for the draft
-  (section 18) answers there when what it watches is written; over the tool none can be named yet.
+- `ask` in a draft is for an expert that was named for it, since 0.46.0 (section 22). Any other is
+  refused by `not-in-a-draft`.
 - A refresh is all or nothing in its choices: a conflict without a choice is the answer
   (`conflict`, with both values), and nothing is done. For this `refresh-draft` writes what
   `use-value` gives only after every conflict is decided; in 0.38.0 it wrote each at once. A
@@ -645,7 +645,8 @@ what they answer), `%draft-cases` in `src/space/learning.lisp`. Tests:
   of a turn that failed. Of the turns of a harness that does not say, the number is in
   `:unknown`.
 - It is counted from the journal of the draft, so a reopen and a refresh do not change what was
-  spent. When the draft is decided the sum goes to its record.
+  spent. When the draft is decided the sum goes to its record. Who may not read all that the models
+  were given gets the number of the turns only, since 0.46.0 (section 22).
 
 ---
 
@@ -813,3 +814,64 @@ they are `draft-changed`, and nothing is done. Who may not work in the draft is 
 rules let it, which is never more than its person. Each is one command and waits for a yes. It never
 accepts the draft, and it does not throw one away: its person does both. Several changes with one yes:
 #217.
+
+---
+
+## 22. As built (#206 and #214, 0.46.0)
+
+`src/serve/space-drafts.lisp`, and `%shown-cost` in `src/space/turns.lisp`. Tests, over HTTP:
+`tests/space/draft-tool-expert-test.lisp`. Demo: steps 8 and 9 of
+[demos/drafts](../demos/drafts/README.md).
+
+```json
+{"op": "draft", "do": "open", "title": "Which build next?", "experts": ["advisor"], "lessons": [3]}
+{"op": "ask", "draft": 3, "expert": "advisor", "prompt": "Which build next?"}
+```
+
+| | |
+|---|---|
+| `open` | `experts`, the names of those that may ask their model there, and `lessons`, the numbers of those in force there only. Every other `do` refuses both. `stillAtWork` when the experts did not finish within a minute |
+| `show`, the record | `experts`, `lessons`, and `cost`: `{"turns": 2, "input": 20, "output": 10, "unknown": 0}` |
+| `refresh` | `mayAsk`, the experts it may have asked, also in the answer to a conflict, when nothing was done yet |
+| `intended` | `asInSpace` of a call that nothing in the draft led to (section 20) |
+
+**Who names one**
+
+- An expert: whom the policy lets `ask-model` on `expert/<name>`, the member being who the token
+  says. Whom it forbids is told one and the same of every name: of an expert that is there, of one
+  that is not, of one that asks no model, and without the rule that decided, which can be for one
+  expert. So over the tool even an expert that asks nobody is not named without that permission;
+  in Lisp naming it does nothing.
+- Whom the policy permits, or asks about, is told what is wrong: there is no such expert, it is an
+  assistant, it is driven over ACP.
+- A lesson: who may `trial` it. Who may not read it either is told of it as of one that never was,
+  as for the op `trial`.
+
+**`ask` works in a draft for an expert that was named for it.** It is a write of the question, a run
+and a read of the answer, and whoever may work in the draft can do each of these there. To refuse
+the three in one did not save a turn. What it costs was decided when the draft was opened.
+
+- The policy is asked for `ask` on the expert as in the space, and for the write and the read. Where
+  it would ask a person, the answer is no: nobody is asked in a draft.
+- The question and the answer are in the draft, and so are its turns. The space has them when
+  the draft is accepted, and asks nobody then.
+- The same question again is asked again, as in the space, and is in the cost. An answer that
+  came with a draft, or that a draft was given, is given back without a turn; before, `ask` said
+  that there was no answer.
+- An expert that was not named is refused like one that is not there.
+
+**What the cost tells**
+
+- It is for who may read the draft. The number of tokens says how long a text was: who may not read
+  all that the turns were given and answered in gets `{"turns": 2, "hidden": true}`. This is so in
+  the console too, and after a reopen.
+- The number of turns is told to all of them. That something happened in a draft `seen` says too.
+- The receipt of a turn has `:sections` for this: the question, what the expert watches, its
+  projection, what it learned, and the answer. What a tool of the expert read is not among them. Of
+  a harness turn that somebody starts without `:sections` it is not known, and the tokens are for
+  nobody.
+- The record `space/draft/<n>` is a section one can read as it is, so it has the turns only. The
+  tokens are in `space/drafted/<n>`. Of a draft decided before 0.46.0 all of it is in the record.
+
+**In the console** a call with `:as-in-space` is "That has not happened, and it is not because of this
+draft."
