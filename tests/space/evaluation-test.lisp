@@ -21,6 +21,37 @@
       (space:close-space s)
       (ok (equal '(t) called) "and not at the next close"))))
 
+(deftest a-space-closes-after-who-reads-its-journal
+  ;; the database closed under a reading: a busy error, a memory fault or a hang (#179)
+  (with-space-root (root)
+    (let* ((s (space:open-space (load-fixture root)))
+           (journal (blackboard-journal:board-journal (space:space-board s)))
+           (reading (bt2:make-semaphore))
+           (read nil)
+           (method nil))
+      (space:space-write s "owner" :prompt "one")
+      (setf method (defmethod task-protocol:journal-events ((slow (eql journal)) task)
+                     (declare (ignorable task))
+                     (bt2:signal-semaphore reading)
+                     (sleep 0.5)
+                     (call-next-method)))
+      (unwind-protect
+           (let ((thread (bt2:make-thread
+                          (lambda ()
+                            ;; as the op history of the tool reads it
+                            (setf read (handler-case
+                                           (length (task-protocol:journal-events
+                                                    journal (blackboard-journal:board-journal-task
+                                                             (space:space-board s))))
+                                         (error (condition) condition)))))))
+             (bt2:wait-on-semaphore reading)
+             (space:close-space s)
+             (ok (integerp read) "the reading had ended when the space was closed")
+             (bt2:join-thread thread)
+             (ok (signals (task-protocol:journal-events journal "any") 'space:space-not-open)
+                 "and after that there is nothing to read"))
+        (remove-method #'task-protocol:journal-events method)))))
+
 (deftest an-evaluation-is-recorded
   (with-space-root (root)
     (let ((s (load-fixture root)))
