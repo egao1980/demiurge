@@ -1,13 +1,15 @@
 # Tutorial: from nothing to a space you use
 
-You have never seen Demiurge, and you do not read Lisp. In eight steps you make a small
-space and work in it: with rules, with helpers, and with an agent from outside.
+**Demiurge is a convenient, automated environment for solving problems.** You say what is wrong or
+wanted. It works out what follows, does the work it may do, and comes to you for the rest.
+
+This tutorial is for you if you have never seen it and do not read Lisp. In eight steps you
+solve a small problem with it: things in a house are broken, and somebody has to be called.
 
 A **space** is a shared board. It holds items, such as "repairs" and "calls". People,
 helpers and agents read and change them. The space keeps who did what, and decides who may.
 
-Our space is a house: what is broken, and who to call. No model key is needed. The models
-here are scripts that know the questions of this tutorial and no others.
+No model key is needed. The models here are scripts that know the questions of this tutorial and no others.
 
 - [Why this and not an agent harness](#why-this-and-not-an-agent-harness)
 - [1. Install and start](#1-install-and-start)
@@ -22,6 +24,10 @@ here are scripts that know the questions of this tutorial and no others.
 - [Where to go next](#where-to-go-next)
 
 ## Why this and not an agent harness
+
+The goal is a convenient, automated environment for solving problems. A chat is a part of that,
+and not the whole: in a chat you keep the facts together, repeat what you said last time, and
+check what came out. A space does that for you.
 
 An agent harness is a chat with a model that has tools, asks your permission, and keeps a
 transcript. If you use one, read this first. If not, go to step 1.
@@ -68,6 +74,8 @@ ACP, [demo](../demos/harness/README.md)), or as an agent that comes from outside
 step 8). That is a step on the way.
 
 ## 1. Install and start
+
+One command, and the place to work is there. You keep no server and no database by hand.
 
 You need a terminal window of 120 columns and 40 rows or more, and a few gigabytes of disk.
 
@@ -135,6 +143,9 @@ to the plain ones.
 ([#82](https://github.com/egao1980/demiurge/issues/82)). You need not read it.
 
 ## 2. A space of your own
+
+You say once what you keep track of and what follows from what. After that nobody has to
+remember it.
 
 A space is a directory. Copy this one. In a macOS or Linux shell, and in PowerShell:
 
@@ -205,6 +216,8 @@ Items and rules need no Lisp program. A new tool, or another model, still does
 
 ## 3. Work in the console
 
+You write down what is broken. Who to call is worked out for you, with the reason.
+
 The kitchen pipe leaks. Click `repairs`, then `[ Change... ]`. Type `kitchen`, press Tab, and
 type `leak`:
 
@@ -255,6 +268,8 @@ date when they work next.
 
 ## 4. Ask in your own words
 
+You need not look for the answer, nor for the button.
+
 The line at the foot is for you. Press Ctrl+G, type `who mends the kitchen, and why?` and
 press Enter:
 
@@ -286,6 +301,8 @@ Nothing has changed yet. Click `[ Do it ]`. The errand is written, in the name o
 for owner". It can never do more than you may.
 
 ## 5. Let the helpers work
+
+The note for the neighbours gets written. Your part is one yes.
 
 Click `[ Let the helpers work ]`. The helper `writer` has a model and two tools. It reads a
 paper about the neighbours, which the rules permit. Then it wants to save one, and has to ask:
@@ -329,6 +346,9 @@ That was the everyday job of a harness: asked in your words, done by a model wit
 allowed by you, and on record.
 
 ## 6. Say that something is wrong
+
+You say it once. You do not repeat it in every chat: it is kept, and what is made from it is
+tried before it counts.
 
 Press Ctrl+G, type `who mends the lift?` and press Enter:
 
@@ -398,6 +418,9 @@ The helper needs a new rule. You cannot suggest one in the console yet
 
 ## 7. Try a change in a draft
 
+You see what would follow before you decide. Nobody has to work it out, and there is nothing to
+undo.
+
 What if the bathroom leaks too? Try it without changing the space. Click `Drafts`, then
 `[ Open a draft... ]`. Type `If the bathroom leaks too` and press Enter.
 
@@ -439,6 +462,9 @@ It changed repairs.
 Here you accept your own. An agent cannot accept its own draft. Click `Home`.
 
 ## 8. An agent from outside
+
+The lift is still not solved. An agent finds the rule that is missing, and from then on the
+space knows who to call.
 
 While `start.ros` runs, the space also listens for one agent, called `visitor`. It is another
 program, and knows the space only through a tool over MCP, the protocol by which agents call
