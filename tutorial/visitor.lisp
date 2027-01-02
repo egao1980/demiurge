@@ -36,6 +36,7 @@ its answer."
 
 (defun visit (directory)
   "What the agent does in the open space of DIRECTORY. It says each step."
+  (log-protocol:set-level :error)
   (call-with-tool
    directory
    (lambda (call)
@@ -52,13 +53,15 @@ its answer."
          (loop for correction across corrections
                do (say "I read what is wrong with ~a: ~a" (gethash "section" correction)
                        (gethash "reason" correction)))
-         (let ((lesson (ask "op" "propose" "expert" "caller"
-                            "text" "(rule lift (:call ?place \"lift company\") :- (:repair ?place \"stuck\"))"
-                            "cases" (map 'vector (lambda (correction) (gethash "case" correction))
-                                         corrections)
-                            "reason" "What is stuck is a lift.")))
-           (say "I suggest a rule for that. It is ~a."
-                (gethash (if (gethash "refused" lesson) "reason" "state") lesson)))
+         (if (plusp (length corrections))
+             (let ((lesson (ask "op" "propose" "expert" "caller"
+                                "text" "(rule lift (:call ?place \"lift company\") :- (:repair ?place \"stuck\"))"
+                                "cases" (map 'vector (lambda (correction) (gethash "case" correction))
+                                             corrections)
+                                "reason" "What is stuck is a lift.")))
+               (say "I suggest a rule for that. It is ~a."
+                    (gethash (if (gethash "refused" lesson) "reason" "state") lesson)))
+             (say "Nothing is said to be wrong, so I suggest nothing."))
          (say "I ask to add a repair: the door does not close. Now I wait for the owner.")
          (let ((answer (ask "op" "write" "key" "repairs"
                             "value" (with-standard-io-syntax

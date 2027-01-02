@@ -1,0 +1,78 @@
+# docs/TUTORIAL.md as a reader follows it: on a clean machine, with the published package and not
+# with this checkout. `test.yml` does the same steps with the checkout (demiurge/tutorial/tests).
+#
+# A change of a label or a command is in the checkout first. Then put the version that will have
+# it in tutorial/demiurge-tutorial.asd: this job waits for its publish, and runs after it.
+name: tutorial
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["tutorial/**", "docs/TUTORIAL.md", ".github/workflows/tutorial.yml"]
+  workflow_run:
+    workflows: [Publish checkout]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  follow:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Hosted on purpose, macOS too: the install lines are tried, and a self-hosted Mac has
+        # everything already and is somebody's machine.
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tutorial
+    steps:
+      # with the line endings a reader gets
+      - uses: actions/checkout@v5
+
+      # What the tutorial takes as given: Homebrew is on the macOS runner and off the path on
+      # the Linux one, Scoop is not on the Windows one.
+      - name: Homebrew on the path
+        if: runner.os == 'Linux'
+        run: echo /home/linuxbrew/.linuxbrew/bin >> "$GITHUB_PATH"
+      - name: Scoop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+
+      - name: The lines that install
+        run: python3 typed.py install
+      - name: The command on the path, as its last line says
+        shell: bash
+        run: |
+          bin="$HOME/.local/bin"
+          command -v cygpath >/dev/null 2>&1 && bin="$(cygpath -w "$bin")"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Is the version the tutorial needs published?
+        id: version
+        shell: bash
+        run: |
+          version="$(sed -n 's/.*(:version "demiurge" "\([0-9.]*\)").*/\1/p' demiurge-tutorial.asd | head -1)"
+          if cl-repo info "demiurge:$version"; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "::warning::demiurge $version is not published yet. This runs after its publish."
+          else
+            exit 1
+          fi
+
+      - name: The commands, in a terminal
+        if: steps.version.outputs.published == 'true'
+        run: python3 typed.py run
+      - name: The steps in the console, and every screen
+        if: steps.version.outputs.published == 'true'
+        run: cl-repo test

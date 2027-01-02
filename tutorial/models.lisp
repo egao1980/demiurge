@@ -27,11 +27,18 @@
      :finish-reason :tool-calls
      :parts (list (llm:make-llm-tool-call-part :id id :name tool :arguments table)))))
 
+(defun ask-over-http ()
+  "The model is asked with the HTTP client of this stack, in every thread."
+  (setf http-backend-async:*event-backend-maker* #'event-backend-libuv:make-libuv-backend
+        http-protocol:*http-backend* (http-backend-async:make-async-backend)))
+
 (defun backend (script)
   "The real model, or SCRIPT, a function from the turns to a response."
   (if (real-model)
       ;; the address and the key are read from the environment
-      (openai:make-openai-compat-backend :default-model (real-model))
+      (progn
+        (ask-over-http)
+        (openai:make-openai-compat-backend :default-model (real-model)))
       (llm:make-mock-llm-backend
        :handler (lambda (backend turns &key &allow-other-keys)
                   (declare (ignore backend))
