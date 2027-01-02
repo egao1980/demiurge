@@ -210,6 +210,14 @@ that. reader sees and works in drafts, and tries no lesson; outsider does not se
               "asked there too it has the answer")
           (ok (= asked (length *asked*))))))))
 
+(deftest who-may-not-write-the-answer-does-not-accept-it
+  (with-worker-service (s service)
+    (let ((id (gethash "draft" (open-naming service "token-scribe" "experts" '("worker")))))
+      (ask-over-http service "token-scribe" id "go")
+      (let ((text (refused-over-http s service "token-win" "op" "draft" "do" "accept" "draft" id
+                                     "seen" (seen-over-http service "token-win" id))))
+        (ok (and text (search "may not write" text)) "and is told why")))))
+
 ;;; What a refresh says
 
 (deftest a-refresh-says-that-it-may-ask

@@ -246,8 +246,11 @@
     (owner "op" "read" "key" "answer")
     (say "A refresh says whom it may ask. Nothing the advisor answers has changed, so it does not:")
     (codex "op" "draft" "do" "refresh" "draft" id)
+    (say "The answer is a section like others: who may not write it does not accept it.")
     (claude-win "op" "draft" "do" "accept" "draft" id
-                "seen" (gethash "seen" (call "demo-claude" "op" "draft" "do" "show" "draft" id))))
+                "seen" (gethash "seen" (call "demo-claude" "op" "draft" "do" "show" "draft" id)))
+    (owner "op" "draft" "do" "accept" "draft" id
+           "seen" (gethash "seen" (call "demo-owner" "op" "draft" "do" "show" "draft" id))))
   (settle)
   (owner "op" "read" "key" "answer")
   (say "The advisor of the space was not asked again. Turns of the model: ~d" *asked*))

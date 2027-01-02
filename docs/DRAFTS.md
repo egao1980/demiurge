@@ -859,6 +859,8 @@ the three in one did not save a turn. What it costs was decided when the draft w
   came with a draft, or that a draft was given, is given back without a turn; before, `ask` said
   that there was no answer.
 - An expert that was not named is refused like one that is not there.
+- The answer is a change like any other: who may not write its section does not accept the draft, and
+  is told so. Before 0.46.0 the tool said only "the request failed" to that.
 
 **What the cost tells**
 
