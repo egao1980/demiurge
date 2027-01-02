@@ -6,7 +6,7 @@
   :description "The systems of the demo of the console in a browser"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "demiurge" "0.50.0")
+  :depends-on ((:version "demiurge" "0.51.0")
                "demiurge/console/wire"
                "demiurge/console/web"
                (:version "ui-backend-tui" "0.8.2")

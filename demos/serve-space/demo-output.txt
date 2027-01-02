@@ -50,13 +50,17 @@
    owner      {"key":"release","op":"read"}
              => {"key":"release","value":"\"0.7.0\""}
 
-6. A workspace: nothing is on the board until it is merged
-   claude-win {"key":"collab/tasks","op":"write","value":"(\"try another order\")","workspace":"<its workspace>"}
+6. A draft: nothing is in the space until somebody else accepts it
+   claude-win {"do":"open","op":"draft","title":"Another order"}
+             => {"by":"claude-win","draft":1,"state":"open","title":"Another order"}
+   claude-win {"draft":1,"key":"collab/tasks","op":"write","value":"(\"try another order\")"}
              => {"ok":true}
    owner      {"key":"collab/tasks","op":"read"}
              => {"key":"collab/tasks","value":"(\"review\" \"write the demo\")"}
-   claude-win {"op":"merge","strategy":"union","workspace":"<its workspace>"}
-             => {"ok":true}
+   owner      {"do":"show","draft":1,"op":"draft"}
+             => {"behind":[],"by":"claude-win","changes":[{"by":"claude-win","key":"collab/tasks","op":"write","value":"(\"review\" \"write the demo\" \"try another order\")","was":"(\"review\" \"write the demo\")"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"draft":1,"follows":[],"hidden":0,"hiddenBehind":0,"intended":[],"moved":[],"seen":"4-67053782574249","state":"open","title":"Another order"}
+   owner      {"do":"accept","draft":1,"op":"draft","seen":"4-67053782574249"}
+             => {"by":"claude-win","changes":[{"by":["claude-win"],"key":"collab/tasks","op":"write"}],"cost":{"input":0,"output":0,"turns":0,"unknown":0},"decidedBy":"owner","draft":1,"hidden":0,"intended":[],"state":"accepted","title":"Another order"}
    owner      {"key":"collab/tasks","op":"read"}
              => {"key":"collab/tasks","value":"(\"review\" \"write the demo\" \"try another order\")"}
 
@@ -66,7 +70,8 @@
 
 8. The same space as a board in the agent's own image
    (bb:list-sections board)
-             => (:collab/tasks :plan :prompt :release :result :space/manifest)
+             => (:collab/tasks :plan :prompt :release :result :space/draft/1
+                 :space/manifest)
    (bb:read-section board :result)
              => "SERVE-SPACES is in demiurge/serve."
    (bb:write-section board :plan "Mine now.")
@@ -78,6 +83,7 @@
    space://cl-stack/prompt
    space://cl-stack/release
    space://cl-stack/result
+   space://cl-stack/space/draft/1
    space://cl-stack/space/manifest
 
 10. Without tokens a space is served on loopback only

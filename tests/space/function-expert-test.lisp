@@ -7,7 +7,7 @@
   "A box: how often the counting function of these tests ran.")
 
 (defun ensure-functions ()
-  (space:register-expert-function "s5a-count" #'length)
+  (space:register-expert-function "s5a-count" #'length :effects :pure)
   (space:register-expert-function
    "s5a-status"
    (lambda (plan count) (format nil "~a: ~d open" plan count)))

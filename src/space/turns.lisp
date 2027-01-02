@@ -53,13 +53,17 @@ the turns and :HIDDEN."
 
 ;;; What an answer answers
 
+(defun %inputs-value-hash (inputs)
+  "A hash of INPUTS, lists of a section's name, what it holds, and more that does not count."
+  (%value-hash (loop for (name value) in inputs collect (list name value))))
+
 (defun %inputs-hash (board keys)
-  (%value-hash (blackboard-protocol:update-sections
-                board
-                (lambda (sections)
-                  (loop for key in (sort (mapcar #'%lower keys) #'string<)
-                        collect (list key (blackboard-protocol:read-section
-                                           sections (%section-keyword key))))))))
+  (%inputs-value-hash (blackboard-protocol:update-sections
+                       board
+                       (lambda (sections)
+                         (loop for key in (sort (mapcar #'%lower keys) #'string<)
+                               collect (list key (blackboard-protocol:read-section
+                                                  sections (%section-keyword key))))))))
 
 (defun answer-grounds (space keys)
   "What to say with a value that a model is about to work out from the sections KEYS of

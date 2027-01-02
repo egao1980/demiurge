@@ -43,25 +43,37 @@ A TYPE that names no type signals SCHEMA-PROTOCOL:SCHEMA-UNKNOWN-TYPE."
 ;;; Functions of the experts of kind function (docs/SPACE-S5A.md).
 
 (defvar *expert-functions* (make-hash-table :test 'equal)
-  "Function name -> function of the values of the watched sections.")
+  "Function name -> (FUNCTION VERSION EFFECTS), see REGISTER-EXPERT-FUNCTION.")
 
-(defun register-expert-function (name function)
+(defun register-expert-function (name function &key version effects)
   "Register FUNCTION under NAME (a string) for experts of kind function. It is
 called with the values of the watched sections, in the order of the watch key,
 and returns the value of the section the expert keeps. It must be a function of
 these arguments alone and must not change them. Registering a name again
 replaces the function, for running experts too, from their next run on.
+
+EFFECTS is what it does besides that, as a tool declares it (TOOL-EFFECTS).
+With :PURE, nothing, it is computed again whenever a space is opened, so a
+change of it shows. Any other may call a tool, one that declares nothing too:
+it does not run for inputs it has a result of. When such a function is another
+one now, say so with VERSION, a string: a result of another version is computed
+again. Its calls that are the same as before are answered from the record.
 Returns NAME."
   (check-type name string)
   (check-type function (or function symbol))
-  (bordeaux-threads-2:with-lock-held (*names-lock*)
-    (setf (gethash name *expert-functions*) function))
+  (check-type version (or null string))
+  (let ((effects (if (listp effects) effects (list effects))))
+    (unless (%tool-effects-p effects)
+      (error 'type-error :datum effects :expected-type 'tool-effects))
+    (bordeaux-threads-2:with-lock-held (*names-lock*)
+      (setf (gethash name *expert-functions*) (list function version effects))))
   name)
 
 (defun find-expert-function (name)
-  "The function registered under NAME with REGISTER-EXPERT-FUNCTION, or NIL."
+  "The function registered under NAME with REGISTER-EXPERT-FUNCTION, or NIL.
+Further values: its version and its effects, a list."
   (bordeaux-threads-2:with-lock-held (*names-lock*)
-    (values (gethash name *expert-functions*))))
+    (values-list (or (gethash name *expert-functions*) '(nil nil nil)))))
 
 ;;; Functions of the checkers (docs/SPACE-S5F.md)
 
@@ -89,24 +101,28 @@ Returns NAME."
     (values (gethash name *section-checkers*))))
 
 (defvar *optimize-backends* (make-hash-table :test #'equal)
-  "Backend name -> function of no arguments that makes an optimize-protocol
-backend.")
+  "Backend name -> (FUNCTION VERSION), a function of no arguments that makes an
+optimize-protocol backend.")
 
-(defun register-optimize-backend (name function)
+(defun register-optimize-backend (name function &key version)
   "Register FUNCTION under NAME (a string) for the backend key of the experts of kind
 optimize. It is called with no arguments before each solve and returns a backend of
 optimize-protocol, so two experts share none. Registering a name again replaces the
-function. Returns NAME."
+function. What it does is not known, so an expert that uses it does not solve again for
+inputs it has an answer to, unless VERSION, a string, is another one than then.
+Returns NAME."
   (check-type name string)
   (check-type function (or function symbol))
+  (check-type version (or null string))
   (bordeaux-threads-2:with-lock-held (*names-lock*)
-    (setf (gethash name *optimize-backends*) function))
+    (setf (gethash name *optimize-backends*) (list function version)))
   name)
 
 (defun find-optimize-backend (name)
-  "The function registered under NAME with REGISTER-OPTIMIZE-BACKEND, or NIL."
+  "The function registered under NAME with REGISTER-OPTIMIZE-BACKEND, or NIL. Second value:
+its version."
   (bordeaux-threads-2:with-lock-held (*names-lock*)
-    (values (gethash name *optimize-backends*))))
+    (values-list (or (gethash name *optimize-backends*) '(nil nil)))))
 
 ;;; Programs of the [[app]] entries (docs/SPACE-S6.md)
 
