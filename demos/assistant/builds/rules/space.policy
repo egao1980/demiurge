@@ -1,0 +1,15 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id agents-plan :action write :resource "plan" :when (role agent))
+  (permit :id agents-propose :action propose :resource "space/learned/*" :when (role agent))
+  ;; the assistant reads, writes the plan, and decides about suggestions. Each of it only when
+  ;; its person may, and after they said yes: those are rules of the instance
+  (permit :id assistant-reads :action read :when (role assistant))
+  (permit :id assistant-plans :action write :resource "plan" :when (role assistant))
+  (permit :id assistant-decides :action accept :resource "space/learned/*" :when (role assistant))
+  (permit :id assistant-suggests :action propose :resource "space/learned/*" :when (role assistant))
+  (permit :id workers-read :action read :when (role worker))
+  (permit :id workers-write :action write :resource (:exact "verdicts") :when (role worker))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

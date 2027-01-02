@@ -61,6 +61,7 @@ Declared once with `command-protocol`: they are the buttons, the palette
 | `run-experts` | `run-space`. Not available while the scheduler of the board runs |
 | `show-lesson id`, `try-lesson id` | the lesson; its trial |
 | `accept-lesson id`, `reject-lesson id reason`, `retire-lesson id reason` | |
+| `ask-assistant text`, `do-proposal number`, `cancel-proposal number`, `correct-answer number [reason] [expect]`, `suggest-prompt number` | the [assistant](ASSISTANT.md); for persons only |
 
 Rejecting an entry and answering a request are for a person. "How" and "why" are MYCIN's questions. They are
 answered from the justifications on the board; no model is asked.

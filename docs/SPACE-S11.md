@@ -72,6 +72,7 @@ text, `:has` looks for a part of it. Without `expect` a correction means `(:not 
 |---|---|---|
 | `(propose-rule space member expert text &key cases replaces reason)` | `propose` | → its number. `replaces` is the name of a rule it takes the place of |
 | `(propose-skill space member expert text &key cases reason)` | `propose` | → its number |
+| `(propose-prompt space member text &key cases reason)` | `propose` | → its number. The whole prompt of the [assistant](ASSISTANT.md); only a person puts one in force |
 | `(demiurge/improve:trial-lesson space member id &key trials wall-clock)` | `trial` | → the lesson |
 | `(accept-lesson space member id)` | `accept` | → the lesson |
 | `(reject-lesson space member id reason)` | `accept`; the author `propose` | |
@@ -152,7 +153,8 @@ Since 0.28.0 (#116) a member does all of it over MCP: the ops `correct`, `cases`
 ([SPACE-S2.md](SPACE-S2.md#2-the-tool-space)). Each calls the function of this page as the
 member the token names, so the gate decides, and an `ask` waits for a person like any other.
 
-- `propose` makes a rule for an expert of kind `rules` and a skill for one of kind `agent`.
+- `propose` makes a rule for an expert of kind `rules`, a skill for one of kind `agent` and a
+  prompt for the assistant.
   `cases` is a list of names, as the op `cases` gives them. `expect` of `correct` is the
   text of a list of expectations.
 - `trial` answers with the verdict: `passed`, the scores of each case without and with the

@@ -235,6 +235,15 @@ its own member. Design: [docs/CONSOLE-PEOPLE.md](docs/CONSOLE-PEOPLE.md), slice
 S6: [docs/SPACE-S6.md](docs/SPACE-S6.md), demo with a film:
 [demos/console](demos/console/README.md).
 
+At its foot is a line for the **assistant**: a person types what they want in their own
+words. It answers from what is on record and names the items behind the answer, or it names
+one command, which is shown in words and runs after "Do it". It works as a member of its own
+for each person, can never do more than that person may, and reads nothing they may not. Its
+prompt is a section of the space: corrected, tried and put in force like any other
+suggestion, and only by a person. Without an `[[expert]]` of kind `assistant` the line finds
+commands. Design: [docs/ASSISTANT.md](docs/ASSISTANT.md), demo with a film:
+[demos/assistant](demos/assistant/README.md).
+
 ```lisp
 (asdf:load-system "demiurge/console/terminal")
 (demiurge/console/terminal:run-terminal-console s "owner")

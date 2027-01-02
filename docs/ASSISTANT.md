@@ -90,7 +90,8 @@ nothing:
    (`:agent-access` stays as it is). It has what the space is for, the words of the screen
    and their exact terms, the commands that may be named, what is on the screen, what
    waits, the items with what they say and how we know, the suggestions, what happened, and
-   the last exchanges. It ends at `budget`, and says when something was left out.
+   the last exchanges. What the space holds ends at `budget`, and it says when something was
+   left out. An open request about something the assistant may not read is only counted.
 2. **What the space says is data.** It is printed as one quoted line for each thing, so no
    text can look like a heading or an instruction of ours. The head of the part says so.
 3. **One turn of the harness** ([S4](SPACE-S4.md)) with no tools. The prompt of the space
@@ -113,13 +114,19 @@ not say that the model read it right.
 Rules over facts about the command (`*assistant-rules*` in `src/console/assistant.lisp`):
 
 ```
-(rule several (:stop ?c :several)  :- (:named ?c) (:several))
-(rule persons (:stop ?c :persons)  :- (:named ?c) (not (:offered ?c)))
-(rule unseen  (:stop ?c :unseen)   :- (:named ?c) (:unseen ?c))
-(rule gate    (:stop ?c :gate)     :- (:named ?c) (:forbidden ?c))
-(rule looks   (:run ?c)            :- (:named ?c) (:effect ?c :read) (not (:stopped ?c)))
-(rule changes (:confirm ?c)        :- (:named ?c) (not (:effect ?c :read)) (not (:stopped ?c)))
+(rule several    (:stop ?c :several)    :- (:named ?c) (:several))
+(rule unknown    (:stop ?c :unknown)    :- (:named ?c) (:unknown ?c))
+(rule persons    (:stop ?c :persons)    :- (:named ?c) (not (:unknown ?c)) (not (:offered ?c)))
+(rule unfinished (:stop ?c :unfinished) :- (:named ?c) (:unfinished ?c))
+(rule unseen     (:stop ?c :unseen)     :- (:named ?c) (:unseen ?c))
+(rule gate       (:stop ?c :gate)       :- (:named ?c) (:forbidden ?c))
+(rule looks      (:run ?c)     :- (:named ?c) (:effect ?c :read) (not (:stopped ?c)))
+(rule changes    (:confirm ?c) :- (:named ?c) (not (:effect ?c :read)) (not (:stopped ?c)))
+(rule record     (:backed ?kind ?name) :- (:cites ?kind ?name) (:given ?kind ?name))
 ```
+
+`unfinished`: a value is missing, for which the console would open a form, and a form is the
+person's. `unseen`: it is about something that was not in the context.
 
 Looking at something (`show-entry`, `how-entry`, `why-entry`, `why-ran`, `show-lesson`) runs
 at once. It changes only what is on the screen of the person who asked.

@@ -189,9 +189,10 @@
              (ok (equal "correction/1"
                         (get-in (call-as "claude-win" server "op" "cases" "expert" "assistant")
                                 "cases" 0 "case")))
-             (let ((proposed (call-as "claude-win" server "op" "propose" "expert" "assistant"
-                                      "text" "Be short."
-                                      "cases" '("correction/1"))))
+             (let ((proposed
+                     ;; not claude: who wrote a lesson is refused by another rule first
+                     (call-as "owner" server "op" "propose" "expert" "assistant"
+                              "text" "Be short." "cases" '("correction/1"))))
                (ok (equal "prompt" (gethash "kind" proposed))))
              (ok (equal "passed" (gethash "state" (call-as "claude-win" server "op" "trial" "id" 1))))
              (ok (search "a-person-puts-a-prompt-in-force"
