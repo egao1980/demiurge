@@ -187,6 +187,26 @@
 (defun serve-session-p (x)
   (typep x 'serve-session))
 
+(defun %says-corporate-p (profile)
+  (or (eq profile :corporate)
+      (and (deployment-profile-p profile) (eq :corporate (profile-kind profile)))))
+
+(defun check-served-profile (domain profile)
+  "DOMAIN is served under PROFILE: what says corporate has a login on every
+address, and the role grants of the login are those the calls are checked against."
+  (let ((own (expert-profile domain)))
+    (when (and (or (%says-corporate-p profile) (%says-corporate-p own))
+               (not (profile-authenticates-p profile)))
+      (error 'serve-error
+             :message (format nil "expert ~a is corporate and the profile to serve it under has no login"
+                              (expert-name domain))))
+    (when (and (profile-authenticates-p profile)
+               (not (equal (profile-role-grants profile) (profile-role-grants own))))
+      (error 'serve-error
+             :message (format nil "expert ~a has other role grants than the profile to serve it under"
+                              (expert-name domain)))))
+  t)
+
 (defun make-expert-app (domain profile)
   "Clack dispatcher: AG-UI POST→SSE, feedback, /healthz, /readyz.
    /readyz uses demiurge/observe when that system is loaded and PROFILE
@@ -194,6 +214,7 @@
    A CORPORATE-PROFILE wraps the app in OIDC middleware; /healthz and
    /readyz stay unauthenticated."
   (check-type domain expert-domain)
+  (check-served-profile domain profile)
   (let* ((mcp-server (make-expert-mcp-server domain))
          (ag-ui-app (ag-ui:make-ag-ui-app
                      (make-expert-ag-ui-agent domain)
