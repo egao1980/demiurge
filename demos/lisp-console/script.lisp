@@ -162,4 +162,5 @@ says what was done."
        (stage "owner, in the instance itself: (mapcar"
               "This ran in Demiurge. It was written to the journal first, and What happened tells it")
        (click run "[ Leave the instance ]")
+       (settle run ";; left the instance")
        (stage "Your own Lisp, as owner." "Back in a Lisp of one's own")))))
