@@ -12,6 +12,7 @@ more participant of the same run.
 ```lisp
 (demiurge/console/terminal:run-terminal-console space "owner")      ; this terminal; Ctrl+c ends it
 (demiurge/console/web:run-web-console space "owner")                ; the browser of this machine
+(demiurge/console/window:run-window-console space "owner")          ; a window of its own
 (demiurge/console:run-console space "owner" :backend backend)       ; any ui-protocol backend
 ```
 
@@ -241,7 +242,6 @@ terminal.
 - The queue: no catalogue of its operations exists yet. The records of `collab`
   are shown as the entries they are.
 - Opening a space by its name from the command line: #82.
-- A window of its own for the web view. The browser is [CONSOLE-WEB.md](CONSOLE-WEB.md).
 - Working an impasse: #101 has the operations. Typed questions as forms: #79.
 - Refusing a stale write: #80.
 - The notice of a closed space comes with the next command, not by itself.

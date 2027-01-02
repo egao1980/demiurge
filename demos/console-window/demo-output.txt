@@ -1,0 +1,13 @@
+1. The console in a window of its own. The one-time token went to it on its standard input
+   Nothing needs you.
+
+2. An item, as in the terminal and in a browser
+   owner wrote it.
+
+3. Exact terms: the program's own words beside the plain ones
+   Plain words
+
+4. It is a page, so the Lisp console is not in it
+   The Lisp console is not in the browser yet. Use a terminal.
+
+Done. The window is closed.

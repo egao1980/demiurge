@@ -93,7 +93,20 @@ Scripts, styles, requests and forms from and to this server only. No inline scri
 (demiurge/console/web:run-web-app space "console" "owner") ; an [[app]] of the manifest
 ```
 
-The address lets one browser in, once, within 120 seconds. `:open nil` opens nothing, a
+In a window of its own, with the web engine of the system (WebView2, WKWebView, WebKitGTK):
+
+```lisp
+(asdf:load-system "demiurge/console/window")
+(demiurge/console/window:run-window-console space "owner")
+```
+
+The window is a process of its own, and closing it ends the console. Where there is no display
+or no engine, `ui-backend-webview:webview-mode-unavailable` is signalled, and its restart
+`use-browser` goes on in the browser. Tested on Linux, under a display that nobody sees. On
+macOS the system was loaded and no window opened, on Windows it was not tried: a test would
+open one on somebody's desktop.
+
+The address of `run-web-console` lets one browser in, once, within 120 seconds. `:open nil` opens nothing, a
 function gets the address instead.
 
 **A served space**, for the members of it who are persons:
@@ -132,11 +145,12 @@ it at the end, and every text, heading and button of the program is on the page.
 opens. Without a browser these are skipped; in CI on Windows and macOS, and with
 `DEMIURGE_BROWSER_TESTS=1`, that is an error. On Linux the job `web` runs them.
 
-Demo with a film: [demos/console-web](../demos/console-web/README.md).
+Demos with a film: [demos/console-web](../demos/console-web/README.md) and, in a window,
+[demos/console-window](../demos/console-window/README.md).
 
 ## 8. Not here
 
-- A window of its own (WebView2, WKWebView, WebKitGTK).
+- Somebody who looks at the window on Windows and macOS.
 - The Lisp console in a page, and what would have to hold for it.
 - What reads better in a page than in cells: sentences with objects in them, the difference
   of a draft in colour, a suggestion beside its trial.

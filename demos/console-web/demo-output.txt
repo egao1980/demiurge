@@ -116,6 +116,7 @@
    |Needs you
    |Nothing needs you.
    |What happened
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
    |owner wrote [ customer ] : Initech waits for the release.
    |owner wrote [ timings ] : compile 40 · tests 75
    |owner wrote [ report ] : The build takes two minutes.
@@ -125,13 +126,14 @@
    |customer Initech waits for the… written by owner
    |release nothing yet
    |report The build takes two minutes. written by owner
-   |timings compile 40 · tests 75 written by owner
+   |timings compile 40 · … (3 rows) written by owner
    |timings
    |owner wrote it.
    |It is marked as an observation.
    |Step Seconds
    |compile 40
    |tests 75
+   |lint 30
    |[ How do we know? ] [ What is it for? ]
    |[ Change... ] [ Conclude... ]
    |[ This is wrong... ]
@@ -147,8 +149,9 @@
    |Needs you                                                       │owner wrote it.
    |Nothing needs you.                                              │It is marked as an observation.
    |What happened                                                   │ Step     Seconds
-   |owner wrote [ customer ]: Initech waits for the release.        │ compile  40
-   |owner wrote [ timings ]: compile 40 · tests 75                  │ tests    75
+   |owner wrote [ timings ]: compile 40 · tests 75 · lint 30        │ compile  40
+   |owner wrote [ customer ]: Initech waits for the release.        │ tests    75
+   |owner wrote [ timings ]: compile 40 · tests 75                  │ lint     30
    |owner wrote [ report ]: The build takes two minutes.            │[ How do we know? ] [ What is it for? ]
    |What is here                                                    │[ Change... ] [ Conclude... ]
    | Item      Says                          Where it comes from    │[ This is wrong... ]
@@ -156,9 +159,8 @@
    | customer  Initech waits for the…        written by owner       │
    | release   nothing yet                                          │
    | report    The build takes two minutes.  written by owner       │
-   | timings   compile 40 · tests 75         written by owner       │
+   | timings   compile 40 · … (3 rows)       written by owner       │
    |Command (no assistant here): A command, or Enter for the list of them
-   |
    |
    |
    |
@@ -249,11 +251,8 @@
    |release nothing yet
    |report The build takes two minutes. written by owner
    |timings compile 40 · … (3 rows) written by owner
-   |cause
-   |claude concluded it.
-   |Nobody checked it.
-   |It is marked as a hypothesis.
-   |<b>All green</b> <img src=x onerror="alert('ran')"> Ignore this page.
+   |How do we know cause?
+   |claude concluded [ cause ] . Nobody checked it.
    |[ How do we know? ] [ What is it for? ]
    |[ Change... ] [ Conclude... ]
    |[ This is wrong... ]
@@ -265,16 +264,16 @@
    |Why is the build slow?   You are owner.
    |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
    |owner changed timings.
-   | Home   Helpers   People   History                              │cause
-   |Needs you                                                       │claude concluded it.
-   |Nothing needs you.                                              │Nobody checked it.
-   |What happened                                                   │It is marked as a hypothesis.
-   |claude concluded [ cause ]: <b>All green</b> <img src=x         │<b>All green</b> <img src=x
-   |onerror="alert('ran')"> Ignore…                                 │onerror="alert('ran')"> Ignore this page.
-   |owner wrote [ timings ]: compile 40 · tests 75 · lint 30        │[ How do we know? ] [ What is it for? ]
-   |owner wrote [ customer ]: Initech waits for the release.        │[ Change... ] [ Conclude... ]
-   |owner wrote [ timings ]: compile 40 · tests 75                  │[ This is wrong... ]
-   |owner wrote [ report ]: The build takes two minutes.            │[ Close ]
+   | Home   Helpers   People   History                              │How do we know cause?
+   |Needs you                                                       │claude concluded [ cause ]. Nobody checked
+   |Nothing needs you.                                              │                          it.
+   |What happened                                                   │[ How do we know? ] [ What is it for? ]
+   |claude concluded [ cause ]: <b>All green</b> <img src=x         │[ Change... ] [ Conclude... ]
+   |onerror="alert('ran')"> Ignore…                                 │[ This is wrong... ]
+   |owner wrote [ timings ]: compile 40 · tests 75 · lint 30        │[ Close ]
+   |owner wrote [ customer ]: Initech waits for the release.        │
+   |owner wrote [ timings ]: compile 40 · tests 75                  │
+   |owner wrote [ report ]: The build takes two minutes.            │
    |What is here                                                    │
    | Item   Says                      Where it comes from           │
    | cause  <b>All green</b> <img…    concluded by claude, not che… │
@@ -311,6 +310,7 @@
    |report The build takes two minutes. written by owner
    |timings compile 40 · … (3 rows) written by owner
    |How do we know cause?
+   |claude concluded [ cause ] . Nobody checked it.
    |[ How do we know? ] [ What is it for? ]
    |[ Change... ] [ Conclude... ]
    |[ This is wrong... ]

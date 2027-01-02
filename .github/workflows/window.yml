@@ -1,0 +1,59 @@
+name: window
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # The console in a window of its own. Only here: under Xvfb nobody sees it, and it takes
+  # nobody's keyboard. The hosted Windows and macOS runners have no desktop to try it on.
+  window:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEMIURGE_WINDOW_TESTS: "1"
+      GDK_BACKEND: x11
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y -o Acquire::Retries=5 xvfb libwebkit2gtk-4.1-0 ffmpeg
+      - uses: egao1980/cl-repository/.github/actions/setup-client@main
+      - uses: egao1980/cl-repository/.github/actions/setup-roswell@main
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: install
+          system: demiurge/console/window/tests
+          # what the film needs besides
+          with: >-
+            demiurge/console/wire ui-backend-tui ui-backend-tui/wire tui-backend-terminal
+            terminal-backend-lisp terminal-protocol http-backend-async cl-stack-ssl
+            browser-protocol browser-protocol/launch browser-protocol/record html-protocol
+      - name: without a display
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: test, system: demiurge/console/window/tests }
+      - run: |
+          Xvfb :99 -screen 0 1280x1024x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: on a display that nobody sees
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: test, system: demiurge/console/window/tests }
+      # the film of demos/console-window: a window can be filmed only where nobody sits
+      - name: film the demo
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with:
+          phase: run
+          command: >-
+            ros run --load demos/console-window/record.lisp --quit
+      - uses: actions/upload-artifact@v6
+        with:
+          name: console-window-film
+          if-no-files-found: error
+          path: |
+            demos/console-window/console-window.mp4
+            demos/console-window/demo-output.txt
