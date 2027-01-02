@@ -1,0 +1,38 @@
+name: window
+
+on:
+  push:
+    branches: [main, agent/console-window-71d8]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # The console in a window of its own. Only here: under Xvfb nobody sees it, and it takes
+  # nobody's keyboard. The hosted Windows and macOS runners have no desktop to try it on.
+  window:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEMIURGE_WINDOW_TESTS: "1"
+      GDK_BACKEND: x11
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y -o Acquire::Retries=5 xvfb libwebkit2gtk-4.1-0
+      - uses: egao1980/cl-repository/.github/actions/setup-client@main
+      - uses: egao1980/cl-repository/.github/actions/setup-roswell@main
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: install, system: demiurge/console/window/tests }
+      - name: without a display
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: test, system: demiurge/console/window/tests }
+      - run: |
+          Xvfb :99 -screen 0 1280x1024x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: on a display that nobody sees
+        uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: test, system: demiurge/console/window/tests }
