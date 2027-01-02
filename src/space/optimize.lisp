@@ -24,6 +24,8 @@ coefficient C in the objective; coefficients add.")
   ((criteria :accessor %problem-criteria)
    (purpose :accessor %problem-purpose
             :documentation "The relations of watched sections that the criteria read.")
+   (texts :accessor %problem-texts
+          :documentation "What its files say: the rules, and the acceptance rules or NIL.")
    (backend :accessor %problem-backend)))
 
 ;;; The files
@@ -119,6 +121,8 @@ fact, and at most one (GOAL ...). Second value: the relations they read."
               (slot-value solver 'budget) budget
               (%problem-criteria solver) criteria
               (%problem-purpose solver) purpose
+              (%problem-texts solver) (list (uiop:read-file-string file)
+                                            (and accept (uiop:read-file-string accept)))
               (%problem-backend solver) backend)))
     solver))
 
@@ -140,6 +144,19 @@ fact, and at most one (GOAL ...). Second value: the relations they read."
    :backend (if backend
                 (funcall (find-optimize-backend backend))
                 (make-instance 'optimize-backend-simplex:simplex-backend))))
+
+;; The constraint solver and the exact backend call nothing. What a registered backend does is
+;; not known.
+(defmethod %made-by ((ks %solver-ks))
+  (let ((solver (%solver-ks-solver ks)))
+    (when (and (typep solver '%problem) (%problem-backend solver))
+      (%value-hash (list :optimize (%problem-backend solver)
+                         (nth-value 1 (find-optimize-backend (%problem-backend solver)))
+                         (%problem-texts solver) (%solver-budget solver)
+                         (mapcar (lambda (section)
+                                   (list (%lower (section-key section))
+                                         (section-relation section) (section-fields section)))
+                                 (append (%solver-ks-watched ks) (%solver-ks-derived ks))))))))
 
 (defun %pair-text (name of)
   (flet ((text (constant)
