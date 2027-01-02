@@ -375,7 +375,8 @@ roles = [\"agent\"]
         (ok (eq :open (draft-state s id)))
         (space:space-write (space:draft-space s id) "claude" :plan '("build 1" "build 3"))
         (space:ready-draft s "claude" id "Build 2 was too early.")
-        (ok (until-screen run "Build 2 was too early."))
+        ;; on its page: what happened can be told a moment before the page is the new one
+        (ok (until-screen run "claude says it is ready: Build 2 was too early."))
         (ok (until-screen run "[ Accept ]"))
         (click-text run "[ Accept ]")
         (ok (until-screen run (format nil "owner accepted draft ~d: plan changed." id)))
@@ -557,7 +558,7 @@ roles = [\"agent\"]
             (fire owner '("main" "command-form" "form") :submit '(:text "Say why."))
             (ok (sees owner "owner asked for changes: Say why."))
             (space:ready-draft s "claude" id "Nine is enough.")
-            (ok (sees owner "Nine is enough."))
+            (ok (sees owner "claude says it is ready: Nine is enough."))
             (fire owner (labelled owner "Accept") :click)
             (ok (sees owner (format nil "owner accepted draft ~d: plan changed." id)))
             (ok (equal '("build 1" "build 9") (plan s)))))))))

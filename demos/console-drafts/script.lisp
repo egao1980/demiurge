@@ -148,6 +148,8 @@
         (space:space-write draft "claude" :builds '(("Monday" 2) ("Thursday" 2)))
         (space:run-space draft)
         (space:ready-draft s "claude" one "No Friday: two on Monday and two on Thursday.")
+        ;; the page, and not only what happened
+        (settle run "claude says it is ready: No Friday")
         (agent "codex has [ draft 2 ] ready" "The agent did it. Meanwhile another agent has a draft of its own"
                "claude: ready-draft 1    codex: ready-draft 2" "ready, ready")
         (scroll run :wheel-down)
@@ -166,7 +168,8 @@
                "The owner accepts, and the agent wrote in it just before. Nothing is accepted: it is shown again"
                "claude, in draft 1: space-write note" "written, in the draft")
         (space:ready-draft s "claude" one "The note says it too.")
-        (settle run "The note says it too.")
+        (scroll run :wheel-up)
+        (settle run "claude says it is ready: The note says it too.")
         (scroll run :wheel-down)
         (click run "[ Accept ]")
         (owner "It is in the space now."
