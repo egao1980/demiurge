@@ -145,8 +145,6 @@
     (let ((link (images:attach-instance s "owner")))
       (unwind-protect
            (progn
-             (ok (null (repl:repl-close-listener (images:place-connection link)))
-                 "nobody else can connect")
              (ok (equal "42" (shown (images:evaluate link "(setf demiurge/images/tests::*touched* 42)"))))
              (ok (eql 42 *touched*) "it is this image")
              (let ((state (images:evaluate link "(restart-case (error \"here\") (go-on () 7))")))
@@ -171,3 +169,38 @@
                             'error))
                (ok (eql 42 *touched*))))
         (images:detach-instance link)))))
+
+(defun thread-names ()
+  (mapcar #'bt2:thread-name (bt2:all-threads)))
+
+(deftest attaching-makes-no-thread-to-kill
+  ;; a thread of the instance that is killed can end the instance (egao1980/cl-stack#464)
+  (with-images (s :rules "(permit :id attach :action attach-instance :resource \"instance\" :when (member owner))")
+    (let* ((terminal (make-string-output-stream))
+           (before (thread-names))
+           (link (let ((*standard-output* terminal) (*error-output* terminal))
+                   (images:attach-instance s "owner")))
+           (extra (set-difference (thread-names) before :test #'equal)))
+      (ok (member "demiurge instance REPL" extra :test #'equal))
+      (ng (find-if (lambda (name)
+                     (or (search "slynk" name :test #'char-equal)
+                         (member name '("control-thread" "reader-thread") :test #'equal)))
+                   extra)
+          "Slynk started none")
+      (testing "what is evaluated can be interrupted"
+        (let* ((state nil)
+               (thread (bt2:make-thread
+                        (lambda () (setf state (images:evaluate link "(loop (sleep 0.05))"))))))
+          (sleep 1)
+          (images:interrupt link)
+          (bt2:join-thread thread)
+          (ok (search "Interrupted." (repl:debugger-state-condition state)))
+          (ok (typep (images:pick-restart
+                      link state (find-if (lambda (restart)
+                                            (search "ABORT" (repl:restart-info-name restart)))
+                                          (repl:debugger-state-restarts state)))
+                     'repl:eval-result)))
+        (ok (equal "3" (shown (images:evaluate link "(+ 1 2)")))))
+      (images:detach-instance link)
+      (ng (member "demiurge instance REPL" (thread-names) :test #'equal) "it ended by itself")
+      (ok (equal "" (get-output-stream-string terminal)) "and nothing was printed"))))
