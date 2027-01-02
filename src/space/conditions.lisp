@@ -252,8 +252,9 @@ the attempt has for this section, USE-SPACE keeps what the board has.")
 (define-condition draft-changed (draft-error)
   ((seen :initarg :seen :initform nil :reader draft-changed-seen)
    (now :initarg :now :initform nil :reader draft-changed-now))
-  (:documentation "What was to be accepted is not the state that was shown: SEEN is the number
-the caller gave, NOW the one the draft has (:SEEN of DRAFT-CHANGES). Nothing was written."))
+  (:documentation "What was to be accepted, said to be ready or thrown away is not the state that
+was shown: SEEN is the number the caller gave, NOW the one the draft has (:SEEN of
+DRAFT-CHANGES). Nothing was written."))
 
 (define-condition draft-behind (draft-error)
   ((sections :initarg :sections :initform '() :reader draft-behind-sections)

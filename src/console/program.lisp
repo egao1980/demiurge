@@ -15,6 +15,8 @@
   ;; an item that changed in a draft and in the space, and waits for somebody to say which
   ;; holds: a plist, see REFRESH-A-DRAFT, or NIL
   conflict
+  ;; the number of the draft the person is asked about: throw it away?
+  closing
   ;; a projection is under way; something changed since it began
   projecting dirty
   ;; the last thing that happened, for the person, and the same in the program's terms
@@ -48,6 +50,9 @@
    (feed-lock :initform (bt2:make-lock :name "space console feed") :reader console-feed-lock)
    (draft-rows :initform '() :accessor console-draft-rows
                :documentation "DRAFT-ROWs, see there. Only a projection touches them, and the boards.")
+   (draft-opening :initform '() :accessor console-draft-opening
+                  :documentation "What OPENING-OFFER found out, and from what. Only a projection
+touches it.")
    (draft-boards :initform '() :accessor console-draft-boards
                  :documentation "The boards of drafts that tell of their changes: (id . board).")
    (changed-drafts :initform '() :accessor console-changed-drafts
@@ -239,6 +244,7 @@ to; else who the event comes from."
                              (t "accept draft ~d"))
                    draft))
           (draft (format nil "~a ~:[~;in ~]draft ~d" action (equal action "work") draft))
+          ((and (equal action "open") (equal resource "space/draft")) "open a draft")
           ((equal action "write") (format nil "change ~a" resource))
           ((equal action "start-image")
            (if (equal resource "repl/remote")
@@ -263,7 +269,8 @@ to; else who the event comes from."
                 name deed
                 (cdr (assoc (and rule (policy:policy-rule-id rule))
                             '(("another-accepts-a-draft" . "They opened it or wrote in it.")
-                              ("accepts-what-it-reads" . "It changes something they may not read."))
+                              ("accepts-what-it-reads" . "It changes something they may not read.")
+                              ("enough-drafts" . "They have as many open as one may have."))
                             :test #'equal))
                 (and-parts (others-who-may space action resource arguments))))))
 
@@ -301,7 +308,8 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
                                          (if (or (stringp value)
                                                  ;; it says itself what came of it
                                                  (and (consp value)
-                                                      (member (first value) '(:refused :conflict))))
+                                                      (member (first value)
+                                                              '(:refused :conflict :moved :closing))))
                                              value
                                              done))
                                      (proposal-changed (condition)
@@ -322,14 +330,44 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
                                      (space:draft-error (condition)
                                        (list :refused (draft-trouble condition)
                                              (princ-to-string condition))))))
-                             (if (consp result)
-                                 (note (first result) (princ-to-string (second result)))
-                                 (note :ran result))
+                             (cond ((atom result) (note :ran result))
+                                   ((eq :moved (first result)) (note :ran (second result)))
+                                   (t (note (first result) (princ-to-string (second result)))))
                              result)))
                        :message (if turn (list :assistant-done id) '(:done))
                        :error-message (if turn
                                           (list :assistant-broke id failing)
                                           (list :failed failing)))))))
+
+(defun take-result (model result)
+  "Say RESULT, what came of ACT: a text or NIL, or (:refused TEXT EXACT); (:conflict TEXT CONFLICT),
+a question of a refresh; (:closing TEXT DRAFT), the draft is asked about again; (:moved TEXT FROM
+TO), and where the detail FROM is on the screen there is TO. MODEL is a copy already."
+  (destructuring-bind (kind &optional text about to) (if (consp result) result (list nil result))
+    (setf (model-notice model) (or text "")
+          (model-notice-exact model) (and (eq kind :refused) about))
+    (case kind
+      (:conflict (setf (model-conflict model) about))
+      (:closing (setf (model-closing model) about))
+      (:moved (when (equal about (model-detail model))
+                (setf (model-detail model) to))))
+    model))
+
+(defun drop-lost-form (model)
+  "A form of an item in a draft that is not there any more closes, and says so. MODEL is a copy
+already."
+  (destructuring-bind (&optional command item &key draft &allow-other-keys) (model-form model)
+    (declare (ignore command))
+    (let ((snapshot (model-snapshot model)))
+      (when (and draft
+                 (equal (list :drafted (list draft item)) (snapshot-detail snapshot))
+                 (null (snapshot-drafted snapshot)))
+        (setf (model-form model) nil
+              (model-notice model)
+              (format nil "~a in draft ~d is not there for you any more, so nothing was saved. The space is as it was."
+                      item draft)
+              (model-notice-exact model) nil))
+      model)))
 
 (defun explain-to (console model kind name)
   (setf (model-detail model) (list kind name))
@@ -394,7 +432,8 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
         (run-experts
          (act console model "One moment: the helpers are working."
               (lambda () (space:run-space space) nil)
-              :done "The helpers worked."
+              :done (format nil "The helpers worked~@[, in the space and not in draft ~d~]."
+                            (draft-on-screen model))
               :failing "The helpers could not finish"))))))
 
 ;;; Objects that fill arguments ------------------------------------------------------------
@@ -405,8 +444,11 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
 
 (defun run-command (console model invocation)
   "MODEL is a copy already."
-  (apply (if (member (first invocation) *draft-commands*) #'do-draft #'do-command)
-         console model invocation))
+  (let ((name (first invocation)))
+    (apply (cond ((member name *draft-commands*) #'do-draft)
+                 ((member name '(open-draft ready-draft close-draft)) #'do-draft-work)
+                 (t #'do-command))
+           console model invocation)))
 
 (defun next-presented (invocation)
   "The argument of INVOCATION that the next click fills, or NIL, and whether another click
@@ -441,31 +483,24 @@ message DEFAULT."
         (:projected
          (setf (model-snapshot model) (first arguments)
                (model-projecting model) nil)
+         (drop-lost-form model)
          (if (model-dirty model) (refresh console model) model))
         (:unreadable
          (setf (model-projecting model) nil
                (model-notice model) (format nil "~a" (first arguments))
                (model-notice-exact model) nil)
          model)
-        (:done
-         (destructuring-bind (result) arguments
-           (cond ((and (consp result) (eq :refused (first result)))
-                  (setf (model-notice model) (second result)
-                        (model-notice-exact model) (third result)))
-                 ((and (consp result) (eq :conflict (first result)))
-                  (setf (model-notice model) (second result)
-                        (model-notice-exact model) nil
-                        (model-conflict model) (third result)))
-                 (t
-                  (setf (model-notice model) (or result "")
-                        (model-notice-exact model) nil))))
-         (refresh console model))
+        (:done (refresh console (take-result model (first arguments))))
         (:failed
          (setf (model-notice model) (format nil "~a: ~a" (first arguments) (second arguments))
                (model-notice-exact model) nil)
          (refresh console model))
         (:tab (setf (model-tab model) (first arguments)) model)
-        (:close (setf (model-detail model) nil) (refresh console model))
+        (:close
+         (setf (model-detail model) nil
+               (model-closing model) nil)
+         (refresh console model))
+        (:keep-draft (setf (model-closing model) nil) model)
         (:pick (pick model arguments))
         (:exact (setf (model-exact model) (not (model-exact model))) model)
         (:form (setf (model-form model) arguments) model)
@@ -523,5 +558,6 @@ message DEFAULT."
          (do-assistant console model name arguments))
         (t
          (setf (model-picking model) nil
-               (model-form model) nil)
+               (model-form model) nil
+               (model-closing model) nil)
          (run-command console model message))))))

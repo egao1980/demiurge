@@ -32,6 +32,8 @@
   ;; that are on the right, (id . what DRAFT-VIEW says); and the item of a draft that is
   ;; (DRAFTED-ITEM)
   drafts takes-drafts draft-views drafted
+  ;; may the member open a draft: T, or the line that says why not (OPENING-OFFER)
+  opening
   ;; what waits for the member (NEED), the actions offered on each item (name . actions),
   ;; and why they are offered on the item that is shown, strings (ATTEND)
   needs offers offer-notes
@@ -97,6 +99,16 @@ is told is an item like any other."
                            :test #'equal))
                  (space:space-experts space)))
 
+(defun readable-names (space member manifest)
+  "The names of the sections of SPACE, or of a draft, that MEMBER may read: those on the board and
+those that MANIFEST, its manifest as MEMBER reads it, declares."
+  (remove-if-not (lambda (name) (readable-p space member name))
+                 (sort (remove-duplicates
+                        (append (mapcar #'section-name (bb:list-sections (space:space-board space)))
+                                (copy-list (getf manifest :sections)))
+                        :test #'string=)
+                       #'string<)))
+
 (defun project-space (space member detail &optional console changed)
   "The SNAPSHOT of SPACE for MEMBER, without what happened (PROJECT adds it). DETAIL is NIL
 or what to explain: (:show name), (:how name), (:why name), (:ran expert), (:lesson id),
@@ -104,14 +116,9 @@ or what to explain: (:show name), (:how name), (:why name), (:ran expert), (:les
 DRAFT-ROWS."
   (let* ((board (space:space-board space))
          (manifest (space:space-read space member :space/manifest))
-         (names (remove-if-not
-                 (lambda (name) (readable-p space member name))
-                 (sort (remove-duplicates
-                        (append (mapcar #'section-name (bb:list-sections board))
-                                (copy-list (getf manifest :sections)))
-                        :test #'string=)
-                       #'string<)))
-         (stale (space:stale-entries space)))
+         (names (readable-names space member manifest))
+         (stale (space:stale-entries space))
+         (takes-drafts (and (space:find-section space "space/draft") t)))
     (flet ((project (names)
              (mapcar (lambda (name) (project-entry space member name stale)) names))
            (about-readable-p (plist)
@@ -140,11 +147,18 @@ DRAFT-ROWS."
            :lessons lessons
            :takes-lessons (and (member "space/lesson" names :test #'string=) t)
            :drafts drafts
-           :takes-drafts (and (space:find-section space "space/draft") t)
+           :takes-drafts takes-drafts
+           :opening
+           (and takes-drafts (opening-offer space member drafts console))
            :draft-views (loop for id in (case (first detail)
                                           (:draft (rest detail))
                                           (:drafts (second detail)))
-                              collect (cons id (draft-view space member id)))
+                              collect (let ((view (draft-view space member id)))
+                                        (cons id
+                                              (if (and view (eq :draft (first detail)))
+                                                  (list* :changeable (changeable-names space member id)
+                                                         view)
+                                                  view))))
            :drafted (and (eq :drafted (first detail))
                          (destructuring-bind (id name) (second detail)
                            (drafted-item space member id name)))

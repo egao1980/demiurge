@@ -61,6 +61,7 @@ the Lisp console among them, are not."
     (let ((lesson (and id (lesson-of snapshot id))))
       (case name
         ((write-entry conclude-entry) (list "write" entry))
+        (open-draft (list "open" "space/draft"))
         (try-lesson (and lesson (list "trial" (learned-resource lesson) (lesson-arguments lesson))))
         ((accept-lesson retire-lesson)
          (and lesson (list "accept" (learned-resource lesson) (lesson-arguments lesson))))
@@ -96,6 +97,10 @@ the Lisp console among them, are not."
         (reject-lesson (lessons :proposed :passed :failed))
         (retire-lesson (lessons :accepted))
         (accept-draft (drafts #'draft-row-acceptable))
+        (open-draft (eq t (snapshot-opening snapshot)))
+        (ready-draft (drafts (lambda (row) (space:draft-workable-p space member (draft-row-id row)))))
+        ;; its person does that, see DRAFT-REFUSAL
+        (close-draft '())
         (compare-drafts (and (rest (drafts)) (drafts)))
         ((show-draft show-drafted write-drafted reject-draft return-draft refresh-draft) (drafts))
         (t t)))))
@@ -237,7 +242,9 @@ that are ready what they would do and the state that ACCEPT-DRAFT takes."
   (loop for row in (snapshot-drafts snapshot)
         for id = (draft-row-id row)
         for shown = (draft-row-shown row)
-        for view = (and (eq :ready (getf shown :state)) (draft-view space member id))
+        for view = (and (or (eq :ready (getf shown :state))
+                            (space:draft-workable-p space member id))
+                        (draft-view space member id))
         collect (format nil "- ~a | ~a | ~a" (object-text :draft id) (row-state-words row)
                         (quoted (format nil "~a, by ~a.~@[ ~a~]" (getf shown :title)
                                         (getf shown :by) (getf shown :note))))
@@ -364,7 +371,8 @@ accepted as it was read."
   (or (command:missing-arguments invocation)
       (and (member (first invocation) '(write-entry write-drafted))
            (null (getf (rest invocation) :value)))
-      (and (eq 'accept-draft (first invocation)) (null (getf (rest invocation) :seen)))))
+      (and (member (first invocation) '(accept-draft ready-draft))
+           (null (getf (rest invocation) :seen)))))
 
 (defun draft-refusal (space member invocation)
   "Why MEMBER cannot do what INVOCATION says of a draft, in words, or NIL."
@@ -391,6 +399,13 @@ accepted as it was read."
         (reject-draft (gate :reject))
         (return-draft (gate :return))
         (refresh-draft (work))
+        (close-draft
+         "You throw a draft away yourself: what is in it does not come back. Open its page, and press \"Throw away...\".")
+        (ready-draft
+         (or (work)
+             (unless (eql (first (read-draft-state seen))
+                          (getf (draft-view space member draft) :seen))
+               (format nil "Draft ~d is not in the state it named, so nothing is said." draft))))
         (write-drafted
          (or (work)
              (handler-case
@@ -487,7 +502,7 @@ the invocation in the first of those, or NIL when it is none."
 
 (defun command-words (snapshot invocation)
   "What INVOCATION does, as the parts of a sentence that goes on after `It would`."
-  (destructuring-bind (name &key entry support reason id draft text keep take &allow-other-keys)
+  (destructuring-bind (name &key entry support reason id draft text keep take title note &allow-other-keys)
       invocation
     (flet ((lesson ()
              (let ((lesson (lesson-of snapshot id)))
@@ -508,6 +523,8 @@ the invocation in the first of those, or NIL when it is none."
         (reject-lesson (list "turn down " (lesson) (because reason)))
         (retire-lesson (list "withdraw " (lesson) (because reason)))
         (accept-draft (list "accept " (draft) ". Read it first: all that it changes would be true here"))
+        (open-draft (list "open a draft of its own: " title))
+        (ready-draft (list "say that " (draft) " is ready" (because note)))
         (reject-draft (list "turn down " (draft) (because reason)))
         (return-draft (list "ask for changes of " (draft) (because text)))
         (refresh-draft (list "bring " (draft) " up to date"
@@ -686,7 +703,7 @@ the invocation in the first of those, or NIL when it is none."
                               :error-message (list :assistant-failed (turn-id again))))))
           (t
            (let ((turn (copy-turn turn)))
-             (setf (turn-state turn) (if (consp result) :failed :done))
+             (setf (turn-state turn) (if (and (consp result) (not (eq :moved (first result)))) :failed :done))
              (ui:ui-update console (put-turn model turn) (list :done result)))))))
 
 (defun cancel-the-proposal (console model id)

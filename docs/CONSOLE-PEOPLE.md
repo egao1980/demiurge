@@ -122,6 +122,8 @@ demand: "Exact terms" adds it beside the plain word, and shows values as Lisp.
 | it would say, what would follow, only intended | `:changes`, `:follows`, `:intended` of `draft-changes` |
 | sent back | open again, with `:asked-for` |
 | bring up to date | `refresh-draft` |
+| open a draft, say it is ready, throw it away | `open-draft`, `ready-draft`, `close-draft` |
+| in the space, in draft 3 | which one a form or a page is about |
 | Let the helpers work | `run-experts` |
 
 Buttons: "How do we know?" (`how-entry`), "What is it for?" (`why-entry`),

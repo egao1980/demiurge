@@ -143,8 +143,10 @@ at once. It changes only what is on the screen of the person who asked.
   version: nothing runs, and the proposal is shown again with what is there now.
 - It runs as "assistant for ada", through the gate. Where the operator asks, the request
   then waits on Home like any other.
-- Several changes that belong together are a [draft](DRAFTS.md). The assistant may decide about
-  one of somebody else, where the rules let it, and change an item in one. It does not open one.
+- Several changes that belong together are a [draft](DRAFTS.md). Where the rules let it, the
+  assistant may open one of its own, change items in it and say that it is ready, each with a yes of
+  its own (since 0.45.0). It is told the state of the drafts it may work in, and has to name it. It
+  never accepts that draft and throws none away. It may decide about one of somebody else.
 
 ### The record
 

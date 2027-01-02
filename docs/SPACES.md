@@ -301,7 +301,7 @@ Of the logic family, Datalog (`logic-protocol`), layered policy (`policy-protoco
 
 Workers (W0 to W8) are designed in [WORKERS.md](WORKERS.md), 2027-01-01 (#132): the service process keeps the board, the journal and the gate; the code of an expert may compute in a worker image that the service starts and calls. The split of the board from the service was considered and turned down there.
 
-Drafts (#161 to #166) are designed in [DRAFTS.md](DRAFTS.md) (#157): a sandboxed copy of a space in which a member and the experts work, accepted as one update. The draft itself (#161) is built since 0.35.0: open, work, see the difference, close. Accepting, turning down and refreshing (#162) since 0.38.0, the tool `space` (#163) since 0.40.0, agent experts in a draft (#165) since 0.42.0, the console (#164) since 0.43.0.
+Drafts (#161 to #166) are designed in [DRAFTS.md](DRAFTS.md) (#157): a sandboxed copy of a space in which a member and the experts work, accepted as one update. The draft itself (#161) is built since 0.35.0: open, work, see the difference, close. Accepting, turning down and refreshing (#162) since 0.38.0, the tool `space` (#163) since 0.40.0, agent experts in a draft (#165) since 0.42.0, the console (#164) since 0.43.0, a person's own draft in the console (#208) since 0.45.0.
 
 Follow-ups split off the finished slices, each its own queue item:
 

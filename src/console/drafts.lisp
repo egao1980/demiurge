@@ -104,20 +104,32 @@ MEMBER's, what is known of one is taken from there, unless its number is in CHAN
     (rule lost (:stop :lost) :- (:is :lost))
     (rule behind (:stop :behind) :- (:is :behind))
     (rule not-theirs (:stop :not-theirs)
-     :- (:is :draft) (not (:may :reject)) (not (:is :expired)))
+          :- (:is :draft) (not (:may :reject)) (not (:is :expired)))
     (rule unwritable (:stop :unwritable) :- (:is :unwritable))
     (rule stopped (:stopped ?it) :- (:is ?it) (:stop ?why))
     (rule accept (:offer :accept) :- (:may :accept) (not (:stopped :draft)))
     (rule reject (:offer :reject) :- (:may :reject) (not (:is :expired)))
     (rule return (:offer :return) :- (:may :return) (not (:is :expired)))
     (rule refresh (:offer :refresh)
-     :- (:is :behind) (:may :work) (not (:is :lost)) (not (:is :hidden-behind))
-        (not (:is :expired))))
-  "As *ATTENTION-RULES*, for a draft that is open. Facts: (:is :draft), and what else it is:
-:expired; :hidden, it changes what the member may not read; :empty; :lost, a secret of it is
-gone; :behind, and :hidden-behind when that is for something the member may not read;
-:unwritable, it changes what the member may not change. (:may action): what the gate lets the
-member do. Derived: (:stop why), a reason it cannot be accepted, and (:offer action).")
+          :- (:is :behind) (:may :work) (not (:is :lost)) (not (:is :hidden-behind))
+          (not (:is :expired)))
+    (rule not-workers (:bar :not-workers) :- (:is :draft) (not (:may :work)))
+    (rule nothing-yet (:bar :nothing-yet) :- (:is :open) (:is :empty) (:may :work))
+    (rule not-whole (:bar :not-whole) :- (:is :open) (:is :lost) (:may :work))
+    (rule barred (:barred ?it) :- (:is ?it) (:bar ?why))
+    (rule ready (:offer :ready) :- (:is :open) (not (:barred :draft)))
+    (rule close (:offer :close) :- (:is :draft) (:may :work))
+    (rule open (:offer :open) :- (:is :tab) (:may :open))
+    (rule enough (:bar :enough) :- (:is :tab) (:is :full) (not (:may :open)))
+    (rule not-openers (:bar :not-openers) :- (:is :tab) (not (:may :open)) (not (:is :full))))
+  "As *ATTENTION-RULES*, for a draft that is not decided, and for opening one. Facts: (:is
+:draft), and what else it is: :open, nobody said yet that it is ready; :expired; :hidden, it
+changes what the member may not read; :empty; :lost, a secret of it is gone; :behind, and
+:hidden-behind when that is for something the member may not read; :unwritable, it changes what
+the member may not change. For opening one (:is :tab), and :full when the member has as many as
+one may have. (:may action): what the gate lets the member do. Derived: (:stop why), a reason it
+cannot be accepted; (:bar why), one that the member cannot open one, say that it is ready or
+throw it away; and (:offer action).")
 
 (defun unwritable-names (space member changes)
   "The names of CHANGES that MEMBER may not make in SPACE: accepting a draft gives no right."
@@ -129,34 +141,37 @@ member do. Derived: (:stop why), a reason it cannot be accepted, and (:offer act
                           (list :write (getf change :value))))
           collect name))
 
+(defun draft-answers (facts)
+  "What *DRAFT-RULES* say of FACTS: what is offered, why it cannot be accepted, and why the member
+cannot do their part, three lists of keywords."
+  (let ((program (logic:make-program :backend (datalog:make-datalog-backend)
+                                     :rules (mapcar #'parse-attention-rule *draft-rules*)
+                                     :facts facts)))
+    (flet ((answers (goal)
+             (loop for binding in (logic:query program goal)
+                   collect (cdr (assoc '?it binding)))))
+      (values (answers '(:offer ?it)) (answers '(:stop ?it)) (answers '(:bar ?it))))))
+
 (defun draft-offers (space member shown unwritable)
-  "What MEMBER can do with the draft that DRAFT-CHANGES says SHOWN of, and why it cannot be
-accepted: two lists of keywords."
+  "What MEMBER can do with the draft that DRAFT-CHANGES says SHOWN of, as DRAFT-ANSWERS."
   (destructuring-bind (&key id state changes hidden behind hidden-behind &allow-other-keys) shown
-    (let* ((resource (draft-resource id))
-           (program
-             (logic:make-program
-              :backend (datalog:make-datalog-backend)
-              :rules (mapcar #'parse-attention-rule *draft-rules*)
-              :facts
-              (append
-               '((:is :draft))
-               (when (eq :expired state) '((:is :expired)))
-               (when (plusp hidden) '((:is :hidden)))
-               (when (and (null changes) (zerop hidden)) '((:is :empty)))
-               (when (some (lambda (change) (getf change :lost)) changes) '((:is :lost)))
-               (when (or behind (plusp hidden-behind)) '((:is :behind)))
-               (when (plusp hidden-behind) '((:is :hidden-behind)))
-               (when unwritable '((:is :unwritable)))
-               (loop for (action argument) in '((:accept :draft) (:reject :reject)
-                                                (:return :return))
-                     when (may-p space member "accept" resource (list argument id))
-                       collect (list :may action))
-               (when (space:draft-workable-p space member id) '((:may :work)))))))
-      (flet ((answers (goal)
-               (loop for binding in (logic:query program goal)
-                     collect (cdr (assoc '?it binding)))))
-        (values (answers '(:offer ?it)) (answers '(:stop ?it)))))))
+    (let ((resource (draft-resource id)))
+      (draft-answers
+       (append
+        '((:is :draft))
+        (when (eq :open state) '((:is :open)))
+        (when (eq :expired state) '((:is :expired)))
+        (when (plusp hidden) '((:is :hidden)))
+        (when (and (null changes) (zerop hidden)) '((:is :empty)))
+        (when (some (lambda (change) (getf change :lost)) changes) '((:is :lost)))
+        (when (or behind (plusp hidden-behind)) '((:is :behind)))
+        (when (plusp hidden-behind) '((:is :hidden-behind)))
+        (when unwritable '((:is :unwritable)))
+        (loop for (action argument) in '((:accept :draft) (:reject :reject)
+                                         (:return :return))
+              when (may-p space member "accept" resource (list argument id))
+                collect (list :may action))
+        (when (space:draft-workable-p space member id) '((:may :work))))))))
 
 (defun others-who-may (space action resource &optional arguments)
   "The names of the members of SPACE who may do ACTION on RESOURCE without asking anybody."
@@ -187,22 +202,25 @@ accepted: two lists of keywords."
 
 (defun draft-view (space member id)
   "All that the screen says of the draft ID, a plist, or NIL when there is none for MEMBER to
-see: what DRAFT-CHANGES says, and for one that is open :OFFERS and :STOPS (DRAFT-OFFERS),
-:UNWRITABLE, :OTHERS who may accept it, :CHECKS, the checks that accepted each change, and
-:REFUSED, the changes a check refused in the draft. One that is decided has :DECIDED-BY."
+see: what DRAFT-CHANGES says, and for one that is open :OFFERS, :STOPS and :BARS
+(DRAFT-ANSWERS), :UNWRITABLE, :OTHERS who may accept it, :WORKERS, who may work in it when MEMBER
+may not, :CHECKS, the checks that accepted each change, and :REFUSED, the changes a check refused
+in the draft. One that is decided has :DECIDED-BY."
   (handler-case
       (let* ((shown (space:draft-changes space member id))
              (draft (space:draft-space space id))
              (unwritable (unwritable-names space member (getf shown :changes))))
-        (multiple-value-bind (offers stops) (draft-offers space member shown unwritable)
+        (multiple-value-bind (offers stops bars) (draft-offers space member shown unwritable)
           (append
            shown
-           (list :offers offers :stops stops :unwritable unwritable
+           (list :offers offers :stops stops :bars bars :unwritable unwritable
                  :others (and (member :not-theirs stops)
                               (others-who-may space "accept" (draft-resource id)
                                               (list :draft id)))
                  :own (and (member :not-theirs stops)
                            (own-draft-p space member id))
+                 :workers (and (member :not-workers bars)
+                               (others-who-may space "work" (draft-resource id)))
                  :checks (loop for change in (getf shown :changes)
                                for name = (getf change :key)
                                for why = (space:entry-justification draft name)
@@ -452,6 +470,13 @@ when the draft began."
                                               :arguments (list :draft id :seen state)))
                      (button :return 'return-draft)
                      (button :reject 'reject-draft))
+                (row "work"
+                     ;; as for Accept: it is for the draft that is shown
+                     (and (member :ready offers)
+                          (cmd:command-button 'ready-draft
+                                              :key (format nil "ready-~d" (getf shown :seen))
+                                              :arguments (list :draft id :seen state)))
+                     (button :close 'close-draft))
                 (apply #'row "beside"
                        (loop for row in (snapshot-drafts snapshot)
                              for other = (draft-row-id row)
@@ -553,11 +578,17 @@ when the draft began."
                (loop for why in stops
                      collect (line-node model (stop-line shown why)
                                         (format nil "stop-~(~a~)" why)))
+               (loop for why in (getf shown :bars)
+                                    collect (line-node model (bar-line shown why)
+                                                       (format nil "bar-~(~a~)" why)))
                (list (and (model-exact model)
                           (ui:text (format nil "State ~a." (draft-state-text shown)) :key "exact"))
                      ;; where the person is who just asked for it
                      (and (eql id (getf conflict :draft)) (conflict-node model conflict))
-                     (draft-buttons snapshot shown)))))))
+                     (if (eql id (model-closing model))
+                         (close-question shown)
+                         (draft-buttons snapshot shown))
+                     (changeable-part model shown)))))))
 
 (defun draft-nodes (model snapshot id)
   (let ((known (assoc id (snapshot-draft-views snapshot)))
@@ -579,6 +610,9 @@ when the draft began."
                     :key "where"))
      (cond ((not (equal (model-detail model) (snapshot-detail snapshot)))
             (list (ui:text "One moment." :key "none")))
+           ((null drafted)
+            (list (ui:text (format nil "Draft ~d is not open any more, or this is not for you to read." id)
+                           :key "none")))
            (t (append (entry-nodes model entry)
                       (loop for line in (getf drafted :how)
                             for index from 0
@@ -669,10 +703,13 @@ each is to be read."
                      :key "buttons" :direction :horizontal))))
      :key "body")))
 
-(defun drafts-tab (snapshot)
+(defun drafts-tab (model snapshot)
   (ui:stack
    (list (ui:text "A draft is a copy of this space that somebody works in. Nothing of it is true here before it is accepted."
                   :key "about")
+         (if (eq t (snapshot-opening snapshot))
+             (cmd:command-button 'open-draft)
+             (line-node model (snapshot-opening snapshot) "opening" :width 60))
          (ui:table (snapshot-drafts snapshot)
                    (flet ((column (title function)
                             (canvas:column title (lambda (row)
@@ -704,7 +741,7 @@ each is to be read."
                id))
       (space:draft-not-open
        (format nil "Draft ~d is not open any more: it was decided, or thrown away." id))
-      (t (format nil "That did not work for draft ~d: ~a." id
+      (t (format nil "That did not work~@[ for draft ~d~]: ~a." id
                  (string-right-trim "." (princ-to-string (space:draft-error-reason condition))))))))
 
 (defun accept-a-draft (space member id state viewer)
@@ -789,9 +826,8 @@ SPACE-VALUE). Another conflict is given back to be shown, and nothing is done."
                                                               (draft-resource draft)))
                             (apply #'space:space-write (space:draft-space space draft) member item
                                    (read-value space item value) seen)
-                            nil)
-                          (format nil "~a changed ~a in draft ~d. The space is as it was."
-                                  member item draft))))
+                            (format nil "~a changed ~a in draft ~d. The space is as it was.~a"
+                                    member item draft (work-off space draft))))))
                  (t (setf (model-form model) (list 'write-drafted item :draft draft))
                     (refresh console model)))))
         (accept-draft

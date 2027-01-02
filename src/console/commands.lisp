@@ -203,6 +203,29 @@
   (:label "Bring up to date")
   (:groups space-console))
 
+(command:define-command open-draft
+    ((title string :min-length 1 :description "What it is for, in a few words"))
+  (:documentation "Begin a draft: a copy of the space to work in, accepted as one change or not at all")
+  (:label "Open a draft...")
+  (:groups space-console))
+
+(command:define-command ready-draft
+    ((draft integer :description "The number of the draft")
+     (note string :min-length 1 :description "What it does, and why")
+     (seen string :optional t
+                  :description "The state of it that was read, such as 41-77. Without it the draft is shown, and nothing is said"))
+  (:documentation "Say that a draft can be looked at by who may accept it")
+  (:label "Say it is ready...")
+  (:groups space-console))
+
+(command:define-command close-draft
+    ((draft integer :description "The number of the draft")
+     (seen string :optional t
+                  :description "The state of it that was read, such as 41-77. Without it the draft is shown, with what would be lost, and stays"))
+  (:documentation "Throw a draft away, with all that is in it. The space stays as it is")
+  (:label "Throw away...")
+  (:groups space-console))
+
 (command:define-command lisp-console ()
   (:documentation "Show or hide a Lisp of your own, on this space") (:label "Lisp")
   (:groups space-console) (:shortcut "Ctrl+L") (:enabled-when (policy for-people)))

@@ -701,10 +701,11 @@ is no such draft. DRAFT-READABLE-P is the same for seeing it."
   (let ((record (find id (%draft-records space) :key (lambda (record) (getf record :id)))))
     (and record (%admitted-p space id (getf record :by) member "work") t)))
 
-(defun ready-draft (space member id note)
+(defun ready-draft (space member id note &key seen)
   "Say as MEMBER that the draft ID of SPACE can be looked at. NOTE, a text, says what it
-does, and why. MEMBER has opened it or needs the action work on space/draft/<n>. The next
-work in it makes it :OPEN again. Returns its plist, as SPACE-DRAFTS does."
+does, and why. MEMBER has opened it or needs the action work on space/draft/<n>. With SEEN,
+the :SEEN of DRAFT-CHANGES, only while it is at that state: else DRAFT-CHANGED, and nothing is
+said. The next work in it makes it :OPEN again. Returns its plist, as SPACE-DRAFTS does."
   (%stay-in-draft space :work (%draft-name id))
   (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
     (%require-open space)
@@ -712,20 +713,24 @@ work in it makes it :OPEN again. Returns its plist, as SPACE-DRAFTS does."
       (%require-draft space member record :work)
       (unless (%text-p note)
         (%draft-error space id "it needs a sentence on what it does, and why"))
-      (let ((ready (%revised record :state :ready :note note
-                                    :seen (call-with-held-draft space id #'%last-work))))
-        (%call-as space :decided member
-                  (lambda () (%write-draft-record space id ready)))
-        (%shown-draft space ready)))))
+      (let ((now (call-with-held-draft space id #'%last-work)))
+        (when seen (%require-seen space id seen now))
+        (let ((ready (%revised record :state :ready :note note :seen now)))
+          (%call-as space :decided member
+                    (lambda () (%write-draft-record space id ready)))
+          (%shown-draft space ready))))))
 
-(defun close-draft (space member id)
+(defun close-draft (space member id &key seen)
   "Throw the draft ID of SPACE away as MEMBER, who has opened it or needs the action work on
-space/draft/<n>. Its record and its directory go, the history of SPACE has the line.
-Returns ID."
+space/draft/<n>. With SEEN, the :SEEN of DRAFT-CHANGES, only while it is at that state: else
+DRAFT-CHANGED, and it stays. Its record and its directory go, the history of SPACE has the
+line. Returns ID."
   (%stay-in-draft space :work (%draft-name id))
   (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
     (%require-open space)
     (%require-draft space member (%live-record space id) :work)
+    (when seen
+      (%require-seen space id seen (call-with-held-draft space id #'%last-work)))
     (%call-as space :decided member
               (lambda () (%write-draft-record space id nil)))
     (%drop-draft space id)

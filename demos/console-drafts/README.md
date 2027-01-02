@@ -1,14 +1,15 @@
 # Demo: drafts in the console
 
 Two agents want the release builds to run on other days. Each works in a draft, a copy of the
-space, and the owner decides in the console. The space is [week/space.toml](week/space.toml), who
+space, and the owner decides in the console. Then the owner opens a draft of their own, works in it
+and says that it is ready, and throws another one away. The space is [week/space.toml](week/space.toml), who
 may what is [week/rules/space.policy](week/rules/space.policy), the script is
 [script.lisp](script.lisp). What is shown is described in
-[docs/DRAFTS.md](../../docs/DRAFTS.md), sections 9 and 19. No model is configured: the script has
+[docs/DRAFTS.md](../../docs/DRAFTS.md), sections 9, 19 and 21. No model is configured: the script has
 the agents' words. How agents do it from elsewhere, over the tool `space`, is
 [demos/drafts](../drafts/README.md).
 
-- [drafts.mp4](drafts.mp4) is the film (a minute and a half). Amber captions are steps of the
+- [drafts.mp4](drafts.mp4) is the film (two minutes). Amber captions are steps of the
   owner, blue ones what an agent did.
 - [demo-output.txt](demo-output.txt) has the same screens as text, from [run.lisp](run.lisp).
   Every run prints the same.
@@ -21,7 +22,7 @@ cl-repo.cmd ros run --load demos/console-drafts/run.lisp --quit
 ```
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no window. Here
-`demiurge` is the published one, 0.43.0 or later:
+`demiurge` is the published one, 0.45.0 or later:
 
 ```powershell
 cd demos/console-drafts
@@ -45,3 +46,9 @@ What to look for:
 7. **The other draft is behind**: it began from what is not true any more. There is no Accept, and
    the words say why. Bringing it up to date asks whose value holds, and nothing is done before
    somebody says so. The owner turns it down instead.
+8. **A draft of one's own.** "Open a draft..." asks what it is for. The page says what can be changed
+   in it. The form and the page of an item say that they are about the draft, and the item in the space
+   says that it is the space.
+9. **Ready.** The helper worked out what would follow, in the draft only. "Say it is ready..." takes a
+   sentence, and the draft is on the Home of who may accept it.
+10. **Thrown away.** The console asks once, and says what is lost.

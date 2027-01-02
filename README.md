@@ -224,8 +224,8 @@ update, or turns it down with a reason. When the space moved meanwhile it is ref
 sentence on what should be different. An expert that asks a model runs in a draft only when
 `open-draft` names it (`:experts`), and what it answered there is not asked again. Agents do
 all of it over the tool `space`; demo with two agents: [demos/drafts](demos/drafts/README.md).
-A person looks at a draft in the console, and accepts it, sends it back or turns it down; demo
-with a film: [demos/console-drafts](demos/console-drafts/README.md). Design and what is built:
+A person looks at a draft in the console, and accepts it, sends it back or turns it down. They open
+one there too, work in it, say that it is ready, or throw it away; demo with a film: [demos/console-drafts](demos/console-drafts/README.md). Design and what is built:
 [docs/DRAFTS.md](docs/DRAFTS.md).
 
 ```lisp
