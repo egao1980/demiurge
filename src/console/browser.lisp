@@ -14,15 +14,18 @@
 
 (defun show (program close options)
   "Run PROGRAM in a page until its window is closed, then call CLOSE."
-  (destructuring-bind (&key (open t) (port 0) (agent-access :none) &allow-other-keys) options
+  (destructuring-bind (&key (mode :browser) (open t) (port 0) (agent-access :none)
+                       &allow-other-keys)
+      options
     (when (typep program 'console:console)
       (setf (console:console-in-page-p program) t))
     (unwind-protect
          (apply #'ui:run-ui program
-                :backend (webview:make-webview-backend :mode :browser :open open :port port)
+                :backend (webview:make-webview-backend :mode mode :open open :port port)
                 :agent-access agent-access
                 (loop for (key value) on options by #'cddr
-                      unless (member key '(:open :port :agent-access)) append (list key value)))
+                      unless (member key '(:mode :open :port :agent-access))
+                        append (list key value)))
       (when close (funcall close)))))
 
 (defun run-web-console (space member &rest options)
@@ -33,6 +36,7 @@ OPTIONS are those of ui-protocol:run-ui, and
 OPEN: true opens the browser; NIL opens nothing; a function is called once with the address
 instead. The address lets one browser in, once: it is a secret.
 PORT: of 127.0.0.1, 0 for a free one.
+MODE: :BROWSER, or :HELPER for a window of its own, which demiurge/console/window opens.
 
 No agent may look at it unless :AGENT-ACCESS says so, and it has no Lisp console."
   (let ((console (console:make-console space member)))

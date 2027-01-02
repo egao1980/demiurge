@@ -16,7 +16,7 @@ All systems have one version, 0.48.0.
 | `demiurge/collab`, `demiurge/collab-server` | The tool `collab` on a space, and the program that serves it |
 | `demiurge/images` | Lisp images beside the instance, started for a space: a person's REPL, a worker ([docs/IMAGES.md](docs/IMAGES.md)) |
 | `demiurge/client` | A served space from another image, as one of its members. Loads nothing else of demiurge |
-| `demiurge/console`, `/console/terminal`, `/console/web`, `/console/wire` | The console of a space, in this terminal, in a browser and over `ui-wire`, with a Lisp of one's own ([demo](demos/lisp-console/README.md)) |
+| `demiurge/console`, `/console/terminal`, `/console/web`, `/console/window`, `/console/wire` | The console of a space, in this terminal, in a browser, in a window and over `ui-wire`, with a Lisp of one's own ([demo](demos/lisp-console/README.md)) |
 | `demiurge/ingest` | Durable file / IMAP / object-store ingest |
 | `demiurge/workflows` | Durable project workflows + deep-research fan-out |
 | `demiurge/bundle` | Expert-bundle pack / hash-verified install / rollback (local OCI layout), `expert.toml` |

@@ -436,6 +436,17 @@
   :pathname "src/console"
   :components ((:file "browser")))
 
+(defsystem "demiurge/console/window"
+  :version "0.48.0"
+  :description "The console of a space in a window with the web engine of the system"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  ;; the one system of the console with a native library
+  :depends-on ("demiurge/console/web"
+               "ui-backend-webview/window")
+  :pathname "src/console"
+  :components ((:file "window")))
+
 (defsystem "demiurge/console/wire"
   :version "0.48.0"
   :description "The apps of served spaces over ui-wire and in a browser: one run for each member, whom the server decides"
@@ -810,6 +821,27 @@
                (:file "assistant-test")
                (:file "draft-test")
                (:file "draft-work-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/console/window/tests"
+  :description "Tests of the console in a window. They open one, so they are no part of the other suites"
+  :depends-on ("demiurge/console/window"
+               "demiurge/space"
+               "blackboard-protocol"
+               "ui-protocol"
+               (:version "image-protocol" "0.4.0")
+               "bordeaux-threads"
+               "event-backend-libuv"
+               "sql-backend-sqlite3"
+               "crypto-backend-ironclad"
+               "json-backend-jzon"
+               "toml-backend-tomlet"
+               (:version "rove" "0.15.1")
+               (:version "rove-fixtures" "0.1.2"))
+  :pathname "tests/console"
+  :components ((:file "window-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
