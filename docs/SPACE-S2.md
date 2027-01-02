@@ -48,6 +48,7 @@ in one only. Values are the text of one S-expression. Keys are in lower case.
 | `update` | `changes`, `workspace` | `ok`: all of them or none |
 | `history` | `key` or `keys`, `limit` | the newest `events`, oldest first |
 | `watch` | `after`, `key` or `keys`, `timeout` | `events` and the next `cursor`; waits until there is one |
+| `draft` | `do`, `draft` and more | a [draft](DRAFTS.md#17-as-built-163-0400), since 0.40.0 |
 | `fork` | | the name of a new `workspace` |
 | `merge` | `workspace`, `strategy` | `ok`; the workspace is gone |
 | `discard` | `workspace` | `ok` |
@@ -68,6 +69,12 @@ in one only. Values are the text of one S-expression. Keys are in lower case.
 - A refusal is a tool error with `refused`, the operations, and `reason`, the
   text of `policy-explain`. That text names the rule that decided, so a rule name
   or its feedback is no place for a secret.
+- `list`, `read`, `write`, `remove`, `update`, `history` and `ask` take the argument `draft`, the
+  number of a draft, and are then done in it. Every other op refuses it.
+- `fork`, `merge` and `discard` are on their way out: use a draft. They stay for at least one
+  release beside it.
+- What a checker found is told to who may read all that the checker reads, since 0.40.0. The
+  others are told which checker it was.
 - A workspace belongs to who made it. It ends with its server, with `merge`, or
   with `discard`. `merge` passes the gate for every section it changes.
 - `ask` writes the prompt as you, lets the experts work and reads the answer as
@@ -148,6 +155,7 @@ the tool asks the gate itself.
 
 - `list`, `history`, `watch`, `resources/list`, the notifications and the open
   approvals leave out what the member may not read.
+- A draft the member may not read is answered as a number that never was, in every op.
 - The refusal of a section does not say whether it exists. A merge that is refused
   names only sections the member may read.
 - `space/authors` names every section that was written, so no member reads it.

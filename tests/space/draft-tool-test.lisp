@@ -77,7 +77,7 @@ limit; secrets/* is for the owner, and the checker of s5f/memo reads some of it.
                                                        (declare (ignorable ,space))
                                                        ,@body)))
 
-(defun told (service token &rest call)
+(defun told-over-http (service token &rest call)
   "All the client sees of an answer over HTTP. Second value: is it an error? An argument that
 does not fit the schema of the tool is one of the protocol."
   (handler-case
@@ -106,7 +106,7 @@ does not fit the schema of the tool is one of the protocol."
 (defun refused-over-http (space service token &rest call)
   "What the client is told, when it is an error and nothing was written in SPACE; else NIL."
   (let ((before (everything space)))
-    (multiple-value-bind (text error-p) (apply #'told service token call)
+    (multiple-value-bind (text error-p) (apply #'told-over-http service token call)
       (and error-p (equalp before (everything space)) text))))
 
 ;;; Who accepts
@@ -121,7 +121,7 @@ does not fit the schema of the tool is one of the protocol."
           (let ((text (refused-over-http s service nil "op" "draft" "do" do "draft" id "seen" seen
                                                        "reason" "no")))
             (ok (and text (search "authenticate" text)) do)
-            (ok (equal text (told service nil "op" "draft" "do" do "draft" 7 "seen" seen
+            (ok (equal text (told-over-http service nil "op" "draft" "do" do "draft" 7 "seen" seen
                                               "reason" "no"))
                 "the same for a draft that never was"))))
       (ok (equal "as it was" (space:space-read s "owner" :plan)))
@@ -205,7 +205,7 @@ does not fit the schema of the tool is one of the protocol."
       (flet ((answer (call id)
                ;; the text with N for the number, and how often the gate was asked
                (setf *gate-questions* 0)
-               (let ((text (apply #'told service "token-outsider" "op" (first call) "draft" id
+               (let ((text (apply #'told-over-http service "token-outsider" "op" (first call) "draft" id
                                   (sublis (list (cons :changes (list (change "write" "plan" "1")))
                                                 (cons :choices (mcp:json-object "plan" "mine")))
                                           (rest call)))))
@@ -263,16 +263,16 @@ does not fit the schema of the tool is one of the protocol."
                                                                          "draft" id "choices"
                                                                          (mcp:json-object "plan" "draft")))))
       (testing "the lists"
-        (ok (says-no-secret-p (told service "token-codex" "op" "list" "draft" id)))
-        (ok (says-no-secret-p (told service "token-codex" "op" "history" "draft" id)))
-        (ok (says-no-secret-p (told service "token-codex" "op" "read" "draft" id "key" "space/manifest")))
+        (ok (says-no-secret-p (told-over-http service "token-codex" "op" "list" "draft" id)))
+        (ok (says-no-secret-p (told-over-http service "token-codex" "op" "history" "draft" id)))
+        (ok (says-no-secret-p (told-over-http service "token-codex" "op" "read" "draft" id "key" "space/manifest")))
         (ok (refused-over-http s service "token-codex" "op" "read" "draft" id "key" "space/base")))
       (testing "what was decided"
         (let ((content (draft-do service "token-codex" "reject" "draft" id "reason" "Not all of it is shown.")))
           (ok (equal "rejected" (gethash "state" content)))
           (ok (eql 1 (gethash "hidden" content)))
           (ok (says-no-secret-p (json-protocol:encode content))))
-        (ok (says-no-secret-p (told service "token-codex" "op" "draft" "do" "show" "draft" id)))))))
+        (ok (says-no-secret-p (told-over-http service "token-codex" "op" "draft" "do" "show" "draft" id)))))))
 
 (deftest a-checker-does-not-say-what-it-read-where-one-may-not-read
   ;; the checker of s5f/memo reads secrets/limit and has it in its counterexample
@@ -286,23 +286,23 @@ does not fit the schema of the tool is one of the protocol."
         (ok (write-in-draft service "token-win" id "s5f/memo" "\"fine\""))
         ;; now the checker thinks otherwise
         (space:space-write s "owner" :secrets/limit "hunter5")
-        (let ((text (told service "token-codex" "op" "draft" "do" "refresh" "draft" id)))
+        (let ((text (told-over-http service "token-codex" "op" "draft" "do" "refresh" "draft" id)))
           (ok (kept-back-p text) "when it is brought up to date")
           (ok (search "\"refused\"" text)))
         (ok (kept-back-p (refused-over-http s service "token-codex" "op" "draft" "do" "accept"
                                                                     "draft" id "seen"
                                                                     (seen-over-http service "token-codex" id)))
             "when it is accepted")
-        (ok (search "hunter5" (told service "token-owner" "op" "draft" "do" "accept" "draft" id
+        (ok (search "hunter5" (told-over-http service "token-owner" "op" "draft" "do" "accept" "draft" id
                                                           "seen" (seen-over-http service "token-owner" id)))
             "who may read it is told"))
-      (ok (kept-back-p (told service "token-win" "op" "write" "key" "s5f/memo" "value" "\"x\""))
+      (ok (kept-back-p (told-over-http service "token-win" "op" "write" "key" "s5f/memo" "value" "\"x\""))
           "on a write in the space"))))
 
 ;;; A refused effect
 
 (defvar *served* nil "The space whose expert calls a tool.")
-(defvar *ran* 0 "How often the tool of that expert ran.")
+(defvar *tool-runs* 0 "How often the tool of that expert ran.")
 
 (defun calling-function (tasks)
   "An expert's function that files each list of tasks with a tool."
@@ -312,7 +312,7 @@ does not fit the schema of the tool is one of the protocol."
                                  (list :name (format nil "~{~a~^ ~}" tasks))
                                  (lambda (&rest arguments)
                                    (declare (ignore arguments))
-                                   (incf *ran*)
+                                   (incf *tool-runs*)
                                    "filed")
                                  :effects :writes)
         (space:space-forbidden () "not filed"))
@@ -323,14 +323,14 @@ does not fit the schema of the tool is one of the protocol."
   (with-draft-service (s service :entries ((section-entry "filed")
                                            (function-entry "filer" "d3-calling" '("collab/tasks") "filed")))
     (let ((id (open-over-http service "token-win")))
-      (setf *served* s *ran* 0)
+      (setf *served* s *tool-runs* 0)
       (unwind-protect
            (progn
              (ok (write-in-draft service "token-win" id "collab/tasks" "(\"c\")"))
              (ok (equal "\"not filed\"" (gethash "value" (call-over-http service "token-win" "op" "read"
                                                                      "draft" id "key" "filed")))
                  "the expert has run when the write is answered")
-             (ok (= 0 *ran*))
+             (ok (= 0 *tool-runs*))
              (flet ((calls (token)
                       (gethash "intended" (draft-do service token "show" "draft" id))))
                (ok (equal '(("lisp-dev/lookup-symbol" "filer"))
@@ -346,7 +346,7 @@ does not fit the schema of the tool is one of the protocol."
                                                               "seen" (seen-over-http service "token-codex" id))))
                  (ok (equal "accepted" (gethash "state" content)))
                  (ok (= 1 (length (gethash "intended" content)))))
-               (ok (= 0 *ran*))))
+               (ok (= 0 *tool-runs*))))
         (setf *served* nil)))))
 
 (deftest an-expert-that-asks-a-model-is-not-asked-in-a-draft
@@ -470,7 +470,7 @@ does not fit the schema of the tool is one of the protocol."
       (let ((content (draft-do service "token-codex" "return" "draft" id "reason" "Say why.")))
         (ok (equal "open" (gethash "state" content)))
         (ok (search "Say why." (json-protocol:encode (gethash "askedFor" content)))))
-      (ok (search "Say why." (told service "token-win" "op" "draft" "do" "show" "draft" id)))
+      (ok (search "Say why." (told-over-http service "token-win" "op" "draft" "do" "show" "draft" id)))
       (let ((content (draft-do service "token-codex" "reject" "draft" id "reason" "No.")))
         (ok (equal '("rejected" "No." "codex")
                    (list (gethash "state" content) (gethash "reason" content)
@@ -521,9 +521,9 @@ does not fit the schema of the tool is one of the protocol."
     (let ((id (open-over-http service "token-win")))
       (ok (eq t (gethash "ok" (draft-do service "token-win" "close" "draft" id))))
       (ok (null (space:space-drafts s)))
-      (ok (equal (told service "token-win" "op" "draft" "do" "show" "draft" id)
+      (ok (equal (told-over-http service "token-win" "op" "draft" "do" "show" "draft" id)
                  (substitute (digit-char id) #\7
-                             (told service "token-win" "op" "draft" "do" "show" "draft" 7)))))))
+                             (told-over-http service "token-win" "op" "draft" "do" "show" "draft" 7)))))))
 
 (deftest a-draft-is-a-remote-board
   (with-draft-service (s service)

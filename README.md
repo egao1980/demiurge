@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.39.0.
+All systems have one version, 0.40.0.
 
 | System | Role |
 |--------|------|
@@ -149,7 +149,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.39.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.40.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -221,7 +221,8 @@ effect or does not say that it has none. `space:draft-changes` is the difference
 calls that did not run. Somebody else, or a person, accepts what they saw of it, as one
 update, or turns it down with a reason. When the space moved meanwhile it is refused, and
 `space:refresh-draft` brings it up to date, and `space:return-draft` sends it back with a
-sentence on what should be different. Design and what is built:
+sentence on what should be different. Agents do all of it over the tool `space`; demo with two
+agents: [demos/drafts](demos/drafts/README.md). Design and what is built:
 [docs/DRAFTS.md](docs/DRAFTS.md).
 
 ```lisp
@@ -234,7 +235,7 @@ sentence on what should be different. Design and what is built:
 ```
 
 `demiurge/serve` **serves** open spaces over HTTP or stdio: the MCP tool `space`
-(read, write, update, watch, history, fork, merge, approvals, answer, ask, lessons) and
+(read, write, update, watch, history, drafts, fork, merge, approvals, answer, ask, lessons) and
 the sections as MCP resources. A bearer token decides which member asks; without
 tokens only loopback is served. A request the policy asks about waits for a
 person. Slice S2: [docs/SPACE-S2.md](docs/SPACE-S2.md), demo:

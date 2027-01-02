@@ -1,6 +1,6 @@
 # Drafts: a sandboxed copy of a space, accepted as one update
 
-**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, and accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7; what came out otherwise is in sections 15 and 16. The tool, the console and agent experts are not. Part of [SPACES.md](SPACES.md).
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, and accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, and the tool `space` (#163, 0.40.0), section 9; what came out otherwise is in sections 15 to 17. The console and agent experts are not. Part of [SPACES.md](SPACES.md).
 
 A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
 
@@ -310,7 +310,7 @@ Each is a queue item; the queue ranks them.
 | #160, done in 0.36.0 | a result of an impasse does not overwrite what changed meanwhile (a defect found here). For #162: `%behind-p`, `%settle-behind`, `result-behind` in `src/space/impasses.lisp` ([S5e](SPACE-S5E.md)) | |
 | #161, done in 0.35.0 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
 | #162, done in 0.38.0 | accepting, turning down, refreshing; the shared commit | #160, #161 |
-| #163 | over the tool `space`, with a demo | #162 |
+| #163, done in 0.40.0 | over the tool `space`, with a [demo](../demos/drafts/README.md) | #162 |
 | #164 | in the console, with a film | #162, #127 |
 | #100 | an impasse is worked in a draft | #162 |
 | #165 | agent experts in a draft; a lesson in force in one; a draft turned down as a case | #162 |
@@ -487,3 +487,70 @@ another change beside it the reference would have been accepted.
 
 **Locks.** The space first, then the draft. Checkers and merge rules run with no lock held. Two
 who accept at once: one wins, the other gets `draft-not-open`.
+
+---
+
+## 17. As built (#163, 0.40.0)
+
+`src/serve/space-drafts.lisp`. Tests, over HTTP: `tests/space/draft-tool-test.lisp`. Demo, also of
+#161 and #162: [demos/drafts](../demos/drafts/README.md).
+
+`list`, `read`, `write`, `remove`, `update`, `history` and `ask` take `draft`, a number. The op
+`draft` has `do`:
+
+| `do` | Arguments | Answer |
+|---|---|---|
+| `open` | `title` | the draft: `draft` (its number), `title`, `by`, `state` |
+| `list` | `state` | `drafts`: those you may see |
+| `show` | `draft` | what it would change: `changes`, `follows`, `hidden`, `moved`, `behind`, `hiddenBehind`, `intended`, and `seen`. Of a decided one the record |
+| `ready` | `draft`, `note` | the draft |
+| `refresh` | `draft`, `choices` | as `show`, and `refused`: what the checkers do not accept as things are now |
+| `accept` | `draft`, `seen` | the record |
+| `reject` | `draft`, `reason` | the record |
+| `return` | `draft`, `reason` | the draft: open again, with `askedFor` |
+| `close` | `draft` | `ok` |
+
+```json
+{"op": "write", "draft": 3, "key": "plan", "value": "\"Ship S2 too.\""}
+{"op": "draft", "do": "refresh", "draft": 3, "choices": {"plan": "draft", "note": {"value": "\"Both.\""}}}
+{"op": "draft", "do": "accept", "draft": 3, "seen": 41}
+```
+
+**Who**
+
+- The member is who the token says. Without tokens, and over stdio, nobody accepts, turns down or
+  sends back: that is said before anything is looked up.
+- A draft is there for who opened it and for whom the policy permits `read` on
+  `space/draft/<n>`, without asking. For everybody else each op, and the argument `draft`,
+  answers as for a number that never was, decided and closed drafts too, and the gate is asked
+  the same questions.
+- The section `space/draft` is the list of the open numbers, and a section like others. Who should
+  not know that there are drafts gets no `read` on it either: `:resource "space/draft*"`.
+- `draft-readable-p` and `(space-drafts space :member m)` are the same question in Lisp.
+
+**What is told**
+
+- `seen` is needed to accept. When the draft is at another state the answer says so, and not
+  which number it has now: with that one could accept without a look.
+- A checker can say in its counterexample what it read. It is told to who may read all that the
+  checker watches (`checker-readable-p`); the others are told which checker it was. So also on a
+  write in the space. A checker that reads something it does not declare is not covered.
+- A value with no text as an S-expression is `valueNotShown`, or `wasNotShown`.
+
+**What is done**
+
+- An op that takes no `draft` refuses it. Done in the space instead, it would be the opposite of
+  what was asked.
+- A draft has no scheduler. Its experts run when it is opened and after each write, before that is
+  answered, for at most a minute; then the answer has `"experts": "still at work"`.
+- `ask` in a draft is refused by `not-in-a-draft`, until an expert that asks a model can be named
+  for one (#165).
+- A refresh is all or nothing in its choices: a conflict without a choice is the answer
+  (`conflict`, with both values), and nothing is done. For this `refresh-draft` writes what
+  `use-value` gives only after every conflict is decided; in 0.38.0 it wrote each at once. A
+  choice for a section with no conflict is in `unused`.
+- A draft can be the board of another image: `make-remote-blackboard` with `"draft"` among its
+  arguments.
+
+**Open questions of section 13**: as recommended. `fork`, `merge` and `discard` stay beside drafts
+for now, and their description says that they are on their way out.
