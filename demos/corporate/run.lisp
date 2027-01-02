@@ -117,28 +117,22 @@ transports = [\"http\"]
   (format nil "~(~36r~)" (random (expt 36 48) (make-random-state t)))
   "Made for this run.")
 
-(defun corporate-config ()
+(defun corporate-config (&key (grants "reader = [\"lookup-symbol\", \"search-corpus\"]") more)
   (demiurge:load-demiurge-config
    :env nil
    :path (write-toml "corporate.toml" "[corporate]
 tenant.id = \"acme\"
-
+~@[~a~%~]
 [corporate.oidc]
 issuer = \"https://idp.example\"
 client-id = \"app\"
 
-[corporate.ldap]
-base-dn = \"dc=example,dc=com\"
-
-[corporate.ldap.group-role-map]
-\"cn=readers,ou=groups,dc=example,dc=com\" = \"reader\"
-
 [corporate.role-grants]
-reader = [\"lookup-symbol\", \"search-corpus\"]
+~a
 
 [corporate.session]
 secret = \"~a\"
-" *session-secret*)))
+" more grants *session-secret*)))
 
 (defun ask-for-it-too-early ()
   (heading 3 "The corporate profile without its system: a condition, not a weaker profile")
@@ -175,7 +169,7 @@ kind = \"corporate\"
                              (demiurge:invoke-retry condition)))))
                     (make-profile config))))
     (say "=> a ~(~a~), tenant ~a" (type-of profile) (demiurge:profile-tenant profile))
-    (say "a weak session secret, as before:")
+    (say "a weak session secret:")
     (handler-case (make-profile config :session-secret "changeme")
       (demiurge:weak-session-secret (condition)
         (say "  ~a" condition)))))
@@ -225,6 +219,27 @@ dsn = \"postgres://demiurge:a-password@127.0.0.1:1/demiurge\""))
     (demiurge:corporate-configuration-error (condition)
       (say "  ~a" condition))))
 
+(defun refuse-it-in-lisp-too ()
+  (say "make-corporate-profile in Lisp has the same rules:")
+  (flet ((try (what config &rest more)
+           (say "  ~a" what)
+           (setf demiurge:*demiurge-config* nil)
+           (handler-case
+               (let ((profile (apply #'make-profile config more)))
+                 (say "    => a ~(~a~), grants ~{~(~s~)~^, ~}" (type-of profile)
+                      (demiurge:profile-role-grants profile)))
+             (demiurge:corporate-configuration-error (condition)
+               (say "    ~a" condition)))))
+    (try "no role grants" (corporate-config :grants ""))
+    (try "every tool for the role admin, said by name"
+         (corporate-config :grants "") :role-grants '(("admin" . :all)))
+    (try "a directory by its address"
+         (corporate-config :more "ldap.url = \"ldap://127.0.0.1:389\"
+ldap.group-role-map = { readers = \"reader\" }"))
+    (try "a database that does not answer"
+         (corporate-config
+          :more "postgres.dsn = \"postgres://demiurge:a-password@127.0.0.1:1/demiurge\""))))
+
 (heading 0 "Loaded: demiurge/cli. Not loaded: demiurge/corporate")
 (serve-as-the-file-says)
 (refuse-what-nothing-does)
@@ -232,6 +247,8 @@ dsn = \"postgres://demiurge:a-password@127.0.0.1:1/demiurge\""))
 (load-it-and-retry)
 
 (refuse-what-the-file-cannot-give)
+
+(refuse-it-in-lisp-too)
 
 ;;; login.lisp names packages of the system just loaded, so it is read only now.
 (load (merge-pathnames "login.lisp" *load-truename*))

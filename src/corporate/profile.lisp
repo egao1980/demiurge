@@ -158,22 +158,18 @@
             (format nil "cn=~a" subject)))))
 
 (defun resolve-principal-roles (profile subject &optional claims)
-  (or (let ((dir (corporate-profile-ldap-directory profile)))
-        (when dir
-          (let* ((dn (%principal-dn profile subject))
-                 (base (and (profile-config profile)
-                            (demiurge-config-corporate-ldap-base-dn
-                             (profile-config profile))))
-                 (groups (ldap-groups-for-dn dir dn :base-dn base)))
-            (map-groups-to-roles groups
-                                 (or (corporate-profile-group-role-map profile)
-                                     (and (profile-config profile)
-                                          (demiurge-config-corporate-ldap-group-role-map
-                                           (profile-config profile))))))))
-      (let ((raw (and claims
-                      (or (cdr (assoc "roles" claims :test #'string=))
-                          (cdr (assoc "groups" claims :test #'string=))))))
-        (as-string-list raw))))
+  "The roles of SUBJECT. A directory is the authority: whom it gives no role has
+none, whatever the token claims. Without one, the roles or groups of CLAIMS."
+  (let ((dir (corporate-profile-ldap-directory profile))
+        (cfg (profile-config profile)))
+    (if dir
+        (map-groups-to-roles
+         (ldap-groups-for-dn dir (%principal-dn profile subject)
+                             :base-dn (and cfg (demiurge-config-corporate-ldap-base-dn cfg)))
+         (or (corporate-profile-group-role-map profile)
+             (and cfg (demiurge-config-corporate-ldap-group-role-map cfg))))
+        (as-string-list (or (cdr (assoc "roles" claims :test #'string=))
+                            (cdr (assoc "groups" claims :test #'string=)))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Postgres DSN + SKIP LOCKED claim
@@ -303,30 +299,41 @@
       dir)))
 
 (defun %open-corporate-connection (cfg)
-  "The Postgres connection of CFG, or NIL: no DSN, or nothing answers there."
-  (let ((dsn (and cfg (demiurge-config-corporate-postgres-dsn cfg))))
-    (and dsn (%open-postgres-connection dsn))))
+  "A Postgres connection of CFG, or NIL when it names no database. Signals
+CORPORATE-CONFIGURATION-ERROR when nothing answers there."
+  (let ((dsn (demiurge-config-corporate-postgres-dsn cfg)))
+    (when dsn
+      (or (%open-postgres-connection dsn)
+          ;; The reason is left out: it may repeat the DSN, and that a password.
+          (%refuse-configuration
+           '("corporate.postgres.dsn")
+           "no connection to the database of corporate.postgres.dsn: start it or ~
+                            correct the DSN, or leave it out to keep the data in SQLite files")))))
 
-(defun %open-corporate-session-store (cfg root)
-  (let ((conn (%open-corporate-connection cfg)))
-    (if conn
-        (csql:make-sql-session-store :connection conn)
-        (open-sqlite-session-store (merge-pathnames "sessions.sqlite" root)))))
+(defun %open-corporate-session-store (conn root)
+  "In the database of CONN, or without one in a SQLite file under ROOT."
+  (if conn
+      (csql:make-sql-session-store :connection conn)
+      (open-sqlite-session-store (merge-pathnames "sessions.sqlite" root))))
 
-(defun %open-corporate-journal (cfg root)
-  (let ((conn (%open-corporate-connection cfg)))
-    (if conn
-        (tbsql:make-sql-task-journal :connection conn :ensure-schema t)
-        (open-sqlite-journal (merge-pathnames "journal.sqlite" root)))))
+(defun %open-corporate-journal (conn root)
+  (if conn
+      (tbsql:make-sql-task-journal :connection conn :ensure-schema t)
+      (open-sqlite-journal (merge-pathnames "journal.sqlite" root))))
 
-(defun %open-corporate-rag (cfg root)
-  (let* ((conn (%open-corporate-connection cfg))
-         (pg (and conn
-                  (ignore-errors
-                    (rag-backend-pgvector:make-pgvector-store :connection conn)))))
-    (if pg
-        (rag-backend-hybrid:make-hybrid-store :vector-store pg)
-        (open-sqlite-rag-store (merge-pathnames "rag.sqlite" root)))))
+(defun %open-corporate-rag (conn root)
+  (if conn
+      (rag-backend-hybrid:make-hybrid-store
+       :vector-store
+       (handler-case (rag-backend-pgvector:make-pgvector-store :connection conn)
+         (error ()
+           (%refuse-configuration
+            '("corporate.postgres.dsn")
+            "no vector store in the database of corporate.postgres.dsn: it needs ~
+                             the extension pgvector (CREATE EXTENSION vector) and a user who ~
+                             may use it; or give a vector store to make-corporate-profile ~
+                             as :rag-store"))))
+      (open-sqlite-rag-store (merge-pathnames "rag.sqlite" root))))
 
 (defconstant +min-session-secret-length+ 32
   "HS256 session secrets must be at least 256 bits (32 octets).")
@@ -425,24 +432,27 @@ beside it, makes a profile that lets somebody in and restricts what they call."
                              (demiurge-config-corporate-ldap-group-role-map cfg)))
          (ldap (or url directory group-role-map
                    (demiurge-config-corporate-ldap-base-dn cfg)))
-         (missing
+         (missing ; (key . how to give it in Lisp)
            (append
             (unless (demiurge-config-corporate-oidc-issuer cfg)
-              '("corporate.oidc.issuer"))
+              '(("corporate.oidc.issuer")))
             (unless (demiurge-config-corporate-oidc-client-id cfg)
-              '("corporate.oidc.client-id"))
+              '(("corporate.oidc.client-id")))
             (when (and ldap (not (or url directory)))
-              '("corporate.ldap.url"))
+              '(("corporate.ldap.url" . ":ldap-directory")))
             (when (and ldap (not group-role-map))
-              '("corporate.ldap.group-role-map"))
+              '(("corporate.ldap.group-role-map" . ":group-role-map")))
             ;; without grants every role could call everything
             (unless (or role-grants (demiurge-config-corporate-role-grants cfg))
-              '("corporate.role-grants")))))
+              '(("corporate.role-grants"
+                 . ":role-grants, role -> operations, :all for every one"))))))
     (when missing
-      (%refuse-configuration missing "~{~a~^, ~} ~:[is~;are~] missing in expert.toml ~
+      (%refuse-configuration (mapcar #'car missing)
+                             "~:{~a~@[ (in Lisp also ~a)~]~:^, ~} ~:[is~;are~] missing in expert.toml ~
                                   ([profile.corporate]), in the loaded configuration ~
                                   and in the environment (DEMIURGE_CORPORATE__...)"
-                             missing (rest missing)))
+                             (loop for (key . in-lisp) in missing collect (list key in-lisp))
+                             (rest missing)))
     (when (and url (not directory))
       (%refuse-configuration
        '("corporate.ldap.url")
@@ -462,100 +472,104 @@ beside it, makes a profile that lets somebody in and restricts what they call."
                                   session-audience previous-secret previous-kid
                                   insecure-local-p
                                   ldap-directory group-role-map role-grants
-                                  (force-recording nil)
-                                  as-configured)
-  "Postgres sessions/journal/pgvector when DSN present; else sqlite/memory.
+                                  (force-recording nil))
+  "Sessions, journal and pgvector in Postgres when CONFIG has a DSN; else in SQLite
+   files. A store given is used instead.
    Applies corporate observability (FORCE-RECORDING for tests).
    SESSION-SECRET must be a strong external value (arg / config / env).
-   AS-CONFIGURED holds the profile to CONFIG: what is missing there or cannot be
-   done is a CORPORATE-CONFIGURATION-ERROR, and with a tenant in it nobody of
-   another tenant is let in."
-  (let* ((cfg (let ((cfg (or config (current-demiurge-config))))
-                (if as-configured
-                    (%check-configuration cfg :directory ldap-directory
-                                              :group-role-map group-role-map
-                                              :role-grants role-grants)
-                    cfg)))
+   What is missing in CONFIG and the arguments, or cannot be done, is a
+   CORPORATE-CONFIGURATION-ERROR. With a tenant named, by TENANT or CONFIG, nobody
+   of another tenant or of none is let in."
+  (let* ((cfg (%check-configuration config :directory ldap-directory
+                                           :group-role-map group-role-map
+                                           :role-grants role-grants))
          (root (uiop:ensure-directory-pathname
                 (or data-dir (default-data-dir cfg))))
-         (tenant (or tenant
-                     (demiurge-config-corporate-tenant-id cfg)
-                     "default"))
+         (named-tenant (or tenant (demiurge-config-corporate-tenant-id cfg)))
+         (tenant (or named-tenant "default"))
          (*tenant* tenant)
          (secret (assert-strong-session-secret
                   (resolve-session-secret cfg session-secret)))
          (kid (or session-kid
-                  (and cfg (demiurge-config-corporate-session-kid cfg))
+                  (demiurge-config-corporate-session-kid cfg)
                   +default-session-kid+))
          (prev-secret (or previous-secret
-                          (and cfg (demiurge-config-corporate-session-previous-secret cfg))))
+                          (demiurge-config-corporate-session-previous-secret cfg)))
          (prev-kid (or previous-kid
-                       (and cfg (demiurge-config-corporate-session-previous-kid cfg))
+                       (demiurge-config-corporate-session-previous-kid cfg)
                        "k0"))
          (keys (or session-keys
                    (%session-keys-from kid secret prev-kid prev-secret nil)))
          (issuer (or session-issuer
-                     (and cfg (demiurge-config-corporate-session-issuer cfg))
+                     (demiurge-config-corporate-session-issuer cfg)
                      +default-session-issuer+))
          (audience (or session-audience
-                       (and cfg (demiurge-config-corporate-session-audience cfg))
+                       (demiurge-config-corporate-session-audience cfg)
                        +default-session-audience+))
-         (insecure (if insecure-local-p
-                       t
-                       (and cfg (demiurge-config-corporate-insecure-local cfg))))
-         (conn (%open-corporate-connection cfg)))
-    (when (and as-configured (not conn) (demiurge-config-corporate-postgres-dsn cfg))
-      ;; The reason is left out: it may repeat the DSN, and that a password.
-      (%refuse-configuration '("corporate.postgres.dsn")
-                             "no connection to the database of corporate.postgres.dsn"))
-    (ensure-directories-exist root)
-    (obs:apply-corporate-observability
-     :endpoint (and cfg (demiurge-config-corporate-otlp-endpoint cfg))
-     :force-recording force-recording)
-    (let* ((migrate (%tenant-migrations conn tenant))
-           (sessions (or session-store (%open-corporate-session-store cfg root)))
-           (journal (or journal (%open-corporate-journal cfg root)))
-           (rag (or rag-store (%open-corporate-rag cfg root))))
-      (make-instance 'corporate-profile
-                     :kind :corporate
-                     :data-dir (namestring root)
-                     :config cfg
-                     :tenant tenant
-                     :one-tenant-p
-                     (and as-configured (demiurge-config-corporate-tenant-id cfg) t)
-                     :session-store sessions
-                     :journal journal
-                     :chunker (or chunker
-                                  (rag-backend-text:make-recursive-character-chunker
-                                   :size 1000 :overlap 200))
-                     :rag-store rag
-                     :llm-catalog (or llm-catalog (build-llm-catalog cfg))
-                     :default-model (or default-model
-                                        (demiurge-config-llm-default-model cfg))
-                     :skill-store skill-store
-                     :require-hitl-p require-hitl-p
-                     :oidc-discovery oidc-discovery
-                     :oidc-jwks oidc-jwks
-                     :oidc-http oidc-http
-                     :oidc-key oidc-key
-                     :oidc-algorithms (or oidc-algorithms '("RS256"))
-                     :oidc-login-ttl
-                     oidc-login-ttl
-                     :token-exchange token-exchange
-                     :session-secret secret
-                     :session-kid kid
-                     :session-keys keys
-                     :session-issuer issuer
-                     :session-audience audience
-                     :insecure-local-p (and insecure t)
-                     :ldap-directory ldap-directory
-                     :group-role-map (or group-role-map
-                                         (demiurge-config-corporate-ldap-group-role-map cfg))
-                     :role-grants (or role-grants
-                                      (demiurge-config-corporate-role-grants cfg))
-                     :migrate-directory migrate
-                     :claim-sql (postgres-claimable-lease-sql "task_lease")
-                     :pending (make-hash-table :test #'equal)))))
+         (insecure (or insecure-local-p
+                       (demiurge-config-corporate-insecure-local cfg)))
+         (connections '())
+         (profile nil))
+    (flet ((connect ()
+             (let ((conn (%open-corporate-connection cfg)))
+               (when conn (push conn connections))
+               conn)))
+      (unwind-protect
+           (let ((conn (connect)))
+             (ensure-directories-exist root)
+             (obs:apply-corporate-observability
+              :endpoint (demiurge-config-corporate-otlp-endpoint cfg)
+              :force-recording force-recording)
+             (let* ((migrate (%tenant-migrations conn tenant))
+                    (sessions (or session-store
+                                  (%open-corporate-session-store (connect) root)))
+                    (journal (or journal (%open-corporate-journal (connect) root)))
+                    (rag (or rag-store (%open-corporate-rag (connect) root))))
+               (setf profile
+                     (make-instance 'corporate-profile
+                                    :kind :corporate
+                                    :data-dir (namestring root)
+                                    :config cfg
+                                    :tenant tenant
+                                    :one-tenant-p (and named-tenant t)
+                                    :session-store sessions
+                                    :journal journal
+                                    :chunker (or chunker
+                                                 (rag-backend-text:make-recursive-character-chunker
+                                                  :size 1000 :overlap 200))
+                                    :rag-store rag
+                                    :llm-catalog (or llm-catalog (build-llm-catalog cfg))
+                                    :default-model (or default-model
+                                                       (demiurge-config-llm-default-model cfg))
+                                    :skill-store skill-store
+                                    :require-hitl-p require-hitl-p
+                                    :oidc-discovery oidc-discovery
+                                    :oidc-jwks oidc-jwks
+                                    :oidc-http oidc-http
+                                    :oidc-key oidc-key
+                                    :oidc-algorithms (or oidc-algorithms '("RS256"))
+                                    :oidc-login-ttl oidc-login-ttl
+                                    :token-exchange token-exchange
+                                    :session-secret secret
+                                    :session-kid kid
+                                    :session-keys keys
+                                    :session-issuer issuer
+                                    :session-audience audience
+                                    :insecure-local-p (and insecure t)
+                                    :ldap-directory ldap-directory
+                                    :group-role-map
+                                    (or group-role-map
+                                        (demiurge-config-corporate-ldap-group-role-map cfg))
+                                    :role-grants
+                                    (or role-grants
+                                        (demiurge-config-corporate-role-grants cfg))
+                                    :migrate-directory migrate
+                                    :claim-sql (postgres-claimable-lease-sql "task_lease")
+                                    :pending (make-hash-table :test #'equal)))))
+        ;; a refused profile leaves no connection behind
+        (unless profile
+          (dolist (conn connections)
+            (ignore-errors (sql-protocol:disconnect conn))))))))
 
 ;;; ---------------------------------------------------------------------------
 ;;; OIDC middleware (Clack)
@@ -711,8 +725,18 @@ beside it, makes a profile that lets somebody in and restricts what they call."
                      +default-session-audience+)))
      :headers `(("kid" . ,kid)))))
 
+(defun %tenant-of-claims (profile claims)
+  "The tenant that who has CLAIMS is served in, or NIL: not let in. A profile with a
+named tenant serves who claims that one; one without serves each in the tenant
+claimed, and who claims none in the default one."
+  (let ((claimed (%jwt-claim claims "tenant"))
+        (tenant (profile-tenant profile)))
+    (if (corporate-profile-one-tenant-p profile)
+        (and (equal claimed tenant) tenant)
+        (or claimed tenant "default"))))
+
 (defun decode-session-cookie (profile token)
-  "Verify signature (current or previous kid) and claims. NIL if rejected."
+  "Verify signature (current or previous kid), claims and tenant. NIL if rejected."
   (when (and token (plusp (length (string token))))
     (handler-case
         (multiple-value-bind (unverified-claims header)
@@ -725,12 +749,12 @@ beside it, makes a profile that lets somebody in and restricts what they call."
             (multiple-value-bind (claims hdr)
                 (jwt:decode :hs256 key token)
               (declare (ignore hdr))
-              (when (%session-claims-valid-p profile claims)
-                (list :subject (%jwt-claim claims "sub")
-                      :tenant (or (%jwt-claim claims "tenant")
-                                  (profile-tenant profile))
-                      :roles (as-string-list (%jwt-claim claims "roles"))
-                      :kid kid)))))
+              (let ((tenant (%tenant-of-claims profile claims)))
+                (when (and tenant (%session-claims-valid-p profile claims))
+                  (list :subject (%jwt-claim claims "sub")
+                        :tenant tenant
+                        :roles (as-string-list (%jwt-claim claims "roles"))
+                        :kid kid))))))
       (error () nil))))
 
 (defun %encode-session-cookie (profile subject tenant roles)
@@ -739,21 +763,16 @@ beside it, makes a profile that lets somebody in and restricts what they call."
 (defun %decode-session-cookie (profile token)
   (decode-session-cookie profile token))
 
-(defun %tenant-let-in-p (profile tenant)
-  (or (not (corporate-profile-one-tenant-p profile))
-      (equal tenant (profile-tenant profile))))
-
 (defun %session-from-request (env profile)
-  (let ((raw (%cookie env "demiurge_session")))
-    (when raw
-      (let ((sess (%decode-session-cookie profile raw)))
-        (when (and sess (%tenant-let-in-p profile (getf sess :tenant)))
-          (assert-tenant-scope
-           (format nil "tenant/~a/session/~a"
-                   (getf sess :tenant)
-                   (or (getf sess :subject) "anon"))
-           (or (getf sess :tenant) (profile-tenant profile)))
-          sess)))))
+  (let* ((raw (%cookie env "demiurge_session"))
+         (sess (and raw (%decode-session-cookie profile raw))))
+    (when sess
+      (assert-tenant-scope
+       (format nil "tenant/~a/session/~a"
+               (getf sess :tenant)
+               (or (getf sess :subject) "anon"))
+       (getf sess :tenant))
+      sess)))
 
 (defun session-cookie-header (token &key (secure t))
   "HttpOnly + SameSite=Lax. SECURE T (production) adds the Secure attribute."
@@ -887,11 +906,9 @@ CSRF, #37). The token must then carry that login's nonce."
            :nonce (getf pending :nonce)
            :http (or (corporate-profile-oidc-http profile) *oidc-http-fn*))
         (declare (ignore header))
-        (let* ((sub (cdr (assoc "sub" claims :test #'string=)))
-               (tenant (or (cdr (assoc "tenant" claims :test #'string=))
-                           (profile-tenant profile)
-                           "default")))
-          (if (%tenant-let-in-p profile tenant)
+        (let ((sub (%jwt-claim claims "sub"))
+              (tenant (%tenant-of-claims profile claims)))
+          (if tenant
               (%redirect "/" (%set-cookie-header
                               (%encode-session-cookie
                                profile sub tenant

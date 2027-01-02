@@ -596,6 +596,7 @@
                (:file "optional-systems-test")
                (:file "corporate-test")
                (:file "corporate-config-test")
+               (:file "corporate-rules-test")
                (:file "corporate-keyword-test")
                (:file "decision-ks-test")
                (:file "decision-demo-test")
