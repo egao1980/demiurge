@@ -221,7 +221,7 @@ audience = \"\"
             raw))
       (t nil))))
 
-(defun %as-string-list (value)
+(defun as-string-list (value)
   (cond
     ((null value) nil)
     ((stringp value) (list value))
@@ -263,13 +263,13 @@ audience = \"\"
       ((hash-table-p raw)
        (let ((out nil))
          (maphash (lambda (role ops)
-                    (push (cons (string role) (%as-string-list ops)) out))
+                    (push (cons (string role) (as-string-list ops)) out))
                   raw)
          (nreverse out)))
       ((and (listp raw) (keywordp (car raw)))
        (loop for (k v) on raw by #'cddr
              collect (cons (string-downcase (string k))
-                           (%as-string-list v))))
+                           (as-string-list v))))
       ((listp raw) raw)
       (t nil))))
 

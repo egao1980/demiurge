@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -58,7 +58,7 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -75,23 +75,25 @@
                "conversation-backend-sql"
                "steer-protocol"
                "event-protocol"
+               ;; the loop an agent runs in, and the transport of its model
+               (:version "event-backend-libuv" "0.3.0")
+               (:version "http-protocol" "0.17.0")
+               (:version "http-backend-async" "0.10.2")
                (:version "json-protocol" "0.20.0")
                "log-protocol"
                "rag-protocol"
                "rag-backend-text"
-               "rag-backend-memory"
                "rag-backend-sql"
                "llm-protocol"
                "llm-protocol/router"
+               (:version "llm-protocol-openai" "0.13.0")
                (:version "eval-protocol" "0.2.0")
                (:version "task-protocol" "0.2.1")
                (:version "task-backend-sql" "0.1.1")
                "sql-protocol"
+               "sql-backend-sqlite3"
                "telemetry-protocol"
                "cl-stack-config"
-               "cl-stack-oauth2"
-               "cl-stack-jwt"
-               "ldap-protocol"
                "bordeaux-threads"
                "decision-protocol"
                (:version "memory-protocol" "0.1.1")
@@ -102,6 +104,9 @@
                            "demiurge/improve"
                            "demiurge/observe"
                            "demiurge/serve"
+                           "demiurge/corporate"
+                           "demiurge/llama-cpp"
+                           "demiurge/render"
                            "demiurge/collab"
                            "demiurge/collab-server"
                            "demiurge/console"
@@ -124,11 +129,12 @@
   :pathname "src"
   :components ((:file "package")
                (:file "conditions")
+               (:file "extensions")
                (:file "config")
                (:file "observe-hooks")
                (:file "persistence")
                (:file "profile")
-               (:file "profile-corporate")
+               (:file "request")
                (:file "domain")
                (:file "tools")
                (:file "memory")
@@ -149,12 +155,15 @@
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge" "demiurge/space" "schema-protocol"
                (:version "eval-protocol" "0.2.0")
+               "compute-protocol"
+               "rag-protocol"
+               "rag-backend-text"
                "bordeaux-threads")
   :serial t
   :pathname "src/improve"
@@ -166,12 +175,13 @@
                (:file "learning")))
 
 (defsystem "demiurge/observe"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge" "telemetry-protocol" "log-protocol"
-               "llm-protocol" "rag-protocol" "task-protocol")
+               "llm-protocol" "rag-protocol" "task-protocol"
+               "task-backend-sql" "sql-protocol")
   :serial t
   :pathname "src/observe"
   :components ((:file "package")
@@ -181,13 +191,15 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge"
                "demiurge/space"
                "demiurge/improve"
+               "demiurge/observe"
+               "llm-protocol"
                (:version "blackboard-wire" "0.3.0")
                "blackboard-wire/mcp"
                "blackboard-wire/a2a"
@@ -217,8 +229,43 @@
                (:file "space-lessons")
                (:file "space-server")))
 
+(defsystem "demiurge/corporate"
+  :version "0.30.0"
+  :description "The corporate profile: OIDC login, LDAP roles, tenants, Postgres, OTLP"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge"
+               "demiurge/observe"
+               "cl-stack-oauth2"
+               "cl-stack-jwt"
+               "ldap-protocol"
+               "conversation-protocol"
+               "conversation-backend-sql"
+               "task-backend-sql"
+               "sql-protocol"
+               "sql-backend-postgres"
+               "sql-migrate"
+               "rag-backend-text"
+               "rag-backend-pgvector"
+               "rag-backend-hybrid"
+               "log-backend-log4cl"
+               "telemetry-backend-otlp")
+  :serial t
+  :pathname "src/corporate"
+  :components ((:file "package")
+               (:file "profile")))
+
+(defsystem "demiurge/llama-cpp"
+  :version "0.30.0"
+  :description "The llama-cpp kind of [[llm.catalog]]: a model file run in this process"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge" (:version "llm-backend-llama-cpp" "0.4.3"))
+  :pathname "src"
+  :components ((:file "llama-cpp")))
+
 (defsystem "demiurge/collab"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -242,7 +289,7 @@
                (:file "bids")))
 
 (defsystem "demiurge/collab-server"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "One space with the collab records as its sections, served as a program: what scripts/collab.* of a workspace start"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -267,7 +314,7 @@
                (:file "command")))
 
 (defsystem "demiurge/console"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "The console: a ui-protocol program over a space, for a person and the agents beside them"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -295,7 +342,7 @@
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "The console of a space in this terminal"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -306,7 +353,7 @@
   :components ((:file "terminal")))
 
 (defsystem "demiurge/console/wire"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -328,7 +375,7 @@
   :components ((:file "wire")))
 
 (defsystem "demiurge/ingest"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -348,21 +395,27 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge"
                "websearch-protocol"
+               "browser-protocol"
                "doc-extract-protocol"
                "schema-protocol"
                (:version "eval-protocol" "0.2.0")
                "rag-protocol"
+               "rag-backend-hybrid"
                "llm-protocol"
                "llm-protocol/schema"
                "llm-protocol/router"
                "task-protocol"
                "mcp-protocol"
+               "a2a-protocol"
+               "ag-ui-protocol"
+               "blackboard-wire/a2a"
+               "blackboard-wire/ag-ui"
                "cl-stack-pathlib")
   :serial t
   :pathname "src/workflows"
@@ -374,16 +427,29 @@
                (:file "index")
                (:file "deep-research")))
 
+(defsystem "demiurge/render"
+  :version "0.30.0"
+  :description "Research documents through doc-extract-render, as markdown and PDF"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge" "doc-extract-render" "doc-extract-render-pdf")
+  :pathname "src/workflows"
+  :components ((:file "render")))
+
 (defsystem "demiurge/bundle"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge"
                "demiurge/ingest"
+               "demiurge/improve"
                "cl-stack-pathlib"
                "schema-protocol"
+               "closer-mop"
+               "encoding-protocol"
                "toml-protocol"
+               "toml-backend-tomlet"
                "steer-protocol"
                (:version "eval-protocol" "0.2.0")
                "task-protocol"
@@ -403,7 +469,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.28.2"
+  :version "0.30.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -415,6 +481,8 @@
                "demiurge/bundle"
                "cli-protocol"
                "cli-backend-clingon"
+               "toml-protocol"
+               "toml-backend-tomlet"
                "websearch-protocol")
   :build-operation asdf:program-op
   :build-pathname "demiurge"
@@ -428,14 +496,16 @@
   :depends-on ("demiurge" "demiurge/improve" "demiurge/observe"
                "demiurge/serve" "demiurge/ingest" "demiurge/workflows"
                "demiurge/bundle" "demiurge/cli"
+               "demiurge/corporate" "demiurge/render"
+               "cl-stack-oauth2" "cl-stack-jwt" "ldap-protocol"
                "llm-protocol" "llm-protocol/schema" "llm-protocol-openai"
-               "http-backend-dexador"
                "http-backend-async"
                "event-backend-libuv"
                "sql-backend-sqlite3"
                "crypto-backend-ironclad"
                "json-backend-jzon"
                "toml-backend-tomlet"
+               "rag-backend-memory"
                "rag-backend-hybrid"
                (:version "rove" "0.15.1")
                (:version "rove-fixtures" "0.1.2"))
@@ -455,6 +525,7 @@
                (:file "bundle-test")
                (:file "expert-config-test")
                (:file "cli-test")
+               (:file "optional-systems-test")
                (:file "corporate-test")
                (:file "decision-ks-test")
                (:file "decision-demo-test")

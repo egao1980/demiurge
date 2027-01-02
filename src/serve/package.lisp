@@ -21,6 +21,8 @@
                     (#:bt2 #:bordeaux-threads-2)
                     (#:space #:demiurge/space)
                     (#:improve #:demiurge/improve)
+                    (#:llm #:llm-protocol)
+                    (#:obs #:demiurge/observe)
                     (#:task #:task-protocol)
                     (#:json #:json-protocol))
   (:export
@@ -60,6 +62,7 @@
    #:serve-session-app
    #:serve-session-mcp
    #:serve-session-transports
+   #:serve-session-server
    #:make-space-server
    #:stop-space-server
    #:space-server

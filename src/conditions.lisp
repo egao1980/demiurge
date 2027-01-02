@@ -42,6 +42,15 @@
                      (unknown-expert-config-valid-keys c)
                      (demiurge-error-message c)))))
 
+(define-condition missing-system (demiurge-error)
+  ((system :initarg :system :initform nil :reader missing-system-name
+           :documentation "Name of the ASDF system to load, or NIL when demiurge ships none."))
+  (:documentation "Something was asked for that an optional system provides, and it is not loaded.")
+  (:report (lambda (c s)
+             (format s "~@[~a: ~]~:[no loaded system provides it~;~:*load the system ~s to use it~]"
+                     (demiurge-error-message c)
+                     (missing-system-name c)))))
+
 (define-condition missing-event-backend (demiurge-error)
   ()
   (:report (lambda (c s)

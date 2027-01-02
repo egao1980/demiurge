@@ -1,33 +1,12 @@
 (in-package #:demiurge/bundle)
 
-(defun %package-symbol (package name)
-  (let ((pkg (find-package package)))
-    (and pkg (find-symbol name pkg))))
-
 (defun %utf8-octets (string)
-  "UTF-8 octets of STRING. SBCL native, else babel, else char-code (ASCII)."
-  (let ((s (or string "")))
-    (cond
-      ((%package-symbol :sb-ext "STRING-TO-OCTETS")
-       (funcall (%package-symbol :sb-ext "STRING-TO-OCTETS")
-                s :external-format :utf-8))
-      ((%package-symbol :babel "STRING-TO-OCTETS")
-       (funcall (%package-symbol :babel "STRING-TO-OCTETS")
-                s :encoding :utf-8))
-      (t
-       (map '(simple-array (unsigned-byte 8) (*)) #'char-code s)))))
+  (enc:encode-utf-8 (or string "")))
 
 (defun %octets-string (octets)
-  (cond
-    ((stringp octets) octets)
-    ((%package-symbol :sb-ext "OCTETS-TO-STRING")
-     (funcall (%package-symbol :sb-ext "OCTETS-TO-STRING")
-              octets :external-format :utf-8))
-    ((%package-symbol :babel "OCTETS-TO-STRING")
-     (funcall (%package-symbol :babel "OCTETS-TO-STRING")
-              octets :encoding :utf-8))
-    (t
-     (map 'string #'code-char octets))))
+  (if (stringp octets)
+      octets
+      (enc:decode-utf-8-lenient octets)))
 
 (defun %content-digest (content)
   "SHA-256 hex via doc-extract-protocol:portable-digest. Do not invent a hash."

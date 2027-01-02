@@ -2,8 +2,14 @@
 
 ;;; Parse argv, load expert.toml, call existing GFs. No product logic here.
 
+(defparameter *version* (asdf:component-version (asdf:find-system "demiurge"))
+  "Read when this is loaded: a dumped program has no .asd to ask.")
+
 (defvar *serve-start* t
   "Bound to NIL in tests so SERVE-EXPERT does not open sockets.")
+
+(defvar *stay* nil
+  "True in MAIN: SERVE over HTTP alone goes on until the program is stopped.")
 
 (defun %unbuffer-stdio ()
   "SBCL full-buffers fd streams when stdout is a pipe (run-demo.sh | tee).
@@ -178,12 +184,7 @@
         (improve:run-improvement-cycle domain))))
 
 (defun %ensure-toml ()
-  (or toml:*toml-backend*
-      (let ((fn (find-symbol "USE-TOMLET-BACKEND" :toml-backend-tomlet)))
-        (if (and fn (fboundp fn))
-            (funcall fn)
-            (error 'expert-config-error
-                   :message "load toml-backend-tomlet to decode demo.toml")))))
+  (or toml:*toml-backend* (toml-backend-tomlet:use-tomlet-backend)))
 
 (defun %table-get (table &rest keys)
   (when (hash-table-p table)
@@ -311,25 +312,36 @@
 
 (defun cmd-serve (opts free)
   (declare (ignore free))
-  (let* ((path (%require-option opts :config "--config is required"))
-         (domain (%load-domain path))
-         (transports (%map-transports (cli:get-option opts :transport)))
-         (host (or (cli:get-option opts :host) "127.0.0.1"))
-         (port (or (cli:get-option opts :port) 8080))
-         (insecure-local (cli:get-option opts :insecure-local)))
-    (format t "Serving ~a transports ~{~a~^,~} ~a:~a~%"
-            (expert-name domain) transports host port)
-    (let* ((prof (expert-profile domain))
-           (cfg (and (deployment-profile-p prof) (profile-config prof)))
-           (root (and cfg (demiurge-config-workspace-root cfg))))
-      (when (and root (plusp (length (string root))))
-        (format t "workspace:// → ~a~%" root)))
-    (serve:serve-expert domain
-                        :transports transports
-                        :host host
-                        :port port
-                        :insecure-local (and insecure-local t)
-                        :start *serve-start*)))
+  (multiple-value-bind (domain options)
+      (%load-domain (%require-option opts :config "--config is required"))
+    (let* ((override (cli:get-option opts :transport))
+           (transports (cond
+                         (override (%map-transports override))
+                         ((getf options :transports)
+                          (remove-duplicates
+                           (mapcan (lambda (name) (copy-list (%map-transports name)))
+                                   (getf options :transports))))
+                         (t (%map-transports "all"))))
+           (host (or (cli:get-option opts :host) (getf options :host) "127.0.0.1"))
+           (port (or (cli:get-option opts :port) (getf options :port) 8080))
+           (insecure-local (cli:get-option opts :insecure-local)))
+      (format t "Serving ~a transports ~{~a~^,~} ~a:~a~%"
+              (expert-name domain) transports host port)
+      (let* ((prof (expert-profile domain))
+             (cfg (and (deployment-profile-p prof) (profile-config prof)))
+             (root (and cfg (demiurge-config-workspace-root cfg))))
+        (when (and root (plusp (length (string root))))
+          (format t "workspace:// → ~a~%" root)))
+      (let ((session (serve:serve-expert domain
+                                         :transports transports
+                                         :host host
+                                         :port port
+                                         :insecure-local (and insecure-local t)
+                                         :start *serve-start*)))
+        ;; stdio blocks above; HTTP runs in the background
+        (when (and *stay* (equal '(:http) (serve:serve-session-transports session)))
+          (loop (sleep 3600)))
+        session))))
 
 (defun cmd-ask (opts free)
   (let* ((path (%require-option opts :config "--config is required"))
@@ -531,7 +543,7 @@
   (cli:make-command
    :name "demiurge"
    :description "Drive a demiurge expert from the shell."
-   :version "0.3.6"
+   :version *version*
    :subcommands
    (list
     (cli:make-command
@@ -542,13 +554,13 @@
                             :kind :string :key :config
                             :help "Path to expert.toml")
            (cli:make-option :name "transport" :short #\t :long "transport"
-                            :kind :string :key :transport :default "all"
+                            :kind :string :key :transport
                             :help "mcp|a2a|ag-ui|all (mcp→stdio, others→http)")
            (cli:make-option :name "host" :long "host"
-                            :kind :string :key :host :default "127.0.0.1"
+                            :kind :string :key :host
                             :help "HTTP bind host")
            (cli:make-option :name "port" :short #\p :long "port"
-                            :kind :integer :key :port :default 8080
+                            :kind :integer :key :port
                             :help "HTTP bind port")
            (cli:make-option :name "insecure-local" :long "insecure-local"
                             :kind :flag :key :insecure-local
@@ -662,4 +674,5 @@
         argv)))
 
 (defun main (&optional argv)
-  (uiop:quit (run-cli (or argv (uiop:command-line-arguments)))))
+  (uiop:quit (let ((*stay* t))
+               (run-cli (or argv (uiop:command-line-arguments))))))

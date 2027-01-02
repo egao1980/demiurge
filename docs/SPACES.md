@@ -280,7 +280,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S5g | #65 | recorded tool calls and replay of pure tools | S5a | done, 0.7.0 |
 | S6 | #49 | the console app | S2 | done, 0.17.0; rejecting keeps the case, S11 learns from it. Over `ui-wire` and from `[[app]]` in 0.24.0 (#105) |
 | S7 | #50 | collab step B: `space-store`, import, launchers become clients | B2, S3 | done, 0.18.0; collab-protocol 0.6.0, collab-backend-sql 0.5.0. The needs rule in Datalog came with S10 |
-| S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | open |
+| S8 | #51 | corporate profile to `demiurge/corporate`; soft dependencies removed | | done, 0.30.0: optional systems register with `register-extension`, what lacks one signals `missing-system` ([demo](../demos/corporate/README.md)). One lookup is left, the chunks of a `rag-protocol` store |
 | S9 | #54 | memory blocks, the chronicle and the reflection expert ([SPACE-S9.md](SPACE-S9.md)) | S5c | done, 0.27.0; blackboard-journal 0.8.0 |
 | S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
 | S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.26.0; over the tool `space` and in the console in 0.28.0 (#116) |

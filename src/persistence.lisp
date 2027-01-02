@@ -222,23 +222,12 @@
                unless (eq k :handler)
                  collect k and collect v)))
 
-(defun %ensure-sqlite-backend ()
-  (or (find-package '#:sql-backend-sqlite3)
-      (ignore-errors
-        (asdf:load-system "sql-backend-sqlite3" :verbose nil)
-        (find-package '#:sql-backend-sqlite3))))
-
-(defun %open-sql-journal (path)
-  (unless (%ensure-sqlite-backend)
-    (restart-case
-        (error 'persistence-error
-               :message "sql-backend-sqlite3 is not loadable")
-      (use-value (journal)
-        :report "Use a supplied task-protocol journal"
-        (return-from %open-sql-journal journal))))
-  (let ((conn (sql-protocol:connect :driver :sqlite3
-                                    :database-name (namestring path))))
-    (tbsql:make-sql-task-journal :connection conn :ensure-schema t)))
+(defun open-sqlite-journal (path)
+  "The task-protocol journal in the SQLite file PATH."
+  (tbsql:make-sql-task-journal
+   :connection (sql-protocol:connect :driver :sqlite3
+                                     :database-name (namestring path))
+   :ensure-schema t))
 
 (defun open-domain-journal (domain profile)
   "Return a task-protocol journal for DOMAIN under PROFILE.
@@ -257,7 +246,7 @@
                     (uiop:ensure-directory-pathname dir))))
             (path (merge-pathnames "journal.sqlite" root)))
        (ensure-directories-exist root)
-       (let ((journal (%open-sql-journal path)))
+       (let ((journal (open-sqlite-journal path)))
          (setf (profile-journal profile) journal)
          journal)))
     ((eq profile :personal)

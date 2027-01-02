@@ -4,16 +4,30 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
+All systems have one version, 0.30.0.
+
 | System | Role |
 |--------|------|
-| `demiurge` (`stack-demiurge`) 0.3.6 | `expert-domain`, `defexpert`, `agent-ks`, controller, personal + corporate profiles |
-| `demiurge/improve` 0.3.6 | Versioned-KS improvement cycle |
-| `demiurge/observe` 0.3.6 | Span/metric taxonomy, `/healthz` + `/readyz`, profiles |
-| `demiurge/serve` 0.3.6 | MCP / A2A / AG-UI Clack app + feedback |
-| `demiurge/ingest` 0.3.6 | Durable file / IMAP / object-store ingest |
-| `demiurge/workflows` 0.3.6 | Durable project workflows + deep-research fan-out |
-| `demiurge/bundle` 0.3.6 | Expert-bundle pack / hash-verified install / rollback (local OCI layout) |
-| `demiurge/cli` 0.3.6 | `demiurge` command (`cli-protocol` + clingon) over those GFs |
+| `demiurge/space` | Spaces: manifest, journaled board, members, the gate, the kinds of experts |
+| `demiurge` (`stack-demiurge`) | `expert-domain`, `defexpert`, `agent-ks`, controller, harnesses, the personal profile |
+| `demiurge/improve` | Versioned-KS improvement cycle, trials of lessons |
+| `demiurge/observe` | Span/metric taxonomy, `/healthz` + `/readyz`, profiles |
+| `demiurge/serve` | MCP / A2A / AG-UI Clack app + feedback; spaces over HTTP and stdio |
+| `demiurge/collab`, `demiurge/collab-server` | The tool `collab` on a space, and the program that serves it |
+| `demiurge/console`, `/console/terminal`, `/console/wire` | The console of a space, in this terminal and over `ui-wire` |
+| `demiurge/ingest` | Durable file / IMAP / object-store ingest |
+| `demiurge/workflows` | Durable project workflows + deep-research fan-out |
+| `demiurge/bundle` | Expert-bundle pack / hash-verified install / rollback (local OCI layout), `expert.toml` |
+| `demiurge/cli` | `demiurge` command (`cli-protocol` + clingon) over those GFs |
+| **Optional**, load them yourself | |
+| `demiurge/corporate` | The corporate profile: OIDC login, LDAP roles, tenants, Postgres, OTLP |
+| `demiurge/llama-cpp` | The kind `llama-cpp` of `[[llm.catalog]]` |
+| `demiurge/render` | Research documents through `doc-extract-render`, PDF too |
+
+**Optional systems.** Nothing is looked for or loaded at run time. An optional
+system registers what it adds with `register-extension` when you load it. What needs
+one that is not there signals `missing-system`, and `missing-system-name` is the
+system to load; the restart `retry` (`invoke-retry`) looks again.
 
 ```lisp
 (asdf:load-system "demiurge")
@@ -32,11 +46,25 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Observe:** spans `demiurge.ksar.execute` / `demiurge.agent.run`. Logs use `log-protocol` `with-context` `:trace-id` / `:span-id`. Never emit spans through the logger.
 
-**Personal profile:** `(make-personal-profile &key data-dir)` — SQLite sessions + journal, `rag-backend-text` + memory/sql store, LLM catalog (llama-cpp or LM Studio from config).
+**Personal profile:** `(make-personal-profile &key data-dir)` — SQLite sessions + journal, `rag-backend-text` + memory/sql store, LLM catalog from config: LM Studio and other OpenAI-compatible servers, or a model file in this process with `demiurge/llama-cpp` loaded.
 
-**Corporate profile:** `(make-corporate-profile &key data-dir)` — refuses to start without a strong external session secret/keyset (`corporate.session.secret` / `DEMIURGE_CORPORATE__SESSION__SECRET`; default `"demiurge-corporate-dev"`, empty, and short secrets signal `weak-session-secret`). OIDC login (`cl-stack-oauth2` + `cl-stack-jwt`) on the Clack app (session cookie = subject + tenant, `exp`/`iat`/`nbf`/`iss`/`aud` validated, kid rotation accepts the previous key; `Secure` cookie unless `insecure-local`; `/callback` answers 400 unless its `state` is a login the same browser started at `/login` in the last 10 minutes (`:oidc-login-ttl`) and has not used yet, checked before the token is read; `/healthz` and `/readyz` stay open); LDAP group → role → filtered capability catalogue (`capability-denied` on invoke, never mutate the root); `*tenant*` threaded into session / journal / corpus / budget ids (`tenant-isolation-error` on a cross-tenant reference); Postgres when `corporate.postgres.dsn` is set (sessions, journal, pgvector + hybrid), otherwise sqlite/memory; local `SELECT … FOR UPDATE SKIP LOCKED` claim helper; `sql-migrate` revisions per tenant schema when that system loads; `apply-corporate-observability` with `otlp.endpoint`. Compose: `ops/docker-compose.corporate.yml` (pgvector, optional LDAP/Keycloak; reuse `ops/docker-compose.observability.yml` — loopback binds, Grafana admin password required, no anonymous Admin).
+**Corporate profile** (`demiurge/corporate`, since 0.30.0 a system of its own):
 
-**Serve** (`demiurge/serve`): `(make-expert-app domain profile)` is a Clack dispatcher (AG-UI POST→SSE, `/feedback`, `/healthz`, `/readyz`). `/readyz` mounts `demiurge/observe` when that system is loaded and the profile has stores; otherwise the stub (`*readyz-fn*` / `domain-ready-p`). `(serve-expert domain &key transports)` starts stdio-MCP and/or HTTP. Non-loopback HTTP requires a corporate profile or explicit `--insecure-local`. Request bodies are capped (`*max-request-bytes*`); `/feedback` requires `application/json` + schema and returns 4xx on malformed input with no dataset mutation. MCP `record_feedback` rejects unknown/missing fields. When `[workspace] root` (or `DEMIURGE_WORKSPACE` / `CL_WORKSPACE`) is set, the MCP server also mounts `workspace://` plus `search_workspace` / `read_workspace` (pathlib jail). Feedback (`demiurge.feedback` / MCP `record_feedback`) calls `eval-protocol:add-case` with `:source :human-feedback`.
+```lisp
+(asdf:load-system "demiurge/corporate")
+(stack-demiurge:make-corporate-profile :data-dir "/srv/demiurge/")
+```
+
+Code that used it before only has to load the system: the names are still those of
+`demiurge`. Asked for without it, by `make-corporate-profile`, `:profile :corporate` or
+`kind = "corporate"` in `expert.toml`, it is a `missing-system`, never another
+profile. For the command line, load it first: `sbcl --eval '(asdf:load-system
+"demiurge/corporate")' --load scripts/demiurge.lisp -- serve …`. Demo:
+[demos/corporate](demos/corporate/README.md).
+
+`(make-corporate-profile &key data-dir)` refuses to start without a strong external session secret/keyset (`corporate.session.secret` / `DEMIURGE_CORPORATE__SESSION__SECRET`; default `"demiurge-corporate-dev"`, empty, and short secrets signal `weak-session-secret`). OIDC login (`cl-stack-oauth2` + `cl-stack-jwt`) on the Clack app (session cookie = subject + tenant, `exp`/`iat`/`nbf`/`iss`/`aud` validated, kid rotation accepts the previous key; `Secure` cookie unless `insecure-local`; `/callback` answers 400 unless its `state` is a login the same browser started at `/login` in the last 10 minutes (`:oidc-login-ttl`) and has not used yet, checked before the token is read; `/healthz` and `/readyz` stay open); LDAP group → role → filtered capability catalogue (`capability-denied` on invoke, never mutate the root); `*tenant*` threaded into session / journal / corpus / budget ids (`tenant-isolation-error` on a cross-tenant reference); Postgres when `corporate.postgres.dsn` is set (sessions, journal, pgvector + hybrid), otherwise sqlite/memory; local `SELECT … FOR UPDATE SKIP LOCKED` claim helper; `sql-migrate` revisions per tenant schema; `apply-corporate-observability` with `otlp.endpoint`. Compose: `ops/docker-compose.corporate.yml` (pgvector, optional LDAP/Keycloak; reuse `ops/docker-compose.observability.yml` — loopback binds, Grafana admin password required, no anonymous Admin).
+
+**Serve** (`demiurge/serve`): `(make-expert-app domain profile)` is a Clack dispatcher (AG-UI POST→SSE, `/feedback`, `/healthz`, `/readyz`). `/readyz` probes the stores of the profile (`demiurge/observe`); a domain without them answers by `*readyz-fn*` / `domain-ready-p`. `(serve-expert domain &key transports)` starts stdio-MCP and/or HTTP; `serve-session-server` is the running HTTP server. Non-loopback HTTP requires a corporate profile or explicit `--insecure-local`. Request bodies are capped (`*max-request-bytes*`); `/feedback` requires `application/json` + schema and returns 4xx on malformed input with no dataset mutation. MCP `record_feedback` rejects unknown/missing fields. When `[workspace] root` (or `DEMIURGE_WORKSPACE` / `CL_WORKSPACE`) is set, the MCP server also mounts `workspace://` plus `search_workspace` / `read_workspace` (pathlib jail). Feedback (`demiurge.feedback` / MCP `record_feedback`) calls `eval-protocol:add-case` with `:source :human-feedback`.
 
 **Flagship — point an IDE at this checkout:**
 
@@ -49,11 +77,11 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 
 **Ingest** (`demiurge/ingest`): `(run-ingest domain source &key store)` is a durable task. `file-source` (pathlib glob), `imap-source`, `s3-source` enumerate items with a content-hash idempotency key; extract → `chunk-extracted-document` / `block-tree-chunker` → embed/upsert; mark-and-sweep drops hashes the source no longer lists.
 
-**Workflows** (`demiurge/workflows`): `(start-project domain spec)` is a named `task-protocol` tree bound to one board. Milestones are `milestone-reached` journal checkpoints plus durable `wait-input` (`await-approval`). `(run-deep-research domain question &key max-rounds budget)` plans (schema-typed) → `spawn-child-task` per sub-question (local `workspace://` tree + search + `fetch-page` onto a blackboard research workspace) → RAG retrieve / MCP `research://source/<id>` and `workspace://<relpath>` → short cited child answers → `join-children :policy :all` → bounded gap rounds → C3d `extracted-document` with citation annotations → A1 eval gate → C3e markdown (PDF if loaded). `[workspace] root` in expert.toml (or `DEMIURGE_WORKSPACE` / `CL_WORKSPACE`) jails the checkout with cl-stack-pathlib (`under` / `relative-to-p`; `absolute`, not `resolve`). Each LLM step (`:plan` / `:child` / `:gap` / `:synthesize`) and the attached expert get an initial system prompt (`*default-research-instructions*`, overridable via `:instructions`). Progress writes a board section and, when serve/wire is loaded, A2A task state + AG-UI `STATE_DELTA`.
+**Workflows** (`demiurge/workflows`): `(start-project domain spec)` is a named `task-protocol` tree bound to one board. Milestones are `milestone-reached` journal checkpoints plus durable `wait-input` (`await-approval`). `(run-deep-research domain question &key max-rounds budget)` plans (schema-typed) → `spawn-child-task` per sub-question (local `workspace://` tree + search + `fetch-page` onto a blackboard research workspace) → RAG retrieve / MCP `research://source/<id>` and `workspace://<relpath>` → short cited child answers → `join-children :policy :all` → bounded gap rounds → C3d `extracted-document` with citation annotations → A1 eval gate → C3e markdown (PDF with `demiurge/render` and a browser). `[workspace] root` in expert.toml (or `DEMIURGE_WORKSPACE` / `CL_WORKSPACE`) jails the checkout with cl-stack-pathlib (`under` / `relative-to-p`; `absolute`, not `resolve`). Each LLM step (`:plan` / `:child` / `:gap` / `:synthesize`) and the attached expert get an initial system prompt (`*default-research-instructions*`, overridable via `:instructions`). Progress writes a board section, A2A task state and AG-UI `STATE_DELTA`.
 
 **Bundle** (`demiurge/bundle`): `(pack-expert domain &key registry version)` writes a local OCI layout (`oci-layout` + `index.json` + `blobs/sha256/…`) with checksum annotations (cosign slot reserved). `(install-expert ref &key profile)` is a durable task: pull → verify every content hash (`bundle-verification-error` on mismatch; no `skip-verification` restart) → register domain → `run-ingest` as child durable steps with unique `ingest-item/<hash>` names. `(rollback-expert name version)` re-registers the prior manifest and `rollback-skill` on the A4/`steer-protocol` file skill store.
 
-**CLI** (`demiurge/cli`): `serve` / `ask` / `research` / `ingest` / `improve` / `install` / `demo` parse flags, `(load-expert-config path :register t)`, and call the matching GF. `demo <dir>` reads `demo.toml` (`expert`/`config`, `queries`, `command`, `llm`/`websearch` = `auto|live|mock`, `narration`, optional `websearch-fixtures`) and `queries.md` (`ask:` / `research:` / `improve:` / `ingest:` prefixes, `#` comments). Binary: `(asdf:make "demiurge/cli")` (`program-op` → `./demiurge`). Fallback without a dumped image: `ros -l scripts/demiurge.lisp -- ask --config examples/cl-dev-expert.toml "question"` (or `sbcl --load scripts/demiurge.lisp`).
+**CLI** (`demiurge/cli`): `serve` / `ask` / `research` / `ingest` / `improve` / `install` / `demo` parse flags, `(load-expert-config path :register t)`, and call the matching GF. `serve` takes `host`, `port` and `transports` from `[serve]` in `expert.toml`; `--host`, `--port` and `--transport` win over it. `improve.schedule` is refused unless empty: nothing runs a schedule, run `improve` yourself. `demo <dir>` reads `demo.toml` (`expert`/`config`, `queries`, `command`, `llm`/`websearch` = `auto|live|mock`, `narration`, optional `websearch-fixtures`) and `queries.md` (`ask:` / `research:` / `improve:` / `ingest:` prefixes, `#` comments). Binary: `(asdf:make "demiurge/cli")` (`program-op` → `./demiurge`). Fallback without a dumped image: `ros -l scripts/demiurge.lisp -- ask --config examples/cl-dev-expert.toml "question"` (or `sbcl --load scripts/demiurge.lisp`).
 
 **Reference experts:** `make-echo-expert` (minimal), `make-decision-expert` (typed question batch → full-mass `:decision/<id>` sections via `decision-ks`; no `run-ai-agent`), and `make-cl-dev-expert` (lookup-symbol / search-corpus / `:compute`-gated run-tests, steering skills, docs corpus, ~20 eval cases). Golden config: `examples/cl-dev-expert.toml`.
 
@@ -64,7 +92,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.28.1). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.30.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered

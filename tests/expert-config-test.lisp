@@ -76,6 +76,37 @@ description = \"no name\"
 "))
                'expert-config-error)))
 
+(deftest expert-serving-options
+  (with-clean-registry
+    (multiple-value-bind (domain options)
+        (load-expert-config
+         (%write-tmp-toml "[expert]
+name = \"listener\"
+[serve]
+host = \"localhost\"
+port = 9123
+transports = [\"stdio\"]
+"))
+      (ok (expert-domain-p domain))
+      (ok (equal (getf options :host) "localhost"))
+      (ok (eql (getf options :port) 9123))
+      (ok (equal (getf options :transports) '("stdio"))))))
+
+(deftest improve-schedule-is-refused
+  "Nothing runs it: a key that is read and dropped would be a promise."
+  (flet ((load-with (schedule)
+           (with-clean-registry
+             (load-expert-config
+              (%write-tmp-toml (format nil "[expert]
+name = \"scheduled\"
+[improve]
+schedule = \"~a\"
+" schedule))))))
+    (ok (search "improve.schedule"
+                (handler-case (progn (load-with "daily") "")
+                  (expert-config-error (condition) (princ-to-string condition)))))
+    (ok (expert-domain-p (load-with "")) "an empty one is as none")))
+
 (deftest expert-config-bad-name-type
   (ok (signals (load-expert-config
                 (%write-tmp-toml "[expert]
@@ -229,7 +260,7 @@ base-url = \"http://127.0.0.1:8888\"
 (deftest ensure-http-backend-prefers-async
   (let ((http.p:*http-backend* nil)
         (http.p:*http-client* nil))
-    (ok (demiurge::%ensure-http-backend))
+    (ok (ensure-http-backend))
     (ok (typep http.p:*http-backend* 'http.async:async-backend))))
 
 (deftest expert-config-workspace-root

@@ -28,11 +28,13 @@ member may not read and a space it is no member of are the same error."
            (space (find (value "space") (%admitted-spaces server member)
                         :key #'space:space-name :test #'equal))
            (key (string-downcase (or (value "key") "")))
-           (keyword (find-symbol (string-upcase key) :keyword)))
+           (section (and space
+                         ;; URI names come from outside: none is interned
+                         (find (value "key") (bb:list-sections (space:space-board space))
+                               :test #'string-equal))))
       (or (handler-case
               (when (and space (progn (%require server space member :read key) t)
-                         keyword
-                         (bb:section-bound-p (space:space-board space) keyword))
+                         section)
                 (%value-text (space:space-read space member key)))
             (space:space-error () nil))
           (error 'mcp:mcp-error

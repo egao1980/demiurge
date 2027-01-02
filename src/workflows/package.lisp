@@ -11,6 +11,10 @@
                     (#:schema #:schema-protocol)
                     (#:log #:log-protocol)
                     (#:mcp #:mcp-protocol)
+                    (#:hybrid #:rag-backend-hybrid)
+                    (#:browser #:browser-protocol)
+                    (#:ag-ui #:ag-ui-protocol)
+                    (#:a2a #:a2a-protocol)
                     (#:agent #:ai-agent-protocol)
                     (#:pathlib #:cl-stack-pathlib))
   (:export
@@ -170,12 +174,3 @@
 (defun invoke-use-partial (&optional condition)
   (let ((r (find-restart 'use-partial condition)))
     (when r (invoke-restart r))))
-
-(defun %find-sym (package name)
-  (let ((pkg (find-package package)))
-    (and pkg (find-symbol name pkg))))
-
-(defun %funcall-if (package name &rest args)
-  (let ((s (%find-sym package name)))
-    (when (and s (fboundp s))
-      (apply (fdefinition s) args))))

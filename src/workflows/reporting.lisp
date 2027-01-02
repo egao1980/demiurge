@@ -10,29 +10,16 @@
     (t (if (keywordp status) status :working))))
 
 (defun workflow-a2a-state (status)
-  "Map a workflow/task status to an A2A task state via the wire adapter
-   when blackboard-wire/a2a is loaded."
-  (let* ((mapped (%funcall-if '#:blackboard-wire/a2a "KSAR-STATUS-TO-A2A"
-                              (%status-keyword status)))
-         (make (%find-sym '#:a2a-protocol "MAKE-A2A-TASK"))
-         (set-state (%find-sym '#:a2a-protocol "(SETF A2A-TASK-STATE)"))
-         (a2a-state (or mapped (%status-keyword status))))
-    (cond
-      ((and make (fboundp make))
-       (let ((task (funcall make :state a2a-state)))
-         (when (and set-state (fboundp set-state))
-           (funcall set-state a2a-state task))
-         task))
-      (t a2a-state))))
+  "An A2A task in the state a workflow/task STATUS maps to."
+  (let ((status (%status-keyword status)))
+    (a2a:make-a2a-task
+     :state (or (blackboard-wire/a2a:ksar-status-to-a2a status) status))))
 
 (defun workflow-state-delta (board key value)
-  "AG-UI STATE_DELTA for a board section write, when the A5 adapter is loaded."
+  "AG-UI STATE_DELTA for a board section write."
   (declare (ignore board))
-  (let* ((patch-fn (%find-sym '#:blackboard-wire/ag-ui "MAKE-SECTION-PATCH"))
-         (event-fn (%find-sym '#:ag-ui-protocol "MAKE-STATE-DELTA-EVENT")))
-    (when (and patch-fn event-fn (fboundp patch-fn) (fboundp event-fn))
-      (funcall event-fn
-               :delta (list (funcall patch-fn key value))))))
+  (ag-ui:make-state-delta-event
+   :delta (list (blackboard-wire/ag-ui:make-section-patch key value))))
 
 (defun sync-workflow-wire (workflow &key board status summary)
   "Push task-tree progress to A2A + AG-UI when serve/wire systems are loaded."

@@ -52,9 +52,7 @@
             (ok (equal (%section-alist board) (%section-alist fresh)))))))))
 
 (deftest resume-domain-sqlite-fresh-profile
-  (if (not (%sqlite-available-p))
-      (skip "sql-backend-sqlite3 not loadable")
-      (with-clean-registry
+  (with-clean-registry
         (with-tmp-dir (tmp)
           (let* ((profile (make-personal-profile :data-dir tmp))
                  (domain (make-echo-expert :backend (mock-llm)
@@ -69,7 +67,7 @@
                      (resumed (resume-domain "resume-sql" fresh-profile))
                      (fresh (controller-blackboard resumed)))
                 (ok (equal "echo: sql" (bb:read-section fresh :result)))
-                (ok (equal (%section-alist board) (%section-alist fresh))))))))))
+                (ok (equal (%section-alist board) (%section-alist fresh)))))))))
 
 (defun %enqueue-ksar-ids (journal task-id)
   (let ((task (task-protocol:make-durable-task :id task-id :journal journal)))

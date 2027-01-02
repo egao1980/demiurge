@@ -1,0 +1,42 @@
+
+0. Loaded: demiurge/cli. Not loaded: demiurge/corporate
+
+1. [serve] of expert.toml decides what `demiurge serve` starts
+   $ demiurge serve --config listener.toml
+     Serving listener transports HTTP 127.0.0.1:<port>
+     exit 0
+   GET http://127.0.0.1:<port>/healthz => 200
+
+2. A key nobody acts on is refused, and [serve] passes the same checks as the options
+   $ demiurge serve --config nightly.toml
+     expert.toml error (nightly.toml): improve.schedule is unsupported. Leave it empty or run improve explicitly.
+     exit 1
+   $ demiurge serve --config open.toml
+     Serving open transports HTTP 0.0.0.0:8080
+     demiurge serve error: non-loopback HTTP requires corporate auth or --insecure-local
+     exit 1
+
+3. The corporate profile without its system: a condition, not a weaker profile
+   $ demiurge serve --config corp.toml
+     profile corporate: load the system "demiurge/corporate" to use it
+     exit 1
+   packages of the login libraries in this image: none
+
+4. Load the system it names, and take the restart RETRY
+   profile corporate: load the system "demiurge/corporate" to use it
+   loaded demiurge/corporate, retry
+   => a corporate-profile, tenant acme
+   a weak session secret, as before:
+     corporate profile requires a strong external session secret (DEFAULT): refusing corporate startup (DEFAULT secret)
+
+5. The app of an expert under it: a login first
+   GET /healthz => 200
+   GET /mcp => 302 /login
+   GET /login => 302 to idp.example
+   GET /callback with a state nobody was given => 400
+   GET /callback => 302, a session cookie: yes
+
+6. The directory gives the role, the role what may be called
+     alice of tenant acme, roles reader
+     lookup-symbol ran
+     capability denied for DEMIURGE:RUN-TESTS on :LISP-DEV (principal "alice"): operation DEMIURGE:RUN-TESTS is not granted

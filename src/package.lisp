@@ -19,9 +19,9 @@
                     (#:tbsql #:task-backend-sql)
                     (#:tel #:telemetry-protocol)
                     (#:cfg #:cl-stack-config)
-                    (#:oauth2 #:cl-stack-oauth2)
-                    (#:jwt #:cl-stack-jwt)
-                    (#:ldap #:ldap-protocol)
+                    (#:http #:http-protocol)
+                    (#:http.async #:http-backend-async)
+                    (#:llm.openai #:llm-protocol-openai)
                     (#:dec #:decision-protocol)
                     (#:mem #:memory-protocol)
                     (#:dt #:datetime-protocol)
@@ -284,7 +284,28 @@
    #:acp-harness
    #:agent-ks-harness
    #:agent-ks-projection
-   #:harness-turns)
+   #:harness-turns
+   #:missing-system
+   #:missing-system-name
+   #:*extensions*
+   #:register-extension
+   #:find-extension
+   #:require-extension
+   #:extension-system
+   #:call-extensions
+   #:observe-event
+   #:+span-ksar-execute+
+   #:+span-agent-run+
+   #:profile-role-grants
+   #:profile-authenticates-p
+   #:wrap-profile-authentication
+   #:default-data-dir
+   #:build-llm-catalog
+   #:ensure-http-backend
+   #:open-sqlite-session-store
+   #:open-sqlite-journal
+   #:open-sqlite-rag-store
+   #:as-string-list)
   (:documentation
    "Expert-domain model + KSAR controller. Persistence is the task-protocol journal."))
 

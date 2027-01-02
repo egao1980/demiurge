@@ -13,7 +13,9 @@
                     (#:schema #:schema-protocol)
                     (#:toml #:toml-protocol)
                     (#:doc #:doc-extract-protocol)
+                    (#:enc #:encoding-protocol)
                     (#:ingest #:demiurge/ingest)
+                    (#:improve #:demiurge/improve)
                     (#:pathlib #:cl-stack-pathlib))
   (:export
    #:bundle-error

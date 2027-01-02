@@ -380,7 +380,7 @@
 (defun make-research-workspace (&key name board store instructions domain
                                   clip-chars mcp tree-root)
   (let* ((board (or board (bb:make-blackboard)))
-         (store (%maybe-wrap-hybrid
+         (store (%as-hybrid-store
                  (or store (rag:make-mock-vector-store
                             :dimension *research-embed-dim*))))
          (merged (merge-research-instructions instructions))
@@ -482,7 +482,7 @@
 (defun attach-workspace-to-expert-mcp (server domain &key tree-root)
   "Mount workspace:// + search/read tools on an expert MCP server.
    No-op when DOMAIN has no resolvable checkout root."
-  (unless (and server (expert-domain-p domain) (%ensure-mcp-loaded))
+  (unless (and server (expert-domain-p domain))
     (return-from attach-workspace-to-expert-mcp nil))
   (let ((ws (make-research-workspace :name (or (expert-name domain) "workspace")
                                      :domain domain
@@ -499,3 +499,5 @@
                   (or (mcp:mcp-server-instructions server)
                       (format nil "Demiurge expert ~a" (expert-name domain)))))
     ws))
+
+(register-extension :mcp-mount :workspace 'attach-workspace-to-expert-mcp)

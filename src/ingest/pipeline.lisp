@@ -78,7 +78,8 @@
   (or store obj:*object-store*))
 
 (defun %store-chunk-table (store)
-  "Slot name CHUNKS is interned in the store's home package, not this one."
+  "Slot name CHUNKS is interned in the store's home package, not this one.
+   Internals of rag-protocol and its stores: to go when rag-protocol#12 is done."
   (or (let ((acc (find-symbol "MOCK-STORE-TABLE" :rag-protocol)))
         (when (and acc (fboundp acc))
           (ignore-errors (funcall acc store))))
@@ -476,10 +477,9 @@
                                            :object-store object-store
                                            :domain domain
                                            :source source)))
-                                 (demiurge::%observe-record
-                                  "RECORD-INGEST-DOCUMENT"
-                                  :count 1
-                                  :expert (expert-name domain))
+                                 (observe-event :ingest-document
+                                                :count 1
+                                                :expert (expert-name domain))
                                  got))))
                     (dolist (id (%item-step-chunk-ids got))
                       (push (if (stringp id)

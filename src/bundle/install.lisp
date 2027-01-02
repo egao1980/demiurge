@@ -158,6 +158,8 @@
 (defun %ensure-profile (profile &key skill-store journal rag-store)
   "file-skill-store lives on the profile, never on expert-domain :steering.
    coerce-steering signals STEER-ERROR for a skill store."
+  (when (eq profile :corporate)
+    (require-extension :profile :corporate))
   (let ((p (if (deployment-profile-p profile)
                profile
                (make-instance 'personal-profile
@@ -277,13 +279,9 @@ tools. :UNRESTRICTED when DEF has no such key."
                   (max 1 (round split-ratio)))
                  (t 0))))
     (if (plusp ratio)
-        (let* ((pkg (find-package :demiurge/improve))
-               (fn (and pkg (find-symbol "MAKE-VERSIONED-KS" pkg))))
-          (if (and fn (fboundp fn))
-              (funcall fn :name (bb:ks-name ks)
-                       :current ks
-                       :split-ratio ratio)
-              ks))
+        (improve:make-versioned-ks :name (bb:ks-name ks)
+                                   :current ks
+                                   :split-ratio ratio)
         ks)))
 
 (defun %invalid-ks (def control &rest arguments)

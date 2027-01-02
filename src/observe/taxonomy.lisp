@@ -3,12 +3,6 @@
 ;;; Versioned like an API. Names are the contract; instruments are registered
 ;;; on the telemetry-protocol 0.2 provider at profile init.
 
-(defparameter +span-ksar-execute+ "demiurge.ksar.execute"
-  "Span around one knowledge-source activation record (KSAR) execute.")
-
-(defparameter +span-agent-run+ "demiurge.agent.run"
-  "Span around one ai-agent-protocol RUN-AI-AGENT invocation.")
-
 (defparameter +span-task-step+ "demiurge.task.step"
   "Span around one durable task-protocol step.")
 
@@ -186,3 +180,17 @@
                       :expert (or expert "unknown")
                       :scope (or scope "default"))
     response))
+
+(defun %record-event (event &rest arguments)
+  "The metrics of what demiurge tells its observers (OBSERVE-EVENT)."
+  (let ((record (ecase event
+                  (:queue-depth #'record-queue-depth)
+                  (:llm-usage #'record-llm-usage)
+                  (:ksar-duration #'record-ksar-duration)
+                  (:eval-score #'record-eval-score)
+                  (:ingest-document #'record-ingest-document)
+                  (:promotion #'record-promotion)
+                  (:demotion #'record-demotion))))
+    (apply record arguments)))
+
+(register-extension :observer :taxonomy '%record-event)

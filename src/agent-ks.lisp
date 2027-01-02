@@ -94,27 +94,14 @@
          (agent-ks-watch ks)))
 
 (defvar *event-backend-maker* :auto
-  "Event-backend constructor. :AUTO looks up MAKE-LIBUV-BACKEND; NIL forces missing.")
+  "Event-backend constructor. :AUTO is libuv's; NIL forces missing.")
 
 (defun %event-backend-maker ()
   (cond
-    ((eq *event-backend-maker* :auto)
-     (let ((sym (find-symbol "MAKE-LIBUV-BACKEND" :event-backend-libuv)))
-       (and sym (fboundp sym) (symbol-function sym))))
+    ((eq *event-backend-maker* :auto) #'event-backend-libuv:make-libuv-backend)
     ((eq *event-backend-maker* nil) nil)
     ((functionp *event-backend-maker*) *event-backend-maker*)
     (t (lambda () *event-backend-maker*))))
-
-(defun %durability-supported-p ()
-  "A6b hook: only forward :durability when the durability subsystem is loaded."
-  (flet ((bound (name &optional (package :ai-agent-protocol))
-           (let ((s (find-symbol name package)))
-             (and s (fboundp s)))))
-    (or (bound "MAKE-AGENT-DURABILITY")
-        (bound "WITH-AGENT-DURABILITY")
-        (bound "AGENT-RUN-DURABILITY")
-        (let ((pkg (find-package :ai-agent-protocol/durability)))
-          (and pkg (bound "COERCE-AGENT-DURABILITY" pkg))))))
 
 (defun call-with-event-loop (thunk)
   "Bind a fresh event loop on THIS thread. KSAR workers do not inherit specials."
@@ -122,8 +109,7 @@
     (unless maker
       (setf maker
             (restart-case
-                (error 'missing-event-backend
-                       :message "bind an event backend or load event-backend-libuv")
+                (error 'missing-event-backend :message "bind an event backend")
               (use-value (fn)
                 :report "Use a supplied event-backend constructor"
                 (cond
@@ -230,8 +216,7 @@ space that has them; the store of the image; or NIL."
   (let ((keys (append (when on-event (list :on-event on-event))
                       (when tools (list :tools tools))
                       (when session (list :session session))
-                      (when (and durability (%durability-supported-p))
-                        (list :durability durability)))))
+                      (when durability (list :durability durability)))))
     (call-with-agent-observe agent
                              (lambda ()
                                (apply #'agent:run-ai-agent agent prompt keys)))))

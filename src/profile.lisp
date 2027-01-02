@@ -27,16 +27,38 @@
 (defun personal-profile-p (x)
   (typep x 'personal-profile))
 
-(defun %default-data-dir (config)
+(defgeneric profile-role-grants (profile)
+  (:documentation "Role -> operations it may call, or NIL: no role is restricted.")
+  (:method (profile)
+    (declare (ignore profile))
+    nil)
+  (:method ((profile deployment-profile))
+    (and (profile-config profile)
+         (demiurge-config-corporate-role-grants (profile-config profile)))))
+
+(defgeneric profile-authenticates-p (profile)
+  (:documentation "Does an app served under PROFILE know who sends each request?
+Signals when PROFILE authenticates but its secrets are not fit to serve with.")
+  (:method (profile)
+    (declare (ignore profile))
+    nil))
+
+(defgeneric wrap-profile-authentication (app profile)
+  (:documentation "The Clack app APP behind the authentication of PROFILE, if it has one.")
+  (:method (app profile)
+    (declare (ignore profile))
+    app))
+
+(defun make-corporate-profile (&rest arguments)
+  "The corporate profile (OIDC, LDAP, tenants, Postgres) of demiurge/corporate.
+Signals MISSING-SYSTEM when that system is not loaded; there is no other
+profile in its place. ARGUMENTS: see the README."
+  (apply (require-extension :profile :corporate) arguments))
+
+(defun default-data-dir (config)
+  "Where a profile of CONFIG keeps its files."
   (or (and config (demiurge-config-paths-data-dir config))
       (namestring (merge-pathnames "demiurge/" (uiop:xdg-data-home)))))
-
-(defun %try-load (system)
-  (or (asdf:component-loaded-p system)
-      (handler-case (progn (asdf:load-system system :verbose nil) t)
-        (error (e)
-          (warn "could not load ~a: ~a" system e)
-          (and (asdf:component-loaded-p system) t)))))
 
 (defun %nonempty (value)
   (and value (plusp (length (string value))) value))
@@ -48,101 +70,55 @@
     (when kind
       (intern (string-upcase (string kind)) :keyword))))
 
-(defun %bind-http-backend (backend &key (timeout 600))
-  (let* ((http (find-package '#:http-protocol))
-         (star (and http (find-symbol "*HTTP-BACKEND*" http)))
-         (client (and http (find-symbol "*HTTP-CLIENT*" http)))
-         (make-c (and http (find-symbol "MAKE-HTTP-CLIENT" http))))
-    (when star (setf (symbol-value star) backend))
-    (when (and client make-c)
-      (setf (symbol-value client)
-            (funcall make-c backend :timeout timeout)))
-    t))
+(defun ensure-http-backend ()
+  "Bind HTTP-PROTOCOL:*HTTP-BACKEND* if unset: http-backend-async on libuv."
+  (unless http:*http-backend*
+    (let ((backend (http.async:make-async-backend)))
+      (setf http.async:*event-backend-maker* #'event-backend-libuv:make-libuv-backend
+            http:*http-backend* backend
+            http:*http-client* (http:make-http-client backend :timeout 600))))
+  t)
 
-(defun %ensure-async-http-backend ()
-  "http-backend-async × libuv — the openai-compat transport."
-  (when (and (%try-load "event-backend-libuv")
-             (%try-load "http-backend-async"))
-    (let ((make-uv (find-symbol "MAKE-LIBUV-BACKEND" :event-backend-libuv))
-          (make-http (find-symbol "MAKE-ASYNC-BACKEND" :http-backend-async))
-          (maker (find-symbol "*EVENT-BACKEND-MAKER*" :http-backend-async)))
-      (when (and make-uv (fboundp make-uv) make-http (fboundp make-http))
-        (when maker
-          (setf (symbol-value maker)
-                (lambda () (funcall make-uv))))
-        (%bind-http-backend (funcall make-http) :timeout 600)))))
-
-(defun %ensure-dexador-http-backend ()
-  "Maintenance fallback when async/libuv cannot load."
-  (when (%try-load "http-backend-dexador")
-    (let ((fn (find-symbol "MAKE-DEXADOR-BACKEND" :http-backend-dexador)))
-      (when (and fn (fboundp fn))
-        (%bind-http-backend (funcall fn) :timeout 600)))))
-
-(defun %ensure-http-backend ()
-  "Bind *HTTP-BACKEND* if unset. Prefer async×libuv; dexador is fallback."
-  (let* ((http (find-package '#:http-protocol))
-         (star (and http (find-symbol "*HTTP-BACKEND*" http))))
-    (when (and star (symbol-value star))
-      (return-from %ensure-http-backend t)))
-  (or (%ensure-async-http-backend)
-      (%ensure-dexador-http-backend)))
-
-(defun %require-catalog-symbol (system package-name symbol-name)
-  (unless (%try-load system)
-    (error 'expert-config-error
-           :message (format nil "catalog entry needs system ~a loaded" system)))
-  (let ((fn (find-symbol symbol-name package-name)))
-    (unless (and fn (fboundp fn))
-      (error 'expert-config-error
-             :message (format nil "~a:~a missing after loading ~a"
-                              package-name symbol-name system)))
-    fn))
+(defun %make-openai-compat-backend (entry)
+  (ensure-http-backend)
+  (llm.openai:make-openai-compat-backend
+   :base-url (or (%nonempty (getf entry :base-url))
+                 (%nonempty (getf entry :endpoint))
+                 "http://127.0.0.1:1234/v1")
+   :default-model (or (%nonempty (getf entry :model))
+                      (%nonempty (getf entry :default-model))
+                      "local")
+   :api-key (or (%nonempty (getf entry :api-key))
+                (let ((env (getf entry :api-key-env)))
+                  (and env (plusp (length env))
+                       (uiop:getenv env))))))
 
 (defun %make-catalog-backend (entry)
-  "Build an llm-protocol backend from a catalog entry. Live kinds error if
-   their system cannot be loaded — no silent mock fallback."
+  "The name and the llm-protocol backend of a catalog entry. A live kind that
+   cannot be made is an error — no silent mock fallback."
   (let ((kind (%catalog-kind entry))
         (name (string-downcase (string (or (%nonempty (getf entry :name))
                                            "default")))))
-    (cond
-      ((or (null kind) (member kind '(:mock :echo) :test #'eq))
-       (values name (llm:make-mock-llm-backend
-                     :prefix (or (%nonempty (getf entry :prefix)) "echo: "))))
-      ((member kind '(:lmstudio :lm-studio :openai :openai-compat) :test #'eq)
-       (unless (%ensure-http-backend)
-         (error 'expert-config-error
-                :message "openai-compat catalog entry needs http-backend-async (or dexador fallback)"))
-       (let ((fn (%require-catalog-symbol "llm-protocol-openai"
-                                          :llm-protocol-openai
-                                          "MAKE-OPENAI-COMPAT-BACKEND")))
-         (values name
-                 (funcall fn
-                          :base-url (or (%nonempty (getf entry :base-url))
-                                        (%nonempty (getf entry :endpoint))
-                                        "http://127.0.0.1:1234/v1")
-                          :default-model (or (%nonempty (getf entry :model))
-                                             (%nonempty (getf entry :default-model))
-                                             "local")
-                          :api-key (or (%nonempty (getf entry :api-key))
-                                       (let ((env (getf entry :api-key-env)))
-                                         (and env (plusp (length env))
-                                              (uiop:getenv env))))))))
-      ((member kind '(:llama-cpp :llamacpp :gguf) :test #'eq)
-       (let ((fn (%require-catalog-symbol "llm-backend-llama-cpp"
-                                          :llm-backend-llama-cpp
-                                          "MAKE-LLAMA-CPP-BACKEND")))
-         (values name
-                 (funcall fn
-                          :model-path (or (%nonempty (getf entry :model-path))
-                                          (%nonempty (getf entry :model))
-                                          (uiop:getenv "LLAMA_MODEL_PATH"))))))
-      (t
-       (error 'expert-config-error
-              :message (format nil "unknown llm catalog kind ~s for ~s"
-                               kind name))))))
+    (values
+     name
+     (case kind
+       ((nil :mock :echo)
+        (llm:make-mock-llm-backend
+         :prefix (or (%nonempty (getf entry :prefix)) "echo: ")))
+       ((:lmstudio :lm-studio :openai :openai-compat)
+        (%make-openai-compat-backend entry))
+       (t
+        (let ((extension (case kind
+                           ((:llamacpp :gguf) :llama-cpp)
+                           (t kind))))
+          (unless (or (find-extension :llm-backend extension)
+                      (extension-system :llm-backend extension))
+            (error 'expert-config-error
+                   :message (format nil "unknown llm catalog kind ~s for ~s"
+                                    kind name)))
+          (funcall (require-extension :llm-backend extension) entry)))))))
 
-(defun %build-llm-catalog (config)
+(defun build-llm-catalog (config)
   (let ((cat (llm:make-in-memory-provider-catalog))
         (entries (or (and config (demiurge-config-llm-catalog config)) nil)))
     (dolist (entry entries)
@@ -196,19 +172,15 @@
                                    '()))
             :llm-class (and bare (type-of bare))))))
 
-(defun %open-session-store (path)
-  (unless (%ensure-sqlite-backend)
-    (return-from %open-session-store
-      (conv:make-in-memory-conversation-store)))
+(defun open-sqlite-session-store (path)
+  "The conversation store in the SQLite file PATH."
   (csql:make-sql-session-store :driver :sqlite3
                                :database-name (namestring path)))
 
-(defun %open-rag-store (path)
-  (if (and path (%ensure-sqlite-backend))
-      (rag-backend-sql:make-sql-vector-store
-       :driver :sqlite3
-       :database-name (namestring path))
-      (rag-backend-memory:make-memory-vector-store)))
+(defun open-sqlite-rag-store (path)
+  "The vector store in the SQLite file PATH."
+  (rag-backend-sql:make-sql-vector-store :driver :sqlite3
+                                         :database-name (namestring path)))
 
 (defun make-personal-profile (&key data-dir config journal session-store
                                 chunker rag-store llm-catalog default-model
@@ -217,27 +189,22 @@
    LLM catalog from CONFIG (llama-cpp or LM Studio). Zero external services."
   (let* ((cfg (or config (current-demiurge-config)))
          (root (uiop:ensure-directory-pathname
-                (or data-dir (%default-data-dir cfg)))))
+                (or data-dir (default-data-dir cfg)))))
     (ensure-directories-exist root)
     (make-instance 'personal-profile
                    :kind :personal
                    :data-dir (namestring root)
                    :config cfg
                    :session-store (or session-store
-                                      (%open-session-store
-                                       (merge-pathnames "sessions.sqlite" root)))
+                                      (open-sqlite-session-store (merge-pathnames "sessions.sqlite" root)))
                    :journal (or journal
-                                (if (%ensure-sqlite-backend)
-                                    (%open-sql-journal
-                                     (merge-pathnames "journal.sqlite" root))
-                                    (task:make-in-memory-journal)))
+                                (open-sqlite-journal (merge-pathnames "journal.sqlite" root)))
                    :chunker (or chunker
                                 (rag-backend-text:make-recursive-character-chunker
                                  :size 1000 :overlap 200))
                    :rag-store (or rag-store
-                                  (%open-rag-store
-                                   (merge-pathnames "rag.sqlite" root)))
-                   :llm-catalog (or llm-catalog (%build-llm-catalog cfg))
+                                  (open-sqlite-rag-store (merge-pathnames "rag.sqlite" root)))
+                   :llm-catalog (or llm-catalog (build-llm-catalog cfg))
                    :default-model (or default-model
                                       (demiurge-config-llm-default-model cfg))
                    :skill-store skill-store

@@ -48,22 +48,15 @@
     (assert (null (getf rec :confidence)))
     (assert (null (getf rec :concentration)))
     (assert (eq :absent (bb:read-section board :result :default :absent)))
-    (let ((pkg (find-package :capability-protocol)))
-      (when pkg
-        (let ((make (find-symbol "MAKE-DECISION-INTERCEPTOR" pkg))
-              (pre (find-symbol "INTERCEPTOR-PRE" pkg))
-              (kind (find-symbol "DECISION-KIND" pkg)))
-          (when (and make pre kind (fboundp make) (fboundp pre) (fboundp kind))
-            (let ((decision (funcall pre
-                                     (funcall make
-                                              :question-id :risk
-                                              :outcome-key :allow
-                                              :deny-at 0.9
-                                              :ask-at 0.5
-                                              :lookup (make-decision-section-lookup
-                                                       board :decision/risk))
-                                     nil)))
-              (format stream "~&; interceptor ~s on p(allow) (not concentration)~%"
-                      (funcall kind decision))
-              (assert (eq :ask (funcall kind decision))))))))
+    (let ((decision (cap:interceptor-pre
+                     (cap:make-decision-interceptor
+                      :question-id :risk
+                      :outcome-key :allow
+                      :deny-at 0.9
+                      :ask-at 0.5
+                      :lookup (make-decision-section-lookup board :decision/risk))
+                     nil)))
+      (format stream "~&; interceptor ~s on p(allow) (not concentration)~%"
+              (cap:decision-kind decision))
+      (assert (eq :ask (cap:decision-kind decision))))
     (values board rec)))

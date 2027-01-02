@@ -79,13 +79,11 @@
 
 (defun %chunker-from-config (config)
   (let* ((parsed (parse-chunk-config config))
-         (size (and parsed (or (getf parsed :size) (getf parsed :chunk-size))))
-         (pkg (find-package '#:rag-backend-text))
-         (make (and pkg (find-symbol "MAKE-RECURSIVE-CHARACTER-CHUNKER" pkg))))
-    (when (and parsed make (fboundp make) size)
-      (funcall make
-               :size size
-               :overlap (or (getf parsed :overlap) 0)))))
+         (size (and parsed (or (getf parsed :size) (getf parsed :chunk-size)))))
+    (when size
+      (rag-backend-text:make-recursive-character-chunker
+       :size size
+       :overlap (or (getf parsed :overlap) 0)))))
 
 (defun %copy-ai-agent (agent &key instructions)
   (agent:make-ai-agent
@@ -176,7 +174,7 @@
                   ((bb:section-bound-p blackboard :prompt)
                    (bb:read-section blackboard :prompt))
                   (t nil)))
-         (star (find-symbol "*RAG-CHUNKER*" :rag-protocol)))
+         (old rag-protocol:*rag-chunker*))
     (when (and chunk-cfg (plusp (length (string chunk-cfg))))
       (bb:write-section blackboard :chunk-config chunk-cfg))
     (let ((*trial-restricted-catalogue*
@@ -199,13 +197,13 @@
                  ((typep (revised-ks-base ks) 'bb:knowledge-source)
                   (bb:ks-execute (revised-ks-base ks) blackboard))
                  (t nil))))
-        (if (and chunker star)
-            (let ((old (symbol-value star)))
-              (unwind-protect
-                   (progn
-                     (setf (symbol-value star) chunker)
-                     (run))
-                (setf (symbol-value star) old)))
+        (if chunker
+            ;; set, not bound: the threads of the activation see it too
+            (unwind-protect
+                 (progn
+                   (setf rag-protocol:*rag-chunker* chunker)
+                   (run))
+              (setf rag-protocol:*rag-chunker* old))
             (run))))))
 
 (defvar *current-ksar* nil
@@ -300,9 +298,7 @@
               :actual actual)))
     (bt2:with-lock-held (*observation-lock*)
       (push obs (versioned-ks-observations vks)))
-    (demiurge::%observe-record "RECORD-EVAL-SCORE"
-                               (bb:ks-name vks)
-                               (if actual 1 0))
+    (observe-event :eval-score (bb:ks-name vks) (if actual 1 0))
     obs))
 
 (defmethod ks-watch-keys ((ks versioned-ks))
