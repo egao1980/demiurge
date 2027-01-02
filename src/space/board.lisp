@@ -87,6 +87,212 @@ member's write (CALL-WITH-SPACE-MEMBER)."
 (defun %journal-task-id (space)
   (format nil "space/~a" (space-name space)))
 
+;;; The journal redacts what it stores: in a list of names it takes the one after
+;;; "secrets/k" for a secret. Names in a vector stay (task-protocol 0.10.2), so the
+;;; journal of a space writes the names in the records of the instance as vectors
+;;; and gives them back as the lists they were. Everything else, what members
+;;; write above all, goes to the journal as it is (docs/SPACE-S2.md, section 9).
+
+(defparameter *name-fields*
+  '(:members :experts :sections :fields :by :from :over :tied :about :asked :tried
+    :cases :rules :constraints :accepted-by :support :board)
+  "The fields of a record of the instance, or of the metadata of a write, that hold
+a list of names, or of references (NAME EVENT ...).")
+
+(defparameter *part-fields*
+  '(:relations :checkers :derived :trial :because :answer :checks :failed)
+  "The fields that hold a record, records, or lines of text.")
+
+(defun %proper-list-p (value)
+  (and (listp value) (null (cdr (last value)))))
+
+(defun %as-vector (value)
+  (if (and (consp value) (%proper-list-p value)) (coerce value 'simple-vector) value))
+
+(defun %as-list (value)
+  (if (simple-vector-p value) (coerce value 'list) value))
+
+(defun %code-names (value way)
+  "The names, or references, VALUE for the journal (WAY :IN) or from it (:OUT)."
+  (flet ((reference-p (item)
+           (and (consp item) (%proper-list-p item)
+                (stringp (first item)) (notany #'stringp (rest item)))))
+    (cond ((eq way :out)
+           (if (consp value) (mapcar #'%as-list value) (%as-list value)))
+          ((not (and (consp value) (%proper-list-p value))) value)
+          ((every #'stringp value) (%as-vector value))
+          ((every #'reference-p value) (mapcar #'%as-vector value))
+          (t value))))
+
+(defun %keyword-plist-p (value)
+  (and (consp value) (%proper-list-p value) (evenp (length value))
+       (loop for (field) on value by #'cddr always (keywordp field))))
+
+(defun %code-record (value way &optional facts-p)
+  "The record VALUE, a list of records, or a list of names or lines, with its names
+coded. FACTS-P: the facts in it are made of names alone."
+  (cond ((%keyword-plist-p value)
+         (loop for (field part) on value by #'cddr
+               collect field
+               collect (cond ((member field *name-fields*) (%code-names part way))
+                             ((member field *part-fields*)
+                              (%code-record part way facts-p))
+                             ((and (eq field :fact) (or facts-p (eq way :out)))
+                              (if (eq way :in) (%as-vector part) (%as-list part)))
+                             ((and (eq field :facts) (or facts-p (eq way :out)))
+                              (mapcar (if (eq way :in) #'%as-vector #'%as-list) part))
+                             (t part))))
+        ((and (consp value) (%proper-list-p value) (notevery #'stringp value))
+         (loop for part in value
+               collect (if (%keyword-plist-p part) (%code-record part way facts-p) part)))
+        ((consp value) (%code-names value way))
+        ((eq way :out) (%as-list value))
+        (t value)))
+
+(defun %code-row (row way)
+  "A kept row (KIND KEY VALUE), KEY a name or a list of them: see KEEP-RECORD-NAMES."
+  (destructuring-bind (kind key value) row
+    (list kind
+          (if (eq way :in)
+              (vector (if (listp key) (coerce key 'simple-vector) key))
+              (%as-list (svref key 0)))
+          (cond ((not (and (consp value) (%proper-list-p value))) value)
+                ((eq way :out)
+                 (if (every #'simple-vector-p value) (mapcar #'%as-list value) value))
+                ((every (lambda (item) (and (consp item) (stringp (first item)))) value)
+                 (mapcar #'%as-vector value))
+                (t value)))))
+
+(defclass space-journal (task-backend-sql:sql-task-journal)
+  ((row-prefixes :initform '() :accessor %journal-row-prefixes
+                 :documentation "Of the section names whose values are kept rows."))
+  (:documentation "The journal of a space, which loses no names to the redaction."))
+
+(defun make-space-journal (connection)
+  "The journal in the SQL database of CONNECTION as a space reads and writes it. Read
+the journal file of a space with this: a plain SQL journal shows some names of
+sections, and lists of names, as vectors."
+  (change-class (task-backend-sql:make-sql-task-journal :connection connection
+                                                        :ensure-schema t)
+                'space-journal))
+
+(defun %prefix-p (prefix name)
+  (and (>= (length name) (length prefix))
+       (string-equal prefix name :end2 (length prefix))))
+
+(defun %own-section-p (name)
+  "Is NAME a section that the instance writes, and what it writes a record?"
+  (or (%prefix-p "space/" name)
+      (and (%prefix-p "expert." name)
+           (let ((end (search "/reason" name :from-end t :test #'char-equal)))
+             (and end (= end (- (length name) (length "/reason"))))))))
+
+(defun %code-section (journal key value way)
+  "KEY and VALUE of a section for the journal, or from it. A KEY in a vector says that
+the names in VALUE are coded; it also keeps a VALUE whose KEY has a sensitive name."
+  (if (eq way :out)
+      (if (simple-vector-p key)
+          (let ((name (%plain-key key)))
+            (values name (if (%own-section-p (string name))
+                             (%code-record value way)
+                             (%code-row value way))))
+          (values key value))
+      (let ((name (string key)))
+        (cond ((%own-section-p name)
+               (values (vector key) (%code-record value way)))
+              ((and (%proper-list-p value) (= 3 (length value))
+                    (some (lambda (prefix) (%prefix-p prefix name))
+                          (%journal-row-prefixes journal)))
+               (values (vector key) (%code-row value way)))
+              (t (values key value))))))
+
+(defun %plain-key (key)
+  (if (simple-vector-p key) (svref key 0) key))
+
+(defun %code-metadata (metadata keys way)
+  "The METADATA of a write of the sections KEYS. What the control board and the
+impasses reason about is names alone; the facts of a rules expert hold values."
+  (%code-record metadata way
+                (loop for key in keys
+                      for name = (string (%plain-key key))
+                      always (or (%prefix-p "space/control/" name)
+                                 (%prefix-p "space/impasse" name)))))
+
+(defun %code-step (journal name result way)
+  "RESULT of the board step NAME of blackboard-journal, with its names coded."
+  (labels ((change (change)
+             (destructuring-bind (kind key &optional (value nil value-p)) change
+               (if value-p
+                   (list* kind (multiple-value-list (%code-section journal key value way)))
+                   change)))
+           (with-fields (coder)
+             (loop for (field part) on result by #'cddr
+                   collect field collect (funcall coder field part))))
+    (cond
+      ((equal name "write-section")
+       (multiple-value-bind (key value)
+           (%code-section journal (getf result :key) (getf result :value) way)
+         (with-fields (lambda (field part)
+                        (case field
+                          (:key key)
+                          (:value value)
+                          (:metadata (%code-metadata part (list (getf result :key)) way))
+                          (t part))))))
+      ((equal name "annotate-section")
+       (with-fields (lambda (field part)
+                      (if (eq field :metadata)
+                          (%code-metadata part (list (getf result :key)) way)
+                          part))))
+      ((equal name "update-sections")
+       (with-fields (lambda (field part)
+                      (case field
+                        (:changes (mapcar #'change part))
+                        (:metadata (%code-metadata
+                                    part (mapcar #'second (getf result :changes)) way))
+                        (t part)))))
+      ((equal name "snapshot-blackboard")
+       (with-fields
+           (lambda (field part)
+             (case field
+               (:sections (loop for (key value) in part
+                                collect (multiple-value-list
+                                         (%code-section journal key value way))))
+               (:events (loop for (key number kind metadata . more) in part
+                              collect (list* key number kind
+                                             (%code-metadata metadata (list key) way)
+                                             more)))
+               (:steps (loop for (step step-result . more) in part
+                             collect (list* step (%code-step journal step step-result way)
+                                            more)))
+               (t part)))))
+      (t result))))
+
+(defun %code-event (journal event way)
+  "Code the names in the result of EVENT, in place."
+  (when (and (typep event 'task-protocol:step-completed)
+             (%keyword-plist-p (task-protocol:step-result event)))
+    (setf (task-protocol:step-result event)
+          (%code-step journal (task-protocol:step-name event)
+                      (task-protocol:step-result event) way)))
+  event)
+
+(defmethod task-protocol:append-event :around ((journal space-journal) event)
+  (%code-event journal event :in)
+  (%code-event journal (call-next-method) :out))
+
+(defmethod task-protocol:journal-events :around ((journal space-journal) task)
+  (loop for event in (call-next-method)
+        collect (%code-event journal event :out)))
+
+(defun keep-record-names (space prefix)
+  "Say that the values of the sections of SPACE whose names start with PREFIX are
+rows (KIND KEY VALUE) of a store, KEY a name or a list of names. The redaction of
+the journal then leaves the names in KEY alone, and VALUE with its key."
+  (let ((journal (blackboard-journal:board-journal (%require-open space))))
+    (when (typep journal 'space-journal)
+      (pushnew prefix (%journal-row-prefixes journal) :test #'string-equal))
+    prefix))
+
 (defun %attach-journal (space board)
   "Open the journal file of SPACE, replay its sections and workspaces into
 BOARD, and journal BOARD from now on. The agenda is not replayed: what an
@@ -96,8 +302,7 @@ expert already did is not done again."
                                            :database-name (uiop:native-namestring file)))
          (task-id (%journal-task-id space)))
     (setf (%space-connection space) connection)
-    (let ((journal (task-backend-sql:make-sql-task-journal :connection connection
-                                                           :ensure-schema t)))
+    (let ((journal (make-space-journal connection)))
       (%as-instance (space)
         (blackboard-journal:replay-blackboard journal :blackboard board
                                                       :task-id task-id

@@ -94,7 +94,8 @@ the space was closed. The operator rules let WRITER write member.<writer>/*."
     (bt2:with-lock-held (*board-stores-lock*)
       (when (gethash board *board-stores*)
         (error 'space-store-error :space space :message "they have a store already."))
-      (collab:load-records store (%kept-rows board writer))
+      (progn (space:keep-record-names space (%records-namespace writer))
+        (collab:load-records store (%kept-rows board writer)))
       (setf (gethash board *board-stores*) store))))
 
 (defun import-collab-records (space records &key (writer "collab"))
@@ -116,5 +117,6 @@ of the board: all of them are there, or none."
                :space space
                :message "there are some already; an import goes into a space without any."))
       (when rows
-        (%write-rows space board writer rows)))
+        (progn (space:keep-record-names space (%records-namespace writer))
+          (%write-rows space board writer rows))))
     (length rows)))

@@ -99,6 +99,29 @@
       (ok (equal '("7392" "next") (mapcar #'c:message-text
                                           (c:inbox-messages (c:read-inbox store "l2" "win"))))))))
 
+(deftest sensitive-names-in-keys-keep-their-records
+  ;; demiurge#110: the record after the key "secret-lane" was hidden
+  (flet ((fill-store (store)
+           (c:register-host store "password-host" :os "macos")
+           (c:register-host store "win" :os "windows")
+           (c:announce store "secret-lane" "password-host" :repo "token-repo" :item "o/token-repo#5")
+           (c:reserve-version store "token-repo" "0.2.0" "secret-lane")
+           (c:mark-published store "token-repo" "0.1.0" :lane "secret-lane" :host "password-host")
+           (c:post-message store '(:lane "secret-lane") :question "Which port?" :author "l2" :host "win")
+           (c:read-inbox store "secret-lane" "password-host")
+           store))
+    (with-space-store (space store)
+      (let ((before (c:store-records (fill-store store))))
+        (ok (same-rows-p before (c:store-records (setf store (reopened space)))))
+        (blackboard-journal:snapshot-blackboard (space:space-board space))
+        (ok (same-rows-p before (c:store-records (setf store (reopened space)))))
+        (testing "a secret in a record is hidden"
+          (c:post-message store '(:lane "secret-lane") :notice "password=hunter2"
+                                                       :author "l2" :host "win" :data '(:argv ("login" "--password" "hunter2")))
+          (let ((text (format nil "~s" (c:store-records (reopened space)))))
+            (ok (search "--password" text))
+            (ok (not (search "hunter2" text)))))))))
+
 (deftest a-store-ends-with-its-board
   (with-space-store (space store)
     (c:post-message store :everyone :notice "one")

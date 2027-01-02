@@ -54,6 +54,8 @@
    #:find-space
    #:list-spaces
    #:make-anonymous-space
+   #:keep-record-names
+   #:make-space-journal
    #:board-space
 
    ;; a space

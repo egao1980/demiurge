@@ -45,6 +45,9 @@ false and the record never answers with it. The same holds for a result the
 journal cannot write down. Equal arguments are equal whatever the order of the
 members of a JSON object.
 
+JSON arrays are redacted like lists: in `["login", "--password", "p1"]` the last
+one is hidden (since 0.30.1). `tool-call-arguments` still has a vector.
+
 An anonymous space keeps its record in memory.
 
 ## What a tool declares
