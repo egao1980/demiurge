@@ -1,0 +1,28 @@
+(defpolicy operator ()
+  ;; the owner may do everything
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+
+  ;; an agent reads, suggests rules, and has to ask before it changes the repairs
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id agents-suggest :action propose :resource "space/learned/*" :when (role agent))
+  (ask :id agents-ask :action write :resource (:exact "repairs") :when (role agent)
+       :feedback "The owner decides what is broken.")
+
+  ;; the helper that follows rules
+  (permit :id workers-read :action read :when (role worker))
+  (permit :id workers-write :action write :resource (:exact "calls") :when (role worker))
+
+  ;; the helper that writes: it may read papers, and has to ask before it saves one
+  (permit :id writer-reads :action read :when (role writer))
+  (permit :id writer-answers :action write :resource (:exact "answer") :when (role writer))
+  (permit :id writer-looks :action call :resource "papers/read" :when (role writer))
+  (ask :id writer-asks :action call :resource "papers/save" :when (role writer)
+       :feedback "The owner decides what is put on the door.")
+
+  ;; the assistant: never more than the person it works for
+  (permit :id assistant-reads :action read :when (role assistant))
+  (permit :id assistant-writes :action write :resource (:exact "errand") :when (role assistant))
+  (permit :id assistant-suggests :action propose :resource "space/learned/*" :when (role assistant))
+
+  (default (forbid :id no-operator-rule :feedback "No rule of this space permits this.")))

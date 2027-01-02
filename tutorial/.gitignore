@@ -1,0 +1,7 @@
+/my-house/
+journal.sqlite*
+visitor.json
+/papers/door.txt
+door.txt
+cl-repo.lock
+.cl-repository/

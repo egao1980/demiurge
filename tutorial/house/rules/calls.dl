@@ -1,0 +1,1 @@
+(rule leak (:call ?place "plumber") :- (:repair ?place "leak"))
