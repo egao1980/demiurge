@@ -816,6 +816,18 @@
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
 
+(defsystem "demiurge/console/web/tests"
+  :description "Those of demiurge/console/tests that need a browser, by themselves: for a machine that has one where the others run without"
+  :depends-on ("demiurge/console/tests")
+  :perform (test-op (o c)
+                    (dolist (name '("THE-CONSOLE-DEMO-IN-A-BROWSER"
+                                    "THE-DRAFTS-DEMO-IN-A-BROWSER"
+                                    "THE-ASSISTANT-DEMO-IN-A-BROWSER"
+                                    "A-PERSON-SIGNS-IN-WITH-A-BROWSER"))
+                      (unless (symbol-call :rove :run-test
+                                           (find-symbol* name :demiurge/console/tests))
+                        (error "~A failed for ~A" name (component-name c))))))
+
 (defsystem "demiurge/integration/tests"
   :description "Every part of spaces on one space doing one job: the steps of demos/desk, and what each must leave on the board"
   :depends-on ("demiurge"
