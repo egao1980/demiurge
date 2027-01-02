@@ -203,7 +203,14 @@ A person may put their own suggestion in force, as with other lessons
 
 ## Not here
 
-Filed as items of their own: an ACP harness; choosing in the manifest which commands it may
-name, its language, and limits in turns and tokens; its memory of how a person likes to
-work; examples and the vocabulary as sections; the line of text in the list of commands when
-there is no model (it opens empty); stopping an answer under way.
+Each is an item of its own:
+
+- an ACP harness (#185);
+- choosing in the manifest which commands it may name, its language, and limits in turns and
+  tokens; stopping an answer under way (#186);
+- its memory of how a person likes to work (#187);
+- its vocabulary and examples as sections, and more ways to correct it (#188);
+- how well real models work with it: all of them are scripted so far (#189);
+- the foot on the screen in a small terminal, also under an answer (#190);
+- what was typed, in the list of commands, when there is no model: it opens empty
+  (egao1980/ui-protocol#145).
