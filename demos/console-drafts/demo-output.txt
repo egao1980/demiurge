@@ -1,0 +1,565 @@
+
+1. The owner's console. Nothing waits
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home   Drafts   Helpers   People   History                                        │Pick an item to read it, to ask how we know it, or to
+   |Needs you                                                                          │change it.
+   |Nothing needs you.                                                                 │
+   |What happened                                                                      │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │
+   |owner wrote [ note ]: One release build on two days a week.                        │
+   |owner wrote [ builds ]: Monday 1 · Thursday 1                                      │
+   |What is here                                                                       │
+   | Item    Says                       Where it comes from                            │
+   | builds  Monday 1 · Thursday 1      written by owner                               │
+   | hours   6                          worked out by cost                             │
+   | note    One release build on two…  written by owner                               │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+2. An agent works in a draft. Nothing changes here. A call that reaches outside does not run
+   claude, in draft 1: github/create-issue
+   => refused: this is a draft. The call is noted for whoever accepts it
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home   Drafts (1)   Helpers   People   History                                    │Pick an item to read it, to ask how we know it, or to
+   |Needs you                                                                          │change it.
+   |Nothing needs you.                                                                 │
+   |What happened                                                                      │
+   |claude opened [ draft 1 ]: Two more builds a week                                  │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │
+   |owner wrote [ note ]: One release build on two days a week.                        │
+   |owner wrote [ builds ]: Monday 1 · Thursday 1                                      │
+   |What is here                                                                       │
+   | Item    Says                       Where it comes from                            │
+   | builds  Monday 1 · Thursday 1      written by owner                               │
+   | hours   6                          worked out by cost                             │
+   | note    One release build on two…  written by owner                               │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+3. The agent says it is ready. Now it waits for the owner
+   claude: ready-draft 1
+   => ready
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home (1)   Drafts (1)   Helpers   People   History                                │Pick an item to read it, to ask how we know it, or to
+   |Needs you (1)                                                                      │change it.
+   |claude has [ draft 1 ] ready: Two more builds a week.                              │
+   |[ Look at it ]                                                                     │
+   |What happened                                                                      │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │
+   |claude opened [ draft 1 ]: Two more builds a week                                  │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │
+   |owner wrote [ note ]: One release build on two days a week.                        │
+   |owner wrote [ builds ]: Monday 1 · Thursday 1                                      │
+   |What is here                                                                       │
+   | Item    Says                       Where it comes from                            │
+   | builds  Monday 1 · Thursday 1      written by owner                               │
+   | hours   6                          worked out by cost                             │
+   | note    One release build on two…  written by owner                               │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+4. What it would change: each item, what goes, what comes, and all of the new value
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home (1)   Drafts (1)   Helpers   People   History                                │Draft 1                                                █
+   |Needs you (1)                                                                      │Two more builds a week                                 │
+   |claude has [ draft 1 ] ready: Two more builds a week.                              │claude says it is ready: Fixes reach people sooner.    │
+   |[ Look at it ]                                                                     │What it would change                                   │
+   |What happened                                                                      │[ builds ] would change, by claude.                    │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │It said: Monday 1 · Thursday 1                         │
+   |claude opened [ draft 1 ]: Two more builds a week                                  │It adds: Monday 2 · Friday 1                           │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │It takes out: Monday 1                                 │
+   |owner wrote [ note ]: One release build on two days a week.                        │It would say:                                          │
+   |owner wrote [ builds ]: Monday 1 · Thursday 1                                      │ Day       Count                                       │
+   |What is here                                                                       │ Monday    2                                           │
+   | Item    Says                       Where it comes from                            │ Thursday  1                                           │
+   | builds  Monday 1 · Thursday 1      written by owner                               │ Friday    1                                           │
+   | hours   6                          worked out by cost                             │On its own claude would have had to ask a person for   │
+   | note    One release build on two…  written by owner                               │this.                                                  │
+   |                                                                                   │[ note ] would change, by claude.                      ▼
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Show what a draft would change, what would follow and what was only intended
+
+5. What would follow is another thing, and so is what was only intended: accepting runs none of it
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home (1)   Drafts (1)   Helpers   People   History                                │It would say:                                          ▲
+   |Needs you (1)                                                                      │Two more builds: fixes reach people sooner.            │
+   |claude has [ draft 1 ] ready: Two more builds a week.                              │On its own claude would have had to ask a person for   │
+   |[ Look at it ]                                                                     │this.                                                  │
+   |What happened                                                                      │What would follow from it                              │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │[ hours ] would say 12 (now 6). cost works it          │
+   |claude opened [ draft 1 ]: Two more builds a week                                  │out.                                                   │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │The helpers work this out again in the space.          │
+   |owner wrote [ note ]: One release build on two days a week.                        │What was only intended                                 │
+   |owner wrote [ builds ]: Monday 1 · Thursday 1                                      │claude wanted to call github/create-issue, with title  │
+   |What is here                                                                       │Announce the new days. That has not happened.          │
+   | Item    Says                       Where it comes from                            │Accepting the draft runs none of these calls.          │
+   | builds  Monday 1 · Thursday 1      written by owner                               │Nothing else changed in the space meanwhile.           │
+   | hours   6                          worked out by cost                             │No model was asked in it.                              │
+   | note    One release build on two…  written by owner                               │[ Accept ] [ Ask for changes... ] [ Turn down... ]     │
+   |                                                                                   │[ Close ]                                              █
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Show what a draft would change, what would follow and what was only intended
+
+6. The owner does not want a release on a Friday, and says so
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home (1)   Drafts (1)   Helpers   People   History                                │It would say:                                          ▲
+   |Needs you (1)                                                                      │Two more builds: fixes reach people sooner.            │
+   |claude has [ draft 1 ] ready: Two more builds a week.                              │On its own claude would have had to ask a person for   │
+   |[ Look at it ]                                                                     │this.                                                  │
+   |What happened                                                                      │What would follow from it                              │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │[ hours ] would say 12 (now 6). cost works it          │
+   |claude opened [ draft 1 ]: Two more builds a week                                  │out.                                                   │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │The helpers work this out again in the space.          │
+   |owner wrote [ note ]: One release build on two days a week.                        │What was only intended                                 │
+   |owner wrote [ builds ]: Monday 1 · Thursday 1                                      │claude wanted to call github/create-issue, with title  │
+   |What┌─Ask for changes...───────────────────────────────────────────────────────────────────────────────────────────────────────────────┐   │
+   | Ite│Text: Not on a Friday.                                                                                                            │   │
+   | bui│What should be different                                                                                                          │   │
+   | hou│[ Run ]                                                                                                                           │   │
+   | not│[ Cancel ]                                                                                                                        │   │
+   |    └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘   █
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+7. The draft goes back to the agent, with the sentence. It is open again
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner asked for changes of draft 1.
+   | Home   Drafts (1)   Helpers   People   History                                    │Draft 1                                                █
+   |Needs you                                                                          │Two more builds a week                                 │
+   |Nothing needs you.                                                                 │claude has not said that it is ready.                  │
+   |What happened                                                                      │owner asked for changes: Not on a Friday.              │
+   |owner asked for changes of [ draft 1 ]: Not on a Friday.                           │What it would change                                   │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │[ builds ] would change, by claude.                    │
+   |claude opened [ draft 1 ]: Two more builds a week                                  │It said: Monday 1 · Thursday 1                         │
+   |cost worked out [ hours ] from [ builds ]: 6                                       │It adds: Monday 2 · Friday 1                           │
+   |owner wrote [ note ]: One release build on two days a week.                        │It takes out: Monday 1                                 │
+   |What is here                                                                       │It would say:                                          │
+   | Item    Says                       Where it comes from                            │ Day       Count                                       │
+   | builds  Monday 1 · Thursday 1      written by owner                               │ Monday    2                                           │
+   | hours   6                          worked out by cost                             │ Thursday  1                                           │
+   | note    One release build on two…  written by owner                               │ Friday    1                                           │
+   |                                                                                   │On its own claude would have had to ask a person for   │
+   |                                                                                   │this.                                                  ▼
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Send a draft back to who works in it, with a sentence on what should be different
+
+8. The agent did it. Meanwhile another agent has a draft of its own
+   claude: ready-draft 1    codex: ready-draft 2
+   => ready, ready
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner asked for changes of draft 1.
+   | Home (2)   Drafts (2)   Helpers   People   History                                │Draft 1                                                █
+   |Needs you (2)                                                                      │Two more builds a week                                 │
+   |claude has [ draft 1 ] ready: Two more builds a week.                              │claude says it is ready: No Friday: two on Monday and  │
+   |[ Look at it ]                                                                     │two on Thursday.                                       │
+   |codex has [ draft 2 ] ready: One long day.                                         │owner asked for changes: Not on a Friday.              │
+   |[ Look at it ]                                                                     │What it would change                                   │
+   |What happened                                                                      │[ builds ] would change, by claude.                    │
+   |claude says that [ draft 1 ] is ready: No Friday: two on Monday and two            │It said: Monday 1 · Thursday 1                         │
+   |on Thursday.                                                                       │It adds: Monday 2 · Thursday 2                         │
+   |codex says that [ draft 2 ] is ready: All of it on one day.                        │It takes out: Monday 1 · Thursday 1                    │
+   |codex opened [ draft 2 ]: One long day                                             │It would say:                                          │
+   |owner asked for changes of [ draft 1 ]: Not on a Friday.                           │ Day       Count                                       │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │ Monday    2                                           │
+   |What is here                                                                       │ Thursday  2                                           │
+   | Item    Says                       Where it comes from                            │On its own claude would have had to ask a person for   │
+   | builds  Monday 1 · Thursday 1      written by owner                               │this.                                                  ▼
+   | hours   6                          worked out by cost                             │
+   | note    One release build on two…  written by owner                               │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Send a draft back to who works in it, with a sentence on what should be different
+
+9. The two side by side, with what is here now
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner asked for changes of draft 1.
+   |Draft 1 beside draft 2                                                                                                                     │
+   |Draft 1, Two more builds a week, by claude. No Friday: two on Monday and two on Thursday.                                                  │
+   |Draft 2, One long day, by codex. All of it on one day.                                                                                     │
+   |What they would change                                                                                                                     │
+   | Item    In the space now                  Draft 1                        Draft 2                                                          │
+   | builds  Monday 1 · Thursday 1             Monday 2 · Thursday 2          Wednesday 4                                                      │
+   | note    One release build on two days a…  Two more builds: fixes reach…  as it is                                                         │
+   |What would follow                                                                                                                          │
+   | Item   In the space now  Draft 1  Draft 2                                                                                                 │
+   | hours  6                 12       12                                                                                                      │
+   |[ Look at draft 1 ] [ Look at draft 2 ] [ Close ]                                                                                          │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+10. The owner accepts, and the agent wrote in it just before. Nothing is accepted: it is shown again
+   claude, in draft 1: space-write note
+   => written, in the draft
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |Draft 1, or the space under it, changed since you looked at it. Nothing was accepted. Here is how it is now.
+   | Home (1)   Drafts (2)   Helpers   People   History                                │Two builds on each of two days.                        ▲
+   |Needs you (1)                                                                      │On its own claude would have had to ask a person for   │
+   |codex has [ draft 2 ] ready: One long day.                                         │this.                                                  │
+   |[ Look at it ]                                                                     │What would follow from it                              │
+   |What happened                                                                      │[ hours ] would say 12 (now 6). cost works it          │
+   |claude says that [ draft 1 ] is ready: No Friday: two on Monday and two            │out.                                                   │
+   |on Thursday.                                                                       │The helpers work this out again in the space.          │
+   |codex says that [ draft 2 ] is ready: All of it on one day.                        │What was only intended                                 │
+   |codex opened [ draft 2 ]: One long day                                             │claude wanted to call github/create-issue, with title  │
+   |owner asked for changes of [ draft 1 ]: Not on a Friday.                           │Announce the new days. That has not happened.          │
+   |claude says that [ draft 1 ] is ready: Fixes reach people sooner.                  │Accepting the draft runs none of these calls.          │
+   |What is here                                                                       │Nothing else changed in the space meanwhile.           │
+   | Item    Says                       Where it comes from                            │No model was asked in it.                              │
+   | builds  Monday 1 · Thursday 1      written by owner                               │[ Accept ] [ Ask for changes... ] [ Turn down... ]     │
+   | hours   6                          worked out by cost                             │[ Put beside draft 2 ]                                 │
+   | note    One release build on two…  written by owner                               │[ Close ]                                              █
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+11. Now the owner has seen that, and accepts. It is one change of the space
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner accepted draft 1: builds and note changed.
+   | Home (1)   Drafts (1)   Helpers   People   History                                │Draft 1                                                │
+   |Needs you (1)                                                                      │Two more builds a week                                 │
+   |codex has [ draft 2 ] ready: One long day.                                         │owner accepted it. It is in the space now.             │
+   |[ Look at it ]                                                                     │claude opened it and said: The note says it too.       │
+   |What happened                                                                      │owner asked for changes: Not on a Friday.              │
+   |owner accepted [ draft 1 ]: Two more builds a week                                 │It changed builds and note.                            │
+   |[ note ] changed: Two builds on each of two days. (claude wrote it in a            │[ Close ]                                              │
+   |draft, owner accepted it)                                                          │
+   |[ builds ] changed: Monday 2 · Thursday 2 (claude wrote it in a draft,             │
+   |owner accepted it)                                                                 │
+   |claude says that [ draft 1 ] is ready: The note says it too.                       │
+   |claude says that [ draft 1 ] is ready: No Friday: two on Monday and two            │
+   |on Thursday.                                                                       │
+   |What is here                                                                       │
+   | Item    Says                        Where it comes from                           │
+   | builds  Monday 2 · Thursday 2       claude, accepted by owner                     │
+   | hours   6                           out of date; worked out by cost               │
+   | note    Two builds on each of two…  claude, accepted by owner                     │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+12. The item says who wrote it and who accepted it. The helper has worked out the hours again
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |The helpers worked.
+   | Home (1)   Drafts (1)   Helpers   People   History                                │builds
+   |Needs you (1)                                                                      │claude wrote it in a draft, and owner accepted it.
+   |codex has [ draft 2 ] ready: One long day.                                         │ Day       Count
+   |[ Look at it ]                                                                     │ Monday    2
+   |What happened                                                                      │ Thursday  2
+   |cost worked out [ hours ] from [ builds ]: 12                                      │[ How do we know? ] [ What is it for? ]
+   |owner accepted [ draft 1 ]: Two more builds a week                                 │[ Change... ] [ Conclude... ]
+   |[ note ] changed: Two builds on each of two days. (claude wrote it in a            │[ This is wrong... ]
+   |draft, owner accepted it)                                                          │[ Close ]
+   |[ builds ] changed: Monday 2 · Thursday 2 (claude wrote it in a draft,             │
+   |owner accepted it)                                                                 │
+   |claude says that [ draft 1 ] is ready: The note says it too.                       │
+   |What is here                                                                       │
+   | Item    Says                        Where it comes from                           │
+   | builds  Monday 2 · Thursday 2       claude, accepted by owner                     │
+   | hours   12                          worked out by cost                            │
+   | note    Two builds on each of two…  claude, accepted by owner                     │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+
+13. The other draft began from what is not true any more. There is no Accept
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |The helpers worked.
+   | Home (1)   Drafts (1)   Helpers   People   History                                │ Wednesday  4                                          ▲
+   |Needs you (1)                                                                      │On its own codex would have had to ask a person for    │
+   |codex has [ draft 2 ] ready: One long day.                                         │this.                                                  │
+   |[ Look at it ]                                                                     │What would follow from it                              │
+   |What happened                                                                      │[ hours ] would say 12 (now 12). cost works            │
+   |cost worked out [ hours ] from [ builds ]: 12                                      │it out.                                                │
+   |owner accepted [ draft 1 ]: Two more builds a week                                 │The helpers work this out again in the space.          │
+   |[ note ] changed: Two builds on each of two days. (claude wrote it in a            │Meanwhile [ hours ] and [ note ] changed in            │
+   |draft, owner accepted it)                                                          │the space. That does not stop the draft.               │
+   |[ builds ] changed: Monday 2 · Thursday 2 (claude wrote it in a draft,             │No model was asked in it.                              │
+   |owner accepted it)                                                                 │It cannot be accepted yet: [ builds ] changed          │
+   |claude says that [ draft 1 ] is ready: The note says it too.                       │in the space since it began. Bring it up to            │
+   |What is here                                                                       │date first, and look at it again.                      │
+   | Item    Says                        Where it comes from                           │[ Bring up to date ]                                   │
+   | builds  Monday 2 · Thursday 2       claude, accepted by owner                     │[ Ask for changes... ] [ Turn down... ]                │
+   | hours   12                          worked out by cost                            │[ Close ]                                              █
+   | note    Two builds on each of two…  claude, accepted by owner                     │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Show what a draft would change, what would follow and what was only intended
+
+14. Both changed the same item. The console asks which one holds, and decides nothing
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |builds changed in draft 2 and in the space. Say which one holds.
+   | Home (1)   Drafts (1)   Helpers   People   History                                │it out.                                                ▲
+   |Needs you (1)                                                                      │The helpers work this out again in the space.          │
+   |codex has [ draft 2 ] ready: One long day.                                         │Meanwhile [ hours ] and [ note ] changed in            │
+   |[ Look at it ]                                                                     │the space. That does not stop the draft.               │
+   |What happened                                                                      │No model was asked in it.                              │
+   |cost worked out [ hours ] from [ builds ]: 12                                      │It cannot be accepted yet: [ builds ] changed          │
+   |owner accepted [ draft 1 ]: Two more builds a week                                 │in the space since it began. Bring it up to            │
+   |[ note ] changed: Two builds on each of two days. (claude wrote it in a            │date first, and look at it again.                      │
+   |draft, owner accepted it)                                                          │[ builds ] changed in the draft and in the             │
+   |[ builds ] changed: Monday 2 · Thursday 2 (claude wrote it in a draft,             │space. Which one holds?                                │
+   |owner accepted it)                                                                 │In the draft it says: Wednesday 4                      │
+   |claude says that [ draft 1 ] is ready: The note says it too.                       │In the space owner wrote: Monday 2 · Thursday 2        │
+   |What is here                                                                       │[ Keep the draft's ] [ Take the space's ]              │
+   | Item    Says                        Where it comes from                           │[ Bring up to date ]                                   │
+   | builds  Monday 2 · Thursday 2       claude, accepted by owner                     │[ Ask for changes... ] [ Turn down... ]                │
+   | hours   12                          worked out by cost                            │[ Close ]                                              █
+   | note    Two builds on each of two…  claude, accepted by owner                     │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Start a draft from the space as it is now, with its changes on top. Accepts nothing
+
+15. The owner turns it down, and says why. Nothing waits
+
+   |Space release-builds
+   |When the release builds run.   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner turned draft 2 down.
+   | Home   Drafts   Helpers   People   History                                        │Draft 2                                                │
+   |Needs you                                                                          │One long day                                           │
+   |Nothing needs you.                                                                 │owner turned it down: One long day is too much.        │
+   |What happened                                                                      │codex opened it and said: All of it on one day.        │
+   |owner turned [ draft 2 ] down: One long day is too much.                           │It would have changed builds.                          │
+   |cost worked out [ hours ] from [ builds ]: 12                                      │[ Close ]                                              │
+   |owner accepted [ draft 1 ]: Two more builds a week                                 │
+   |[ note ] changed: Two builds on each of two days. (claude wrote it in a            │
+   |draft, owner accepted it)                                                          │
+   |[ builds ] changed: Monday 2 · Thursday 2 (claude wrote it in a draft,             │
+   |owner accepted it)                                                                 │
+   |What is here                                                                       │
+   | Item    Says                        Where it comes from                           │
+   | builds  Monday 2 · Thursday 2       claude, accepted by owner                     │
+   | hours   12                          worked out by cost                            │
+   | note    Two builds on each of two…  claude, accepted by owner                     │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |
+   |Let the helpers work until nothing is left to do
+
+Done.

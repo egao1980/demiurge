@@ -33,7 +33,7 @@
           #'< :key #'first)))
 
 (defun look-up-draft (space member id record)
-  (let ((shown (and (space:draft-open-to-p space member id :read)
+  (let ((shown (and (space:draft-readable-p space member id)
                     (handler-case (space:draft-record space member id)
                       ;; decided or closed in this moment
                       (space:draft-error () nil)))))
@@ -152,7 +152,7 @@ accepted: two lists of keywords."
                                                 (:return :return))
                      when (may-p space member "accept" resource (list argument id))
                        collect (list :may action))
-               (when (space:draft-open-to-p space member id :work) '((:may :work)))))))
+               (when (space:draft-workable-p space member id) '((:may :work)))))))
       (flet ((answers (goal)
                (loop for binding in (logic:query program goal)
                      collect (cdr (assoc '?it binding)))))
@@ -166,7 +166,9 @@ accepted: two lists of keywords."
           for name = (space:member-name other)
           when (if draft
                    ;; who opened it may too, and no rule says so
-                   (space:draft-open-to-p space name draft (if (equal action "work") :work :read))
+                   (if (equal action "work")
+                       (space:draft-workable-p space name draft)
+                       (space:draft-readable-p space name draft))
                    (eq :permit (policy:decision-effect
                                 (space:space-request space other action resource
                                                      :arguments arguments))))
@@ -186,9 +188,8 @@ accepted: two lists of keywords."
 (defun draft-view (space member id)
   "All that the screen says of the draft ID, a plist, or NIL when there is none for MEMBER to
 see: what DRAFT-CHANGES says, and for one that is open :OFFERS and :STOPS (DRAFT-OFFERS),
-:UNWRITABLE, :OTHERS who may accept it, :CHECKS, the checks that accepted each change, :REFUSED,
-the changes a check refused in the draft, and :TURNS, how many times a model was asked in it.
-One that is decided has :DECIDED-BY."
+:UNWRITABLE, :OTHERS who may accept it, :CHECKS, the checks that accepted each change, and
+:REFUSED, the changes a check refused in the draft. One that is decided has :DECIDED-BY."
   (handler-case
       (let* ((shown (space:draft-changes space member id))
              (draft (space:draft-space space id))
@@ -213,8 +214,7 @@ One that is decided has :DECIDED-BY."
                            (lambda (proposal)
                              (and (eq :refused (getf proposal :state))
                                   (readable-p space member (getf proposal :entry))))
-                           (space:space-proposals draft))
-                 :turns (length (demiurge:harness-turns draft))))))
+                           (space:space-proposals draft))))))
     (space:draft-not-open ()
       (handler-case (let ((record (space:draft-record space member id)))
                       (and (getf record :decided-by) record))
@@ -234,13 +234,13 @@ One that is decided has :DECIDED-BY."
   "The item NAME as it is in the draft ID, for MEMBER: :ID, :ENTRY, :HOW, the lines that say how
 we know it, and :WRITABLE. NIL when it is not there for them to read."
   (handler-case
-      (when (space:draft-open-to-p space member id :read)
+      (when (space:draft-readable-p space member id)
         (let ((draft (space:draft-space space id)))
           (when (readable-p draft member name)
             (let ((entry (project-entry draft member name (space:stale-entries draft))))
               (list :id id :entry entry
                     :how (and (entry-present entry) (how-lines draft member name))
-                    :writable (and (space:draft-open-to-p space member id :work)
+                    :writable (and (space:draft-workable-p space member id)
                                    (null (entry-by entry))
                                    (may-p draft member "write" name)))))))
     (space:draft-error () nil)))
@@ -262,7 +262,7 @@ we know it, and :WRITABLE. NIL when it is not there for them to read."
 
 (defun stop-line (shown why)
   "Why the draft cannot be accepted, and what can be done about it."
-  (destructuring-bind (&key changes hidden behind hidden-behind unwritable others own
+  (destructuring-bind (&key changes hidden behind hidden-behind unwritable others own experts
                        &allow-other-keys)
       shown
     (ecase why
@@ -280,7 +280,10 @@ we know it, and :WRITABLE. NIL when it is not there for them to read."
                                                   (list (hidden-words hidden-behind)))))
                           " changed in the space since it began. Bring it up to date first, and look at it again."
                           (and (plusp hidden-behind)
-                               " Somebody who may read that has to do it.")))
+                               " Somebody who may read that has to do it.")
+                          (and experts
+                               (format nil " That may ask a model again, for ~{~a~}."
+                                       (and-parts experts)))))
       (:not-theirs
        (if own
            (make-line 0 "You opened it or wrote in it, so you do not accept it: somebody else does, or a person.")
@@ -318,6 +321,8 @@ seen it."
                            (make-line 0 (item key)
                                       (cond ((eq :remove kind) " would be taken off, by ")
                                             (new " would be new, by ")
+                                            ;; a model answered something else than before
+                                            ((equalp value was) " would say the same again, by ")
                                             (t " would change, by "))
                                       by ".")
                            "what")
@@ -368,6 +373,15 @@ when the draft began."
     (format nil "~a wanted to call ~a~:[, with something you may not read~;~@[, with ~a~]~]. That has not happened."
             by tool arguments-p
             (and arguments (value-line arguments :width 120)))))
+
+(defun cost-text (cost)
+  "What the models used in a draft, COST being the :COST of DRAFT-CHANGES."
+  (destructuring-bind (&key (turns 0) (input 0) (output 0) (unknown 0) &allow-other-keys) cost
+    (if (zerop turns)
+        "No model was asked in it."
+        (format nil "Cost so far: ~d model turn~:p~@[, ~d tokens~].~@[ Of ~d of them the tokens are not known.~]"
+                turns (and (plusp (+ input output)) (+ input output))
+                (and (plusp unknown) unknown)))))
 
 (defun meanwhile-line (shown)
   "What changed in the space and does not stop the draft."
@@ -478,10 +492,9 @@ when the draft began."
                             :key "changed"))))))
 
 (defun open-draft-nodes (model snapshot shown)
-  (destructuring-bind (&key id title by state note seen changes follows hidden intended refused
-                       turns stops &allow-other-keys)
+  (destructuring-bind (&key id title by state note changes follows hidden intended refused lessons
+                         cost stops &allow-other-keys)
       shown
-    (declare (ignore seen))
     (let ((conflict (model-conflict model)))
       (remove nil
               (append
@@ -528,12 +541,15 @@ when the draft began."
                                  for index from 0
                                  collect (ui:text (intended-text call) :key index))
                            (list (ui:text "Accepting the draft runs none of these calls." :key "none")))))
+                (and lessons
+                     (line-node model
+                                (make-line 0 (and-parts (mapcar (lambda (id) (list :lesson id)) lessons))
+                                           (if (rest lessons) " are" " is")
+                                           " in force in it and not in the space: what follows may come out otherwise there.")
+                                "lessons"))
                 (let ((line (meanwhile-line shown)))
                   (and line (line-node model line "meanwhile")))
-                (ui:text (if (zerop turns)
-                             "No model was asked in it."
-                             (format nil "Cost so far: ~d model turn~:p." turns))
-                         :key "cost"))
+                (ui:text (cost-text cost) :key "cost"))
                (loop for why in stops
                      collect (line-node model (stop-line shown why)
                                         (format nil "stop-~(~a~)" why)))
@@ -691,8 +707,9 @@ each is to be read."
       (t (format nil "That did not work for draft ~d: ~a." id
                  (string-right-trim "." (princ-to-string (space:draft-error-reason condition))))))))
 
-(defun accept-a-draft (space member id state)
-  "Accept the draft ID as STATE says it was looked at. Returns what came of it, in words."
+(defun accept-a-draft (space member id state viewer)
+  "Accept the draft ID as STATE says it was looked at. Returns what came of it, in words for
+VIEWER, whose screen it is."
   (handler-case
       (let ((names (space:accept-draft space member id :seen (first state)
                                                        :space-seen (second state))))
@@ -703,7 +720,7 @@ each is to be read."
               (format nil "Nothing was accepted: the check ~a refuses ~a as ~a wrote it. A person who wants it all the same writes it themselves, in the draft or in the space."
                       (space:section-check-failed-checker condition) name
                       (space:section-check-failed-member condition))
-              (princ-to-string condition))))))
+              (check-exactly space viewer condition))))))
 
 (defun same-as-shown-p (conflict shown)
   (flet ((text (value) (prin1-to-string value)))
@@ -737,10 +754,12 @@ SPACE-VALUE). Another conflict is given back to be shown, and nothing is done."
                              :seen (cons conflict (remove name seen :key #'first
                                                                     :test #'equal)))))))))
       (let ((refused (getf (space:refresh-draft space member id) :refused)))
-        (format nil "~a brought draft ~d up to date. Nothing is accepted: look at it again.~{ The check ~a refuses ~a as it is now.~}"
+        (format nil "~a brought draft ~d up to date. Nothing is accepted: look at it again.~{ The check ~a ~a ~a as it is now.~}"
                 member id
                 (loop for refusal in refused
-                      append (list (getf refusal :checker) (section-name (getf refusal :key)))))))))
+                      append (list (getf refusal :checker)
+                                   (if (getf refusal :failed) "could not look at" "refuses")
+                                   (section-name (getf refusal :key)))))))))
 
 (defun do-draft (console model name &key draft other seen entry value reason text keep take)
   "The commands about drafts. MODEL is a copy already."
@@ -765,7 +784,7 @@ SPACE-VALUE). Another conflict is given back to be shown, and nothing is done."
                         (seen (seen-option *proposal* (list draft item))))
                     (deed member (format nil "changes ~a in" item)
                           (lambda ()
-                            (unless (space:draft-open-to-p space member draft :work)
+                            (unless (space:draft-workable-p space member draft)
                               (space:require-space-permission space member :work
                                                               (draft-resource draft)))
                             (apply #'space:space-write (space:draft-space space draft) member item
@@ -780,7 +799,8 @@ SPACE-VALUE). Another conflict is given back to be shown, and nothing is done."
                (member (acting-member console)))
            (show)
            (cond (state
-                  (deed member "accepts" (lambda () (accept-a-draft space member draft state))))
+                  (deed member "accepts" (lambda () (accept-a-draft space member draft state
+                                                                    (console-member console)))))
                  (t
                   (setf (model-notice model)
                         (format nil "Nothing is accepted yet. Read draft ~d, and then press Accept." draft)

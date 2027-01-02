@@ -240,6 +240,30 @@ roles = [\"agent\"]
 
 ;;; What would change, what would follow, what was only intended
 
+(deftest what-a-check-read-is-told-to-who-may-read-it
+  (space:register-section-checker "console-test-fair"
+                                  (lambda (bonus salaries)
+                                    (declare (ignore bonus))
+                                    (values nil (format nil "more than ~a" salaries))))
+  (let ((*drafts-manifest*
+          (format nil "~a~%[[section]]~%key = \"bonus\"~%checkers = [\"fair\"]~%~%[[checker]]~%name = \"fair\"~%function = \"console-test-fair\"~%watch = [\"salaries\"]~%"
+                  *drafts-manifest*))
+        (*drafts-policy*
+          (format nil "~a~%  (permit :id agents-bonus :action write :resource \"bonus\" :when (role agent))"
+                  *drafts-policy*)))
+    (with-drafts (s)
+      (space:space-write s "owner" :salaries '(("ada" 4711)))
+      (loop for (member told-p) in '(("owner" t) ("ada" nil))
+                  do (with-console (run s :member member)
+                       (press run "Exact terms")
+                       (until run "button \"Plain words\"")
+                       (run-line run "claude" "write-entry bonus \"(9)\"")
+                       (ok (until run "One moment" :test #'not))
+                       (ok (until run "The check fair refused it."))
+                       (if told-p
+                           (ok (until run "more than"))
+                           (ok (not (shows-p run "more than")))))))))
+
 (deftest three-things-are-told-apart
   (with-drafts (s)
     (let* ((id (space:open-draft s "claude" :title "Faster tests"))
@@ -273,6 +297,44 @@ roles = [\"agent\"]
         (testing "and it says who wrote it and who accepted it"
           (click-entry run "timings")
           (ok (until run "claude wrote it in a draft, and owner accepted it.")))))))
+
+(deftest a-suggestion-in-force-in-a-draft-only
+  (let ((*drafts-manifest* (format nil "~a~%[[section]]~%key = \"space/lesson\"~%" *drafts-manifest*)))
+    (with-drafts (s)
+      (let* ((lesson (teach s))
+             (id (space:open-draft s "owner" :title "With the rule" :lessons (list lesson))))
+        (space:run-space (space:draft-space s id))
+        (with-console (run s)
+          (run-line run "claude" (format nil "show-draft ~d" id))
+          (ok (until run "in force in it and not in the space")))))))
+
+(deftest what-a-draft-cost
+  (let* ((name (format nil "draft-model-~36r" (random (expt 36 6) (make-random-state t))))
+         (*drafts-manifest*
+           (format nil "~a~%[[section]]~%key = \"answer\"~%schema = \"string\"~%~%[[expert]]~%name = \"answerer\"~%kind = \"agent\"~%bundle = \"~a\"~%roles = [\"expert\"]~%"
+                   *drafts-manifest* name))
+         (model *model*) (shown *shown*))
+    (demiurge:register-expert
+     (demiurge:make-expert-domain
+      :name name
+      :ks-set (list (demiurge:make-agent-ks
+                     :name (intern (string-upcase name) :keyword)
+                     :watch '(:notes) :prompt-key :notes :result-key :answer
+                     :agent (agent:make-ai-agent :name name :backend (scripted-model))))))
+    (answers "Because of the linker.")
+    (unwind-protect
+         (with-drafts (s)
+           (let* ((id (space:open-draft s "owner" :title "Ask it here" :experts '("answerer")))
+                  (draft (space:draft-space s id)))
+             (space:space-write draft "owner" :notes "Why is it slow?")
+             (space:run-space draft)
+             (with-console (run s)
+               (run-line run "claude" (format nil "show-draft ~d" id))
+               (ok (until run "Cost so far: 1 model turn"))
+               (space:space-write s "owner" :notes "Another question.")
+               (ok (until run "That may ask a model again, for answerer.")))))
+      (setf *model* model *shown* shown)
+      (demiurge:unregister-expert name))))
 
 (deftest an-item-as-it-is-in-the-draft
   (with-drafts (s)

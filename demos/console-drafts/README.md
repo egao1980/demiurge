@@ -4,7 +4,7 @@ Two agents want the release builds to run on other days. Each works in a draft, 
 space, and the owner decides in the console. The space is [week/space.toml](week/space.toml), who
 may what is [week/rules/space.policy](week/rules/space.policy), the script is
 [script.lisp](script.lisp). What is shown is described in
-[docs/DRAFTS.md](../../docs/DRAFTS.md), sections 9 and 18. No model is configured: the script has
+[docs/DRAFTS.md](../../docs/DRAFTS.md), sections 9 and 19. No model is configured: the script has
 the agents' words. How agents do it from elsewhere, over the tool `space`, is
 [demos/drafts](../drafts/README.md).
 
@@ -21,7 +21,7 @@ cl-repo.cmd ros run --load demos/console-drafts/run.lisp --quit
 ```
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no window. Here
-`demiurge` is the published one, 0.41.0 or later:
+`demiurge` is the published one, 0.43.0 or later:
 
 ```powershell
 cd demos/console-drafts

@@ -374,7 +374,7 @@ accepted as it was read."
                (unless (may-p space member "accept" (draft-resource draft) arguments)
                  (gate-words space member "accept" (draft-resource draft) arguments))))
            (work ()
-             (unless (space:draft-open-to-p space member draft :work)
+             (unless (space:draft-workable-p space member draft)
                (gate-words space member "work" (draft-resource draft)))))
       (case name
         (accept-draft

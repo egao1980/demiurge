@@ -267,6 +267,12 @@ to; else who the event comes from."
                             :test #'equal))
                 (and-parts (others-who-may space action resource arguments))))))
 
+(defun check-exactly (space viewer condition)
+  "What the checker of CONDITION, a SECTION-CHECK-FAILED, said, for VIEWER; NIL when it can have
+said what they may not read."
+  (and (space:checker-readable-p space viewer (space:section-check-failed-checker condition))
+       (princ-to-string condition)))
+
 (defun act (console model doing function &key done failing)
   "Call FUNCTION off the UI thread: it may wait for a person's answer. DOING is said
 meanwhile. Then DONE is said, or the string FUNCTION returns; what the gate refuses is said
@@ -312,7 +318,7 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
                                                      (space:section-check-failed-member condition)
                                                      (section-name (space:section-check-failed-key condition))
                                                      (space:section-check-failed-checker condition))
-                                             (princ-to-string condition)))
+                                             (check-exactly space person condition)))
                                      (space:draft-error (condition)
                                        (list :refused (draft-trouble condition)
                                              (princ-to-string condition))))))
