@@ -84,6 +84,26 @@
                                       (value-line (getf failed :got) :width 60))
                               :key (format nil "failed ~a" name))))))
 
+(defun prompt-changes (snapshot lesson)
+  "What LESSON, a whole new prompt that is not in force, changes of the one that is: lines of
+text. NIL when the member may not read that one."
+  (let ((entry (find-entry snapshot *prompt-item*)))
+    (flet ((trimmed (text) (string-trim '(#\Space #\Newline #\Return) text)))
+      (when (and (eq :prompt (getf lesson :kind))
+                 (member (getf lesson :state) '(:proposed :passed :failed))
+                 entry (stringp (entry-value entry)))
+        ;; both end in a line break: else the last line counts as another one
+        (loop for change in (diff:diff-changes
+                             (diff:compute-diff (diff:find-diff-engine :text)
+                                                (format nil "~a~%" (trimmed (entry-value entry)))
+                                                (format nil "~a~%" (trimmed (getf lesson :text)))
+                                                :context 0))
+              append (loop for (words lines) in (list (list "It takes out" (diff:change-before change))
+                                                      (list "It adds" (diff:change-after change)))
+                           for said = (trimmed (format nil "~{~a~}" lines))
+                           unless (string= "" said)
+                             collect (format nil "~a: ~a" words said)))))))
+
 (defun lesson-nodes (snapshot id)
   (let ((lesson (find id (snapshot-lessons snapshot) :key (lambda (lesson) (getf lesson :id)))))
     (if (null lesson)
@@ -91,15 +111,20 @@
         (destructuring-bind (&key kind expert text replaces cases reason by trial
                              &allow-other-keys)
             lesson
-          (append
-           (list (ui:text (format nil "Where it stands: ~a" (lesson-state-words lesson)) :key "state")
-                 (ui:text (format nil "~a suggests this ~(~a~) for ~a~@[, in place of ~a~]:"
-                                  by kind expert replaces)
-                          :key "what")
-                 ;; not a code block: a long line of one is cut, and who accepts it reads all of it
-                 (ui:text text :key "text")
-                 (ui:text (format nil "~@[~a ~]It comes from the correction~p ~{~a~^, ~}."
-                                  reason (length cases) cases)
-                          :key "cases"))
-           (trial-nodes trial)
-           (list (lesson-buttons lesson)))))))
+          (let* ((changes (loop for change in (prompt-changes snapshot lesson)
+                                for index from 0
+                                collect (ui:text change :key (format nil "change-~d" index))))
+                 (decision (append (trial-nodes trial) (list (lesson-buttons lesson)))))
+            (append
+             (list (ui:text (format nil "Where it stands: ~a" (lesson-state-words lesson)) :key "state"))
+             ;; a prompt is long: what is new in it comes first, and what can be done with it
+             (and (eq :prompt kind) (append changes decision))
+             (list (ui:text (format nil "~a suggests this ~(~a~) for ~a~@[, in place of ~a~]:"
+                                    by kind expert replaces)
+                            :key "what")
+                   ;; not a code block: a long line of one is cut, and who accepts it reads all of it
+                   (ui:text text :key "text")
+                   (ui:text (format nil "~@[~a ~]It comes from the correction~p ~{~a~^, ~}."
+                                    reason (length cases) cases)
+                            :key "cases"))
+             (and (not (eq :prompt kind)) decision)))))))

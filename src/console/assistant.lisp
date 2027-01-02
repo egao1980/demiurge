@@ -362,13 +362,13 @@ is not taken, in words; and the objects that are on record."
                   (format nil "It named a command I cannot make out, so nothing is done: there is no command like that here. It wrote: ~a"
                           (cut-at-word (one-line (first lines)) 80)))
                  ((member :persons why)
-                  (format nil "It named ~a, which is not for it: ~a"
-                          (command:command-external-name command)
+                  (format nil "It named \"~a\", which is not for it: ~a"
+                          (command-title command)
                           (or (nth-value 1 (command-effect-for console model invocation "agent"))
                               "It is not there now.")))
                  ((member :unfinished why)
-                  (format nil "It named ~a and did not say all of it, so nothing is done."
-                          (command:command-external-name command)))
+                  (format nil "It named \"~a\" and did not say all of it, so nothing is done."
+                          (command-title command)))
                  ((member :unseen why)
                   (format nil "There is no ~{~a~^, no ~} on record that it could mean." unseen))
                  (t (gate-words space member (first request) (second request))))))
@@ -396,6 +396,14 @@ the invocation in the first of those, or NIL when it is none."
                  (handler-case (command:parse-invocation (first commands))
                    (command:command-error () nil))))))
 
+(defun because (reason)
+  "REASON as the end of a sentence that gets its full stop from who says it."
+  (format nil ", because: ~a" (string-right-trim " ." reason)))
+
+(defun command-title (command)
+  "COMMAND as the screen calls it."
+  (string-right-trim "." (command:command-label command)))
+
 (defun command-words (snapshot invocation)
   "What INVOCATION does, as the parts of a sentence that goes on after `It would`."
   (destructuring-bind (name &key entry support reason id &allow-other-keys) invocation
@@ -410,8 +418,8 @@ the invocation in the first of those, or NIL when it is none."
         (run-experts (list "let the helpers work"))
         (try-lesson (list "try " (lesson)))
         (accept-lesson (list "put " (lesson) " in force"))
-        (reject-lesson (list "turn down " (lesson) (format nil ", because: ~a" reason)))
-        (retire-lesson (list "withdraw " (lesson) (format nil ", because: ~a" reason)))
+        (reject-lesson (list "turn down " (lesson) (because reason)))
+        (retire-lesson (list "withdraw " (lesson) (because reason)))
         ;; a command nobody gave words: all of it, as it is typed
         (t (list "run " (command:unparse-invocation invocation)))))))
 
@@ -567,7 +575,7 @@ the invocation in the first of those, or NIL when it is none."
              (setf (turn-id again) (next-turn-id model)
                    (turn-note again) (format nil "~{~a~^, ~} changed since you saw this. Look again."
                                              (mapcar #'shown-name (second result))))
-             (put-turn model again)
+             (put-turn (say model "Nothing was done.") again)
              (values model
                      (ui:task (lambda () (shown-proposal space (turn-member again) again))
                               :message (list :assistant-again (turn-id again))

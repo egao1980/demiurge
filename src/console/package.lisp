@@ -10,6 +10,7 @@
                     (#:logic #:logic-protocol)
                     (#:datalog #:logic-backend-datalog)
                     (#:command #:command-protocol)
+                    (#:diff #:diff-protocol)
                     (#:sexp #:sexp-protocol)
                     (#:canvas #:canvas-protocol)
                     (#:ui #:ui-protocol)

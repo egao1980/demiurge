@@ -384,6 +384,8 @@
                (:version "command-protocol" "0.1.2")
                (:version "ui-protocol" "0.29.1")
                "ui-protocol/commands"
+               ;; what a suggested prompt changes
+               (:version "diff-protocol" "0.5.2")
                "sexp-protocol"
                "serdes-protocol"
                "canvas-protocol"

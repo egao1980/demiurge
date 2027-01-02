@@ -410,8 +410,10 @@ asked of it in one row, what changes it in the next."
     (:lesson (format nil "Suggestion ~d" name))))
 
 (defun detail-pane (model snapshot)
+  "The item or the suggestion that is open. It scrolls: a long one does not push the line at
+the foot of the window out of sight."
   (destructuring-bind (&optional kind name) (model-detail model)
-    (ui:stack
+    (ui:scroll
      (if (null kind)
          (list (ui:text "Pick an item to read it, to ask how we know it, or to change it."
                         :key "none"))

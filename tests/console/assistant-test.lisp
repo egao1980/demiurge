@@ -333,6 +333,29 @@
 
 ;;; No model
 
+(deftest the-line-stays-in-sight
+  (with-assistant (s)
+    (with-console (run s :backend (terminal-backend))
+      (flet ((foot-p ()
+               (find-if (lambda (line) (uiop:string-prefix-p "Ask:" line)) (uit:ui-tui-screen run)))
+             (key (key &rest options)
+               (uit:ui-tui-input run (apply #'tui:make-key-message :key key :action :press options))
+               (ui:ui-run-step run)))
+        (ok (foot-p))
+        ;; the longest text there is
+        (run-line run "claude" "show-entry space/assistant/prompt")
+        (ok (until-screen run "You are the assistant of one person"))
+        (ok (foot-p) "beside a long text")
+        (answers "Yes: #<item report>.")
+        (testing "and a key goes there"
+          (key :g :modifiers '(:ctrl))
+          (key :h :text "h")
+          (key :i :text "i")
+          (ok (until-screen run "Ask: hi"))
+          (key :enter))
+        (ok (until-screen run "On record"))
+        (ok (foot-p) "under an answer")))))
+
 (deftest without-a-model-the-line-finds-commands
   (with-space (s)
     (fill-board s)
@@ -369,6 +392,10 @@
       (press run "Suggest a better way")
       (ok (until run "assistant for owner suggests a prompt for assistant.") "it waits on Home")
       (ok (equal space:*default-assistant-prompt* (space:assistant-prompt s)))
+      (testing "and says what it would change, before the whole text"
+        (press run "Look at it")
+        (ok (until run "It adds: Always say how long."))
+        (ok (shows-p run "It takes out: You are the assistant of one person")))
       (press run "Try it")
       (ok (until run "passed its trial"))
       (press run "Put in force")

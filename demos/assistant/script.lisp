@@ -173,7 +173,8 @@
     (press run :enter)
     (owner "It would turn down" "Something that changes the space is only proposed. The console says what it would do")
     (click run "[ Do it ]")
-    (owner "turned suggestion 1 down" "After the yes it runs, as \"assistant for owner\". The history says who did it")
+    (owner "assistant for owner turned [ suggestion 1 ] down"
+           "After the yes it runs, as \"assistant for owner\". The history says who did it")
     (ask "say that verdicts is wrong")
     (press run :enter)
     (owner "Only a person does this" "What is for persons stays theirs: it is neither done nor proposed")
@@ -208,7 +209,7 @@
     (owner "suggests a prompt for assistant" "The assistant writes its prompt again. It is a suggestion like any other, and changes nothing")
     (click run "[ Close the answer ]")
     (click run "[ Look at it ]")
-    (owner "say why it failed." "The owner reads all of it")
+    (owner "It adds" "The owner sees what it would change, and reads all of it")
     (click run "[ Try it ]")
     (owner "passed its trial" "The trial asks the model with both prompts. With the new one the correction comes out right")
     (click run "[ Put in force ]")
