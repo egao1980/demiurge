@@ -58,8 +58,13 @@
       }
       if (!found.length) return false;
       found[0].setAttribute('data-hand', '');
+      window.hit = false;
+      found[0].addEventListener('click', () => { window.hit = true; }, {once: true, capture: true});
       return true;
     },
+    // did the last click arrive there? The page may have moved under the mouse, and then it
+    // is false; a click that led to another page has left nothing behind
+    hit: () => window.hit !== false,
     // what scrolls on the right side, and the page, to their end or their beginning
     scroll: (down) => {
       const long = Array.from(document.querySelectorAll('*')).filter((e) =>

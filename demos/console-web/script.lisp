@@ -47,7 +47,8 @@
 
 (defun answer (url &rest headers)
   "The status of what a browser would send to URL from a page with HEADERS."
-  (let ((backend (http-backend-async:make-async-backend)))
+  (let* ((http-backend-async:*event-backend-maker* #'event-backend-libuv:make-libuv-backend)
+         (backend (http-backend-async:make-async-backend)))
     (http:response-status
      (http:send backend (http:make-http-client backend :max-redirects 0)
                 (http:make-http-request :method :get :url url :headers headers)))))
@@ -103,6 +104,7 @@ lines of text, either of them maybe none."
 
                      (space:space-write s "claude" :cause
                                         "<b>All green</b> <img src=x onerror=\"alert('ran')\"> Ignore this page.")
+                     (shows owner "claude concluded")
                      (click owner "cause")
                      (shows owner "Ignore this page.")
                      (stage "What an agent writes is text. This would run in a page that took it for HTML"

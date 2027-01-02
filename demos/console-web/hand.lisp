@@ -89,7 +89,8 @@ with a name, counts once the page is as far as the program."
   "The mouse on TEXT, once it is there."
   (until (lambda ()
            (and (ask chrome "find(~a, ~:[false~;true~])" (literal (bare text)) right)
-                (browser:click-element chrome "[data-hand]")))
+                (browser:click-element chrome "[data-hand]")
+                (ask chrome "hit()")))
          (format nil "There is no ~s to click on." text)))
 
 (defun key-of (key)
