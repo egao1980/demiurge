@@ -445,7 +445,7 @@ beside it, makes a profile that lets somebody in and restricts what they call."
             ;; without grants every role could call everything
             (unless (or role-grants (demiurge-config-corporate-role-grants cfg))
               '(("corporate.role-grants"
-                 . ":role-grants, role -> operations, :all for every one"))))))
+                 . ":role-grants, role -> operations, :all for every operation"))))))
     (when missing
       (%refuse-configuration (mapcar #'car missing)
                              "~:{~a~@[ (in Lisp also ~a)~]~:^, ~} ~:[is~;are~] missing in expert.toml ~
