@@ -17,7 +17,7 @@ that returns how many were not looked at."
   (values (lambda (name)
             (let* ((lines (pop shown))
                    (missing (if lines
-                                (missing-line lines (screen))
+                                (missing-from-screen lines)
                                 "(the tutorial shows no screen here)")))
               (ok (null missing)
                   (format nil "the screen ~(~a~)~@[ has no line ~s. It is:~%~{~a~%~}~]" name missing

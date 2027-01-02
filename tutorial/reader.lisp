@@ -8,9 +8,8 @@
                     (#:ui #:ui-protocol)
                     (#:uit #:ui-backend-tui)
                     (#:tui #:tui-protocol))
-  (:export #:*root* #:tutorial-text #:section #:*section* #:blocks #:blocks-as-lines
-           #:missing-line #:stands-p
-           #:*run* #:start-console #:end-console #:screen #:sees
+  (:export #:*root* #:tutorial-text #:section #:*section* #:blocks #:blocks-as-lines #:stands-p
+           #:*run* #:start-console #:end-console #:screen #:sees #:missing-from-screen
            #:click #:click-item #:type-text #:press #:scroll))
 
 (in-package #:demiurge-tutorial/reader)
@@ -86,6 +85,16 @@ what stands left and right of it."
            (when (find-if (lambda (line) (search words line)) (screen)) (return t))
            (sleep 0.01)
         finally (error "The console never showed ~s:~%~{~a~%~}" words (screen))))
+
+(defun missing-from-screen (lines)
+  "The first of LINES that does not come on the screen in ten seconds, or NIL. What happened can
+be there a moment before the item it speaks of."
+  (loop repeat 1000
+        for missing = (missing-line lines (screen))
+        while missing
+        do (sleep 0.01)
+           (ui:ui-run-step *run*)
+        finally (return missing)))
 
 (defun start-console (space)
   (setf *run* (ui:make-ui-run (console:make-console space "owner")
