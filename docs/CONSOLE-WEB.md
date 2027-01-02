@@ -145,7 +145,8 @@ it at the end, and every text, heading and button of the program is on the page.
 opens. Without a browser these are skipped; in CI on Windows and macOS, and with
 `DEMIURGE_BROWSER_TESTS=1`, that is an error. On Linux the job `web` runs them.
 
-Demo with a film: [demos/console-web](../demos/console-web/README.md).
+Demos with a film: [demos/console-web](../demos/console-web/README.md) and, in a window,
+[demos/console-window](../demos/console-window/README.md).
 
 ## 8. Not here
 

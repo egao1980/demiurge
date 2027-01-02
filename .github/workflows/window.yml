@@ -22,11 +22,18 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           sudo apt-get update
-          sudo apt-get install -y -o Acquire::Retries=5 xvfb libwebkit2gtk-4.1-0
+          sudo apt-get install -y -o Acquire::Retries=5 xvfb libwebkit2gtk-4.1-0 ffmpeg
       - uses: egao1980/cl-repository/.github/actions/setup-client@main
       - uses: egao1980/cl-repository/.github/actions/setup-roswell@main
       - uses: egao1980/cl-repository/.github/actions/ci@main
-        with: { phase: install, system: demiurge/console/window/tests }
+        with:
+          phase: install
+          system: demiurge/console/window/tests
+          # what the film needs besides
+          with: >-
+            demiurge/console/wire ui-backend-tui ui-backend-tui/wire tui-backend-terminal
+            terminal-backend-lisp terminal-protocol http-backend-async cl-stack-ssl
+            browser-protocol browser-protocol/launch browser-protocol/record html-protocol
       - name: without a display
         uses: egao1980/cl-repository/.github/actions/ci@main
         with: { phase: test, system: demiurge/console/window/tests }
@@ -36,3 +43,15 @@ jobs:
       - name: on a display that nobody sees
         uses: egao1980/cl-repository/.github/actions/ci@main
         with: { phase: test, system: demiurge/console/window/tests }
+      # the film of demos/console-window: a window can be filmed only where nobody sits
+      - name: film the demo
+        run: |
+          ros -e '(progn (asdf:load-asd (truename "demos/console-web/demiurge-console-web-demo.asd"))
+                         (load "demos/console-window/record.lisp")
+                         (uiop:quit 0))'
+      - uses: actions/upload-artifact@v6
+        with:
+          name: console-window-film
+          path: |
+            demos/console-window/console-window.mp4
+            demos/console-window/demo-output.txt
