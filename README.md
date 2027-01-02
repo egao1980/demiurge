@@ -1,5 +1,9 @@
 # demiurge
 
+**Demiurge is a convenient, automated environment for solving problems.** You say what is wrong or wanted; rules, solvers and models work on it, and you decide what counts.
+
+**New here?** Start with the [tutorial](docs/TUTORIAL.md): from nothing to a space you use, with no Lisp to read and no key. It also says how a space compares with an agent harness.
+
 Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems ([#197](https://github.com/egao1980/cl-stack/issues/197)): an `expert-domain` is a catalogue + KS set + steering skills + RAG corpora + eval suites. `defexpert` is thin sugar over `make-instance`. Control stays on the `blackboard-protocol` KSAR agenda.
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.

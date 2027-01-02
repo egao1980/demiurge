@@ -1,0 +1,79 @@
+# The space of the tutorial: what is broken in a house, and who to call.
+
+[space]
+name = "house"
+description = "What is broken in the house, and who to call."
+
+# --- who is here
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "visitor"
+kind = "agent"
+roles = ["agent"]
+
+# --- the items
+
+[[section]]
+key = "repairs"
+relation = "repair"
+fields = ["place", "problem"]
+
+[[section]]
+key = "calls"
+relation = "call"
+fields = ["place", "who"]
+
+[[section]]
+key = "errand"
+schema = "string"
+
+[[section]]
+key = "answer"
+schema = "string"
+
+# --- the helpers
+
+# Works out "calls" from "repairs", by the rule in rules/calls.dl. No model.
+[[expert]]
+name = "caller"
+kind = "rules"
+roles = ["worker"]
+rules = "rules/calls.dl"
+watch = ["repairs"]
+sections = ["calls"]
+
+# Does what "errand" says, with a model and two tools.
+[[expert]]
+name = "writer"
+kind = "agent"
+bundle = "writer"
+roles = ["writer"]
+
+[[tool]]
+catalogue = "papers"
+
+# The line at the foot of the screen, with a model.
+[[expert]]
+name = "assistant"
+kind = "assistant"
+bundle = "assistant"
+roles = ["assistant"]
+
+# --- what the space keeps: corrections, suggestions, drafts
+
+[[section]]
+key = "rejections"
+
+[[section]]
+key = "space/lesson"
+
+[[section]]
+key = "space/draft"
+
+[policy]
+rules = "rules/space.policy"
