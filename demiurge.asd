@@ -58,7 +58,9 @@
                (:file "assistant")
                (:file "tool-calls")
                (:file "evaluation")
-               (:file "drafts"))
+               (:file "drafts")
+               (:file "draft-view")
+               (:file "accept"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
@@ -662,7 +664,8 @@
                (:file "lesson-tool-test")
                (:file "http-space-test")
                (:file "evaluation-test")
-               (:file "draft-test"))
+               (:file "draft-test")
+               (:file "accept-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

@@ -103,12 +103,12 @@ member's write (CALL-WITH-SPACE-MEMBER)."
 
 (defparameter *name-fields*
   '(:members :experts :sections :fields :by :from :over :tied :about :asked :tried
-    :cases :rules :constraints :accepted-by :support :board :base)
+    :cases :rules :constraints :accepted-by :support :board :base :redacted :written-by)
   "The fields of a record of the instance, or of the metadata of a write, that hold
 a list of names, or of references (NAME EVENT ...).")
 
 (defparameter *part-fields*
-  '(:relations :checkers :derived :trial :because :answer :checks :failed)
+  '(:relations :checkers :derived :trial :because :answer :checks :failed :each)
   "The fields that hold a record, records, or lines of text.")
 
 (defun %proper-list-p (value)

@@ -459,24 +459,27 @@ the same. MEMBER needs the action work on space/impasse/ID."
        (string/= "overwrite" (section-merge section))
        (find-merge-rule (section-merge section))))
 
-(defun %result-checkers (space member change)
-  "The checkers that CHANGE, a change of a result, waits for when MEMBER makes it."
+(defun %result-checkers (space writers change)
+  "The checkers that CHANGE, a change of a result, waits for. WRITERS is a function that says
+who wrote it: it is checked when one of them may be a model."
   (let ((section (find-section space (second change))))
-    (when (and (eq :write (first change)) (%needs-check-p space member section))
+    (when (and (eq :write (first change))
+               (some (lambda (writer) (%needs-check-p space writer section))
+                     (funcall writers change)))
       (loop for name in (section-checkers section)
             collect (find name (space-checkers space)
                           :key #'checker-name :test #'string=)))))
 
-(defun %merged-changes (space changes versions)
+(defun %merged-changes (space changes versions &optional (as-is-p (constantly nil)))
   "CHANGES with the merge rules applied to VERSIONS (%READ-VERSIONS), and the schemas
-checked."
+checked. A change that AS-IS-P, a function, says yes to keeps its value."
   (loop for change in changes
         collect (destructuring-bind (kind name &optional value) change
                   (let* ((section (find-section space name))
                          (rule (%section-rule section)))
                     (cond ((eq :remove kind) change)
                           (t
-                           (when rule
+                           (when (and rule (not (funcall as-is-p change)))
                              (setf value (funcall rule
                                                   (second (assoc (section-key section) versions))
                                                   value)))
@@ -484,18 +487,20 @@ checked."
                              (%check-section-schema space section (section-key section) value))
                            (list :write name value)))))))
 
-(defun %check-result (space member changes versions)
-  "Run the checkers on CHANGES; a checker sees the other changes too. Returns an alist
-from the name of a section to its verdicts. Second value: NIL, or (NAME REFUSAL CAUSE)
-of the first refusal."
-  (let ((seen (loop for (key value event bound) in versions
-                    for change = (find (%lower key) changes :key #'second :test #'string=)
+(defun %check-result (space writers changes versions &optional follows)
+  "Run the checkers on CHANGES, which WRITERS wrote (%RESULT-CHECKERS); a checker sees the
+other changes too, and FOLLOWS, changes of derived sections that will come of them.
+Returns an alist from the name of a section to its verdicts. Second value: NIL, or (NAME
+REFUSAL CAUSE) of the first refusal."
+  (let ((seen (loop with all = (append changes follows)
+                    for (key value event bound) in versions
+                    for change = (find (%lower key) all :key #'second :test #'string=)
                     collect (if change
                                 (list key (third change) event (eq :write (first change)))
                                 (list key value event bound))))
         (verdicts '()))
     (dolist (change changes (nreverse verdicts))
-      (let ((checkers (%result-checkers space member change)))
+      (let ((checkers (%result-checkers space writers change)))
         (when checkers
           (multiple-value-bind (checks refusal cause)
               (%run-checkers space (find-section space (second change)) checkers
@@ -503,6 +508,53 @@ of the first refusal."
             (when refusal
               (return (values verdicts (list (second change) refusal cause))))
             (push (cons (second change) checks) verdicts)))))))
+
+(defun %signal-refused (space member merged refused)
+  "SECTION-CHECK-FAILED for REFUSED, the refusal of a section of MERGED that MEMBER wrote."
+  (destructuring-bind (name refusal cause) refused
+    (error 'section-check-failed
+           :space space :key (%section-keyword name)
+           :value (third (find name merged :key #'second :test #'string=))
+           :member member
+           :checker (getf refusal :checker)
+           :counterexample (getf refusal :counterexample)
+           :cause cause)))
+
+(defun %same-event-references (references merged)
+  "REFERENCES for the metadata of MERGED, which is one event: see %OWN-METADATA."
+  (loop for reference in references
+        collect (if (find (first reference) merged :key #'second :test #'string=)
+                    (list (first reference) :same)
+                    reference)))
+
+(defun %commit-changes (space board member merged versions grounds
+                        &optional (more (constantly nil)))
+  "The one step that brings the changes MERGED, which the gate let through and the checkers
+accepted, to BOARD, the one of SPACE: one update, and one event of the journal with GROUNDS
+in its metadata. MORE is called in it with the update, for what has to be written at the
+same moment. Returns true when it is done, and NIL when a section of VERSIONS has changed:
+then nothing is written. MEMBER is the author. The caller holds the lock of SPACE."
+  (unless (eq board (%space-board space))
+    (error 'space-not-open :space space))
+  ;; a policy accepted while the checkers ran holds; an ask was answered
+  (dolist (change merged)
+    (when (eq :forbid (policy-protocol:decision-effect
+                       (space-request space member :write (second change))))
+      (require-space-permission space member :write (second change))))
+  (let ((*grounds* (cons t grounds)))
+    (%call-as space :decided member
+              (lambda ()
+                (blackboard-protocol:update-sections
+                 board
+                 (lambda (sections)
+                   (when (%versions-hold-p board sections versions)
+                     (loop for (kind name value) in merged
+                           for key = (%section-keyword name)
+                           do (if (eq :write kind)
+                                  (blackboard-protocol:write-section sections key value)
+                                  (blackboard-protocol:remove-section sections key)))
+                     (funcall more sections)
+                     t)))))))
 
 (defun %commit-result (space board member record changes merged versions verdicts)
   "Merge MERGED, which the checkers accepted, as one update and note that RECORD is
@@ -515,40 +567,19 @@ answered, unless a section of VERSIONS changed since. Returns true when it is do
       (unless (eql (getf record :attempt) (getf now :attempt))
         (error 'impasse-not-open :space space :id (getf record :id)
                                  :reason "the attempt was given up"))
-      ;; a policy accepted while the checkers ran holds; an ask was answered
-      (dolist (change merged)
-        (when (eq :forbid (policy-protocol:decision-effect
-                           (space-request space member :write (second change))))
-          (require-space-permission space member :write (second change))))
-      (when (let ((*grounds* (list t :impasse (%record-name record))))
-              (%call-as space :decided member
-                        (lambda ()
-                          (blackboard-protocol:update-sections
-                           board
-                           (lambda (sections)
-                             (when (%versions-hold-p board sections versions)
-                               (loop for (kind name value) in merged
-                                     for key = (%section-keyword name)
-                                     do (if (eq :write kind)
-                                            (blackboard-protocol:write-section
-                                             sections key value)
-                                            (blackboard-protocol:remove-section
-                                             sections key)))
-                               t))))))
-        ;; the events of what was merged together are known only now
-        (loop for (name . checks) in verdicts
-              do (%justify space name author
-                           (list :impasse (%record-name record)
-                                 :checks
-                                 (loop for check in checks
-                                       collect (%revised
-                                                check :from
-                                                (loop for (on event) in (getf check :from)
-                                                      collect (list on
-                                                                    (if (find on merged :key #'second
-                                                                                        :test #'string=)
-                                                                        (%current-event space on)
-                                                                        event))))))))
+      (when (%commit-changes
+             space board member merged versions
+             (list* :impasse (%record-name record)
+                    (and verdicts
+                         (list :each
+                               (loop for (name . checks) in verdicts
+                                     collect (list :entry name
+                                                   :checks
+                                                   (loop for check in checks
+                                                         collect (%revised
+                                                                  check :from
+                                                                  (%same-event-references
+                                                                   (getf check :from) merged)))))))))
         (%discard-attempt space now)
         ;; what was refused has an answer now
         (when (and (eq :refused (getf now :kind))
@@ -572,18 +603,17 @@ and for one nothing is noted of: that one counts as changed."
     (loop for (nil name) in changes
           collect (or (%noted-base written name) (list name nil)))))
 
-(defun %behind-p (space change from version)
-  "Would CHANGE undo a write or removal that came after FROM, a reference (NAME EVENT)?
-VERSION is what the board has (%READ-VERSIONS). A merge rule that looks at what is there
-joins, and a change to what is there already undoes nothing."
+(defun %behind-p (change version joins-p)
+  "Would CHANGE undo a write or removal that came after it was begun? VERSION is what the
+board has now (%READ-VERSIONS). JOINS-P: a merge rule puts it together with what is there.
+A change to what is there already undoes nothing."
   (destructuring-bind (kind name &optional value) change
+    (declare (ignore name))
     (destructuring-bind (key there event bound) version
-      (declare (ignore key))
-      (and (not (eql event (second from)))
-           (if (eq :write kind)
-               (not (or (%section-rule (find-section space name))
-                        (and bound (equal there value))))
-               bound)))))
+      (declare (ignore key event))
+      (if (eq :write kind)
+          (not (or joins-p (and bound (%same-value-p there value))))
+          bound))))
 
 (defun %ask-behind (space change from version)
   "RESULT-BEHIND for CHANGE. Returns true when it is to be merged all the same."
@@ -601,27 +631,30 @@ joins, and a change to what is there already undoes nothing."
                   (format stream "Keep section ~s as the board has it." (second change)))
         nil))))
 
-(defun %result-versions (space board member changes)
-  "The versions (%READ-VERSIONS) of the sections of CHANGES and of what their checkers read."
+(defun %result-versions (space board writers changes &optional more)
+  "The versions (%READ-VERSIONS) of the sections of CHANGES, of what their checkers read, and
+of the ones named in MORE."
   (%read-versions board
                   (remove-duplicates
-                   (loop for change in changes
-                         collect (%section-keyword (second change))
-                         append (loop for checker in (%result-checkers space member change)
-                                      append (checker-watch checker))))))
+                   (append (mapcar #'%section-keyword more)
+                           (loop for change in changes
+                                 collect (%section-keyword (second change))
+                                 append (loop for checker in (%result-checkers space writers change)
+                                              append (checker-watch checker)))))))
 
 (defun %settle-behind (space board member changes base)
   "Have each of CHANGES that is behind its reference in BASE decided, with no lock held.
 Returns the changes that are left, their base now, and the versions in which none of them
 is behind."
   (loop
-    (let ((versions (%result-versions space board member changes))
+    (let ((versions (%result-versions space board (constantly (list member)) changes))
           (asked nil))
       (loop for change in changes
             for name = (second change)
             for from = (assoc name base :test #'string=)
             for version = (assoc (%section-keyword name) versions)
-            for behind = (%behind-p space change from version)
+            for behind = (and (not (eql (third version) (second from)))
+                              (%behind-p change version (%section-rule (find-section space name))))
             when behind
               do (setf asked t)
             when (or (not behind) (%ask-behind space change from version))
@@ -659,7 +692,7 @@ is behind."
                      base next-base)
                (let ((merged (%merged-changes space changes versions)))
                  (multiple-value-bind (verdicts refused)
-                     (%check-result space member merged versions)
+                     (%check-result space (constantly (list member)) merged versions)
                    (when refused
                      (%refuse-result space member record changes merged refused))
                    (when (%commit-result space board member record changes merged
@@ -671,6 +704,7 @@ is behind."
 (defun %refuse-result (space member record changes merged refused)
   "A checker refused a section of the result: the attempt failed."
   (destructuring-bind (name refusal cause) refused
+    (declare (ignore cause))
     (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
       (%fail-attempt space (%open-record space (getf record :id)) (%member-name member)
                      (%one-line "The checker ~s refused ~s: ~s."
@@ -680,13 +714,7 @@ is behind."
                      (remove-if (lambda (from)
                                   (find (first from) changes :key #'second :test #'string=))
                                 (getf refusal :from))))
-    (error 'section-check-failed
-           :space space :key (%section-keyword name)
-           :value (third (find name merged :key #'second :test #'string=))
-           :member (%member-name member)
-           :checker (getf refusal :checker)
-           :counterexample (getf refusal :counterexample)
-           :cause cause)))
+    (%signal-refused space (%member-name member) merged refused)))
 
 (defun resolve-impasse (space member id)
   "Merge what was worked out in the workspace of the open impasse ID of SPACE, as

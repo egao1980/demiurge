@@ -1,0 +1,474 @@
+(in-package #:demiurge/space)
+
+;;; A draft is decided: accepted as one update of its space, or turned down; and brought up to
+;;; date when the space moved (docs/DRAFTS.md, sections 4, 6 and 7). Accepting is the only way
+;;; from a draft to its space.
+
+(defun %current-draft (space id)
+  "The record of the open draft ID of SPACE and its view. DRAFT-NOT-OPEN for one that is
+decided, closed or expired."
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (%require-open space)
+    (let ((record (%live-record space id)))
+      (when (%expired-p space record)
+        (error 'draft-not-open :space space :id id :reason "it is expired"))
+      (values record (call-with-held-draft space id #'%view-draft)))))
+
+(defun %require-seen (space id seen now)
+  (unless (eql seen now)
+    (error 'draft-changed :space space :id id :seen seen :now now
+                          :reason (format nil "what was seen is its state ~a, and it is at ~a"
+                                          seen now))))
+
+(defun %require-whole (space member id view)
+  "DRAFT-ERROR when the journal lost a part of a change of VIEW: what is there in its place
+is nothing anybody wrote."
+  (let ((lost (remove-if-not #'drafted-lost-p (view-changes view))))
+    (when lost
+      (let ((names (remove-if-not (lambda (name) (section-readable-p space member name))
+                                  (mapcar #'drafted-name lost))))
+        (%draft-error space id "the journal keeps no secrets, and the draft was closed since ~
+                                they were written: write ~:[~d of its sections~;~:*~{~a~^, ~}~*~] again"
+                      names (length lost))))))
+
+(defun %require-accepting (space member id view arguments)
+  "The action accept on the draft ID, for MEMBER. Who may not read all of VIEW is told how
+many sections that is, and no name."
+  (let* ((name (%draft-name id))
+         (hidden (count-if-not (lambda (change)
+                                 (section-readable-p space member (drafted-name change)))
+                               (view-changes view)))
+         (decision (space-request space member :accept name :arguments arguments))
+         (rule (policy-protocol:decision-rule decision)))
+    (when (and (plusp hidden)
+               (eq :forbid (policy-protocol:decision-effect decision))
+               rule
+               (string= "accepts-what-it-reads" (policy-protocol:policy-rule-id rule)))
+      (error 'space-forbidden
+             :space space :member (%member-name member) :action "accept" :resource name
+             :arguments arguments :decision decision
+             :explanation (format nil "~d of the sections it changes may not be read by ~a.~%~a"
+                                  hidden (%member-name member)
+                                  (policy-protocol:policy-explain decision))))
+    (require-space-permission space member :accept name :arguments arguments)))
+
+(defun %decided-record (space record state member view &rest more)
+  "RECORD of a draft of SPACE that MEMBER decided: STATE is :ACCEPTED or :REJECTED."
+  (declare (ignore space))
+  (append (list :id (getf record :id) :title (getf record :title) :by (getf record :by)
+                :state state :opened (getf record :opened))
+          (and (getf record :note) (list :note (getf record :note)))
+          (list :decided-by (%member-name member) :decided (get-universal-time)
+                :changed (length (view-changes view)))
+          more))
+
+(defun %drafted-record (id view &optional (more (constantly '())))
+  "What the draft ID changed, for space/drafted/<n>: the names, who wrote each and from what;
+MORE gives what is to be kept besides of a DRAFTED."
+  (list :id id
+        :each (loop for change in (view-changes view)
+                    collect (append (list :entry (drafted-name change)
+                                          :kind (drafted-kind change)
+                                          :written-by (drafted-writers change)
+                                          :from (remove-duplicates
+                                                 (append (getf (drafted-grounds change) :from)
+                                                         (getf (drafted-grounds change) :support))
+                                                 :key #'first :test #'string= :from-end t))
+                                    (funcall more change)))
+        :intended (view-calls view)))
+
+(defun %end-draft (space id)
+  "The draft ID of SPACE is decided and written down: it goes. What cannot be removed now is
+removed when the space opens."
+  (handler-case (%drop-draft space id)
+    (error (condition)
+      (warn "Draft ~a of ~a is decided, and its directory stays for now: ~a"
+            id (space-name space) condition))))
+
+;;; Accept
+
+(defun %signal-behind (space member id names)
+  "DRAFT-BEHIND for the sections NAMES. Returns what ACCEPT-DRAFT does: nothing is accepted."
+  (let* ((shown (remove-if-not (lambda (name) (section-readable-p space member name)) names))
+         (hidden (- (length names) (length shown))))
+    (restart-case
+        (error 'draft-behind
+               :space space :id id :sections shown :hidden hidden
+               :reason (format nil "the space moved since: ~{~a~^, ~}~@[~*, ~]~@[~d that ~a may not read~]"
+                               shown (and shown (plusp hidden))
+                               (and (plusp hidden) hidden) (%member-name member)))
+      (refresh-draft ()
+        :report "Bring the draft up to date, for somebody to look at again."
+        (refresh-draft space member id)
+        nil)
+      (abandon ()
+        :report "Leave the draft as it is."
+        nil))))
+
+(defun %acceptance-grounds (id view merged verdicts)
+  "The metadata of the one event that accepts VIEW: the draft, and for each section who wrote
+it there, what it rests on, and the VERDICTS of its checkers."
+  (flet ((in-space (references)
+           ;; a checker read a derived section as the draft shows it
+           (%same-event-references
+            (loop for reference in references
+                  for terms = (assoc (first reference) (view-terms view) :test #'string=)
+                  append (if terms (rest terms) (list reference)))
+            merged)))
+    (list :draft (%draft-name id)
+          :each (loop for change in (view-changes view)
+                      for name = (drafted-name change)
+                      for checks = (rest (assoc name verdicts :test #'string=))
+                      collect (append
+                               (list :entry name :written-by (drafted-writers change))
+                               (drafted-grounds change)
+                               (and checks
+                                    (list :checks
+                                          (loop for check in checks
+                                                collect (%revised check :from
+                                                                  (in-space
+                                                                   (getf check :from)))))))))))
+
+(defun %commit-draft (space board member id view arguments merged versions verdicts)
+  "Write MERGED, which the checkers accepted, and that the draft ID is accepted, as one
+event. Returns true when it is done, NIL when a section of VERSIONS changed since."
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (unless (eq board (%space-board space))
+      (error 'space-not-open :space space))
+    ;; somebody may have decided it, or worked in it, while the checkers ran
+    (let ((record (%live-record space id)))
+      (%require-seen space id (view-seen view) (call-with-held-draft space id #'%last-work))
+      (when (eq :forbid (policy-protocol:decision-effect
+                         (space-request space member :accept (%draft-name id)
+                                                             :arguments arguments)))
+        (require-space-permission space member :accept (%draft-name id) :arguments arguments))
+      (when (%commit-changes space board member merged versions
+                             (%acceptance-grounds id view merged verdicts)
+                             (%draft-record-writer
+                              space id (%decided-record space record :accepted member view)
+                              (%drafted-record id view)))
+        (%end-draft space id)
+        t))))
+
+(defun accept-draft (space member id &key seen)
+  "Bring what the draft ID of SPACE changes to SPACE, as MEMBER, and return the names of the
+sections. SEEN is the :SEEN of the DRAFT-CHANGES that MEMBER looked at: any other state is
+DRAFT-CHANGED, and so is none.
+
+MEMBER needs the action accept on space/draft/<n>, and write on each section it changes: a
+draft gives no right. What the policy asks about is asked now. Nobody but a person accepts a
+draft they opened or wrote in, and nobody one that changes sections they may not read:
+SPACE-FORBIDDEN, with the number of those and no name.
+
+It is one update and one event: all of it and the record, or nothing. A section that changed
+in SPACE since, and that no merge rule joins, or one that a change rests on, is
+DRAFT-BEHIND, with the restarts REFRESH-DRAFT and ABANDON; both return NIL. The checkers of
+a section look at what somebody wrote who may be a model, whoever accepts it:
+SECTION-CHECK-FAILED. One that is decided, closed or expired is DRAFT-NOT-OPEN.
+
+MEMBER is the author; ENTRY-JUSTIFICATION has the :DRAFT and who wrote it there,
+:WRITTEN-BY. The calls that did not run in the draft do not run now. The draft is gone
+afterwards, DRAFT-RECORD says what it was."
+  (%stay-in-draft space :accept (%draft-name id))
+  (let ((board (%require-open space))
+        (arguments (list :draft id :seen seen)))
+    (multiple-value-bind (record view) (%current-draft space id)
+      (declare (ignore record))
+      (%require-accepting space member id view arguments)
+      (%require-seen space id seen (view-seen view))
+      (unless (view-changes view)
+        (%draft-error space id "it changes nothing"))
+      (%require-whole space member id view)
+      (let ((changes (mapcar #'%plain-change (view-changes view)))
+            (follows (mapcar #'%plain-change (view-follows view)))
+            (writers (%view-writers view)))
+        (loop for (kind name value) in changes
+              do (require-space-permission space member :write name
+                                                        :arguments (if (eq :write kind)
+                                                                       (list :write value)
+                                                                       (list :remove))))
+        (loop repeat *check-rounds*
+              do (let* ((versions (%draft-versions space board view))
+                        (behind (%behind-names space view versions)))
+                   (when behind
+                     (return (%signal-behind space member id behind)))
+                   (let ((merged (%merged-changes
+                                  space changes versions
+                                  ;; the rule was applied in the draft, over what is there
+                                  (lambda (change)
+                                    (let ((version (%version-of (second change) versions)))
+                                      (or (not (%moved-p view version))
+                                          (%same-value-p (second version) (third change))))))))
+                     (multiple-value-bind (verdicts refused)
+                         (%check-result space writers merged versions follows)
+                       (when refused
+                         (%signal-refused space
+                                          (first (last (funcall writers (list :write (first refused)))))
+                                          merged refused))
+                       (when (%commit-draft space board member id view arguments
+                                            merged versions verdicts)
+                         (return (mapcar #'second changes))))))
+              finally (error 'section-check-stale
+                             :space space :key (%section-keyword (second (first changes)))))))))
+
+;;; Turn down
+
+(defun reject-draft (space member id reason)
+  "Turn the draft ID of SPACE down as MEMBER, for REASON, a text. MEMBER needs the action
+accept on space/draft/<n>; who opened a draft closes it instead. Nothing of it reaches
+SPACE. What it would have changed stays in its record, without secrets. Returns the record,
+as DRAFT-RECORD does."
+  (%stay-in-draft space :accept (%draft-name id))
+  (let ((name (%draft-name id))
+        (arguments (list :reject id :reason reason)))
+    (%current-draft space id)
+    (require-space-permission space member :accept name :arguments arguments)
+    (unless (%text-p reason)
+      (%draft-error space id "it needs a reason, a text"))
+    (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+      (multiple-value-bind (record view) (%current-draft space id)
+        (let ((drafted (call-with-held-draft
+                        space id
+                        (lambda (draft)
+                          (%drafted-record
+                           id view
+                           (lambda (change)
+                             (let ((value (drafted-value change)))
+                               (cond ((eq :remove (drafted-kind change)) '())
+                                     ((or (drafted-lost-p change)
+                                          (%hidden-by-journal-p
+                                           draft (%section-keyword (drafted-name change)) value))
+                                      (list :withheld t))
+                                     (t (list :value value))))))))))
+          (%call-as space :decided member
+                    (lambda ()
+                      (%write-draft-record
+                       space id
+                       (%decided-record space record :rejected member view :reason reason)
+                       drafted)))
+          (%end-draft space id)
+          (%shown-record space member id))))))
+
+(defun %shown-record (space member id)
+  (let* ((record (or (find id (%draft-records space) :key (lambda (record) (getf record :id)))
+                     (%draft-error space id "there is none")))
+         (drafted (blackboard-protocol:read-section
+                   (%require-open space) (%section-keyword (%drafted-key id))))
+         (each (getf drafted :each)))
+    (flet ((readable-p (name)
+             (section-readable-p space member name)))
+      (if drafted
+          (append record
+                  (list :changes
+                        (loop for (nil name . more) in each
+                              when (readable-p name)
+                                collect (append
+                                         (list :key name :kind (getf more :kind)
+                                               :by (getf more :written-by)
+                                               :from (remove-if-not #'readable-p (getf more :from)
+                                                                    :key #'first))
+                                         (loop for (field value) on more by #'cddr
+                                               when (member field '(:value :withheld))
+                                                 append (list field value))))
+                        :hidden (count-if-not #'readable-p each
+                                              :key (lambda (part) (getf part :entry)))
+                        :intended (%shown-intended space member (getf drafted :intended))))
+          (%shown-draft space record)))))
+
+(defun draft-record (space member id)
+  "The record of the draft ID of SPACE as MEMBER may see it, who has opened it or needs the
+action read on space/draft/<n>: what SPACE-DRAFTS has of it and, when it is decided,
+
+  :DECIDED-BY, :DECIDED  who, and when
+  :REASON    why it was turned down
+  :CHANGED   how many sections it changed
+  :CHANGES   those MEMBER may read: :KEY, :KIND, :BY (the names of those who wrote it there)
+             and :FROM, (NAME EVENT) of what it was worked out from, :SAME for another
+             section of the draft. Of one turned down :VALUE, or :WITHHELD for a secret
+  :HIDDEN    how many more there are
+  :INTENDED  the calls that did not run, as DRAFT-CHANGES has them"
+  (%require-open space)
+  (let ((record (find id (%draft-records space) :key (lambda (record) (getf record :id)))))
+    (when record
+      (%require-draft space member record :read))
+    (%shown-record space member id)))
+
+;;; Bring up to date
+
+(defun %ask-conflict (space id entry version)
+  "DRAFT-CONFLICT for the DRAFTED ENTRY, which changed in SPACE too. Returns :DRAFT, :SPACE or
+(:VALUE value)."
+  (destructuring-bind (key there event bound) version
+    (declare (ignore event))
+    (let ((name (drafted-name entry)))
+      (restart-case
+          (error 'draft-conflict
+                 :space space :id id :key name
+                 :kind (drafted-kind entry) :value (drafted-value entry)
+                 :space-value there :removed-p (not bound) :by (section-author space key)
+                 :reason (format nil "~a was changed in the draft, and ~:[removed~;written~] in the ~
+                                      space~@[ by ~a~] since"
+                                 name bound (section-author space key)))
+        (use-draft ()
+          :report (lambda (stream) (format stream "Keep what the draft has for ~a." name))
+          :draft)
+        (use-space ()
+          :report (lambda (stream) (format stream "Take what the space has for ~a." name))
+          :space)
+        (use-value (value)
+          :report (lambda (stream) (format stream "Write another value for ~a in the draft." name))
+          :interactive (lambda ()
+                         (format *query-io* "~&The value, a form that is not evaluated: ")
+                         (force-output *query-io*)
+                         (list (let ((*read-eval* nil)) (read *query-io*))))
+          (list :value value))))))
+
+(defun %rebase-draft (space board id view fresh dropped joined)
+  "Make FRESH, (NAME VALUE EVENT) of the sections of SPACE, what the draft ID started from, as
+one update in the draft. Its changes stay, but for the ones named in DROPPED; JOINED are
+(DRAFTED . VALUE) of those a merge rule put together with what is there. Returns true when it
+is done, NIL when the space or the draft is not as it was looked at."
+  (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+    (unless (eq board (%space-board space))
+      (error 'space-not-open :space space))
+    (%live-record space id)
+    (flet ((references (entries)
+             (loop for (name nil event) in entries
+                   collect (list name event))))
+      (call-with-held-draft
+       space id
+       (lambda (draft)
+         (when (and (eql (view-seen view) (%last-work draft))
+                    (equal (references fresh) (references (%sections-to-copy space))))
+           (let* ((base (%draft-base draft))
+                  (kept (set-difference (mapcar #'drafted-name (view-changes view)) dropped
+                                        :test #'string=))
+                  (*grounds*
+                    (list t :each
+                          (loop for (entry) in joined
+                                for metadata = (copy-list (drafted-metadata entry))
+                                do (remf metadata :redacted)
+                                collect (list* :entry (drafted-name entry) metadata)))))
+             (%as-instance (draft)
+               (blackboard-protocol:update-sections
+                (%space-board draft)
+                (lambda (sections)
+                  (dolist (name (union (mapcar #'first base) (mapcar #'first fresh)
+                                       :test #'string=))
+                    (let ((key (%section-keyword name))
+                          (was (assoc name base :test #'string=))
+                          (now (assoc name fresh :test #'string=)))
+                      (unless (or (member name kept :test #'string=)
+                                  ;; its experts derive it, from what the draft has
+                                  (section-derived-by space name)
+                                  (and was now (eql (third was) (third now))
+                                       (not (member name dropped :test #'string=))))
+                        (if now
+                            (blackboard-protocol:write-section sections key (second now))
+                            (blackboard-protocol:remove-section sections key)))))
+                  (loop for (entry . value) in joined
+                        do (blackboard-protocol:write-section
+                            sections (%section-keyword (drafted-name entry)) value))
+                  (blackboard-protocol:write-section
+                   sections *base-key*
+                   (%base-section
+                    (references fresh)
+                    (loop for (name value) in fresh
+                          when (and (or (member name kept :test #'string=)
+                                        (section-derived-by space name))
+                                    (not (%same-value-p
+                                          value
+                                          (blackboard-protocol:read-section
+                                           sections (%section-keyword name)))))
+                            collect (list name value)))))))
+             (setf (%draft-base draft) fresh)
+             t)))))))
+
+(defun %refused-in-draft (draft view)
+  "The refusals of the checkers of DRAFT for the changes of VIEW, as (:KEY :CHECKER
+:COUNTEREXAMPLE) each. A person looks at them; nothing is taken back."
+  (loop with writers = (%view-writers view)
+        for entry in (view-changes view)
+        for change = (%plain-change entry)
+        for refused = (nth-value 1 (%check-result
+                                    draft writers (list change)
+                                    (%result-versions draft (%require-open draft) writers
+                                                      (list change))))
+        when refused
+          collect (destructuring-bind (name refusal cause) refused
+                    (declare (ignore cause))
+                    (list :key name :checker (getf refusal :checker)
+                          :counterexample (getf refusal :counterexample)))))
+
+(defun refresh-draft (space member id)
+  "Bring the draft ID of SPACE up to date, as MEMBER, who has opened it or needs the actions
+read and work on space/draft/<n>. It starts from SPACE as that is now, with its changes on
+top; its experts and its checkers run again. Nothing is accepted and nothing is written in
+SPACE: the draft is another one than was seen, and somebody has to look at it again.
+
+A section that changed in both, and that no merge rule joins, is DRAFT-CONFLICT, one at a
+time and before anything is done. Its restarts are USE-DRAFT, USE-SPACE, and USE-VALUE with
+another value, which MEMBER writes in the draft. When MEMBER may not read one of them,
+DRAFT-ERROR says how many.
+
+Returns what DRAFT-CHANGES does, and :REFUSED, the changes a checker does not accept as
+things are now: a list of plists with :KEY, :CHECKER and :COUNTEREXAMPLE."
+  (%stay-in-draft space :work (%draft-name id))
+  (let ((board (%require-open space))
+        (decided '()))                  ; (NAME EVENT CHOICE), a choice for that event
+    (flet ((readable-p (name)
+             (section-readable-p space member name)))
+      (loop
+        (multiple-value-bind (record view) (%current-draft space id)
+          (%require-draft space member record :read)
+          (%require-draft space member record :work)
+          (%require-whole space member id view)
+          (let* ((fresh (%sections-to-copy space))
+                 (versions (%draft-versions space board view))
+                 (conflicts (remove-if-not (lambda (entry) (%overtaken-p space view entry versions))
+                                           (view-changes view)))
+                 (hidden (count-if-not #'readable-p conflicts :key #'drafted-name))
+                 (open (find-if-not (lambda (entry)
+                                      (let ((choice (assoc (drafted-name entry) decided
+                                                           :test #'string=)))
+                                        (and choice
+                                             (eql (second choice)
+                                                  (third (%version-of (drafted-name entry)
+                                                                      versions))))))
+                                    conflicts)))
+            (when (plusp hidden)
+              (%draft-error space id "~d of its sections changed in the space too, and ~a may not ~
+                                      read them: somebody who may has to bring it up to date"
+                            hidden (%member-name member)))
+            (if open
+                (let* ((name (drafted-name open))
+                       (version (%version-of name versions))
+                       (choice (%ask-conflict space id open version)))
+                  (when (consp choice)
+                    (space-write (draft-space space id) member name (second choice))
+                    (setf choice :draft))
+                  (push (list name (third version) choice) decided))
+                (let ((dropped (loop for entry in conflicts
+                                     for name = (drafted-name entry)
+                                     when (eq :space (third (assoc name decided :test #'string=)))
+                                       collect name))
+                      (joined (loop for entry in (view-changes view)
+                                    for name = (drafted-name entry)
+                                    for version = (%version-of name versions)
+                                    for rule = (%section-rule (find-section space name))
+                                    when (and rule (%moved-p view version)
+                                              (not (member entry conflicts))
+                                              (not (%same-value-p (second version)
+                                                                  (drafted-value entry))))
+                                      collect (cons entry (funcall rule (second version)
+                                                                   (drafted-value entry))))))
+                  (when (%rebase-draft space board id view fresh dropped joined)
+                    (return)))))))
+      (let* ((draft (draft-space space id))
+             (running (%require-open draft)))
+        (unless (blackboard-protocol:scheduler-running-p running)
+          (run-space draft))
+        (let ((refused (%refused-in-draft draft (nth-value 1 (%current-draft space id)))))
+          (append (draft-changes space member id)
+                  (list :refused (remove-if-not #'readable-p refused
+                                                :key (lambda (refusal) (getf refusal :key))))))))))

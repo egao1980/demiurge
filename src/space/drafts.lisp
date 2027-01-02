@@ -19,6 +19,10 @@
 (defun %draft-name (id)
   (format nil "space/draft/~a" id))
 
+(defun %drafted-key (id)
+  "The section with what the decided draft ID changed."
+  (format nil "space/drafted/~a" id))
+
 (defun %draft-section-p (name)
   "Is NAME the list of the drafts or the record of one?"
   (or (string= name (%lower *draft-key*))
@@ -122,7 +126,7 @@ One that the space forbids outside of a draft too was never going to run."
 
 (defun %draft-records (space)
   "The records of drafts on the board of SPACE, oldest first."
-  (let ((board (%space-board space)))
+  (let ((board (%require-open space)))
     (sort (loop for key in (blackboard-protocol:list-sections board)
                 when (%prefix-p "space/draft/" (string key))
                   collect (blackboard-protocol:read-section board key))
@@ -137,9 +141,10 @@ One that the space forbids outside of a draft too was never going to run."
                (%draft-records space))
       (error 'draft-not-open :space space :id id :reason "it is not open")))
 
-(defun %write-draft-record (space id record)
-  "Write RECORD for the draft ID, or take its record away when RECORD is NIL, with the list
-of the open ones, as one update."
+(defun %draft-record-writer (space id record &optional drafted)
+  "A function that writes, in an update of the board of SPACE, RECORD for the draft ID, or
+takes its record away when RECORD is NIL, with the list of the open ones; and DRAFTED, what
+a decided draft changed, which only DRAFT-RECORD shows."
   (let* ((others (remove id (%draft-records space) :key (lambda (other) (getf other :id))))
          (names (loop for other in (if record
                                        (sort (cons record others) #'<
@@ -148,16 +153,22 @@ of the open ones, as one update."
                       when (%live-record-p other)
                         collect (%draft-name (getf other :id))))
          (key (%section-keyword (%draft-name id))))
-    (blackboard-protocol:update-sections
-     (%space-board space)
-     (lambda (sections)
-       (if record
-           (blackboard-protocol:write-section sections key record)
-           (blackboard-protocol:remove-section sections key))
-       (if names
-           (blackboard-protocol:write-section sections *draft-key* names)
-           (blackboard-protocol:remove-section sections *draft-key*))))
-    record))
+    (lambda (sections)
+      (if record
+          (blackboard-protocol:write-section sections key record)
+          (blackboard-protocol:remove-section sections key))
+      (when drafted
+        (blackboard-protocol:write-section
+         sections (%section-keyword (%drafted-key id)) drafted))
+      (if names
+          (blackboard-protocol:write-section sections *draft-key* names)
+          (blackboard-protocol:remove-section sections *draft-key*)))))
+
+(defun %write-draft-record (space id record &optional drafted)
+  "What %DRAFT-RECORD-WRITER writes, as one update."
+  (blackboard-protocol:update-sections
+   (%space-board space) (%draft-record-writer space id record drafted))
+  record)
 
 (defun %limit (space name)
   (getf (%space-draft-limits space) name))
@@ -171,15 +182,6 @@ of the open ones, as one update."
                             (string= (%member-name member) (getf record :by))))
                      (%draft-records space)))
        '(("drafts-full"))))
-
-(defun %accepting-facts (space resource)
-  "For the gate: has the draft whose record RESOURCE is expired?"
-  (let ((record (and (%prefix-p "space/draft/" resource)
-                     (space-open-p space)
-                     (find resource (remove-if-not #'%live-record-p (%draft-records space))
-                           :key (lambda (record) (%draft-name (getf record :id)))
-                           :test #'string=))))
-    (and record (eq :expired (%draft-state space record)) '(("draft-expired")))))
 
 ;;; What it starts from
 
@@ -210,7 +212,7 @@ instance's?"
 
 (defun %sections-to-copy (space)
   "What a draft of SPACE starts from, all read at one moment: a list of (NAME VALUE EVENT)."
-  (let ((board (%space-board space)))
+  (let ((board (%require-open space)))
     (blackboard-protocol:update-sections
      board
      (lambda (sections)
@@ -220,13 +222,21 @@ instance's?"
                            (blackboard-protocol:read-section sections key)
                            (values (blackboard-journal:section-last-event board key))))))))
 
+(defun %base-section (references values)
+  "What space/base holds: REFERENCES, which event of the parent wrote each section, and
+VALUES, (NAME VALUE) of those the board of the draft did not have like that at the time.
+:NOTED says that the journal has of each write what it hid (%WRITE-METADATA)."
+  (list :from references :values values :noted t))
+
 (defun %begin-draft (draft board)
   "Give the new DRAFT what it starts from, as the first update of its journal; of one
-that was there, read it from that."
+that was there, read it from that, or from the last time it was brought up to date."
   (let ((seed (shiftf (%draft-seed draft) nil)))
     (cond
       (seed
-       (setf (%draft-base draft) (rest seed))
+       (setf (%draft-base draft) (rest seed)
+             (%draft-noted-p draft) t
+             (%draft-replayed draft) 0)
        (%as-instance (draft)
          (blackboard-protocol:update-sections
           board
@@ -235,24 +245,32 @@ that was there, read it from that."
                   do (blackboard-protocol:write-section sections (%section-keyword name) value))
             (blackboard-protocol:write-section
              sections *base-key*
-             (list :from (loop for (name nil event) in (rest seed)
-                               collect (list name event))))))))
+             (%base-section (loop for (name nil event) in (rest seed)
+                                  collect (list name event))
+                            '()))))))
       (t
        (let* ((changes (blackboard-journal:section-changes board))
-              (first (loop for change in changes
-                           while (eql (getf change :event) (getf (first changes) :event))
-                           collect change))
-              (base (find *base-key* first :key (lambda (change) (getf change :key)))))
+              (base (find *base-key* changes :key (lambda (change) (getf change :key))
+                                             :from-end t))
+              (written (make-hash-table)))
          (unless base
            (%draft-error (draft-parent draft) (draft-id draft)
                          "its journal does not say what it started from"))
-         (setf (%draft-base draft)
-               (loop for (name event) in (getf (getf base :value) :from)
-                     collect (list name
-                                   (getf (find (%section-keyword name) first
-                                               :key (lambda (change) (getf change :key)))
-                                         :value)
-                                   event))))))))
+         (loop for change in changes
+               while (<= (getf change :event) (getf base :event))
+               do (setf (gethash (getf change :key) written) (getf change :value)))
+         (destructuring-bind (&key from values noted) (getf base :value)
+           (setf (%draft-noted-p draft) noted
+                 (%draft-replayed draft) (reduce #'max changes
+                                                 :key (lambda (change) (getf change :event)))
+                 (%draft-base draft)
+                 (loop for (name event) in from
+                       for other = (assoc name values :test #'string=)
+                       collect (list name
+                                     (if other
+                                         (second other)
+                                         (gethash (%section-keyword name) written))
+                                     event)))))))))
 
 (defparameter *draft-expert-kinds* '(:function :rules :constraints :optimize)
   "The kinds of experts that run in a draft. The others ask a model: they cost.")
@@ -387,12 +405,15 @@ never was signals DRAFT-NOT-OPEN. No gate is asked here: each request in the dra
 ;;; What happened in it
 
 (defun %work-in (draft)
-  "The changes of the open DRAFT that members and experts made, and its intended calls,
-oldest first."
-  (remove-if-not (lambda (change)
-                   (or (getf (getf change :metadata) :author)
-                       (eq *intended-key* (getf change :key))))
-                 (space-changes draft)))
+  "The changes of the open DRAFT that members and experts made, its intended calls, and each
+time it was brought up to date, oldest first."
+  (let* ((changes (space-changes draft))
+         (began (find *base-key* changes :key (lambda (change) (getf change :key)))))
+    (remove-if-not (lambda (change)
+                     (or (getf (getf change :metadata) :author)
+                         (eq *intended-key* (getf change :key))
+                         (and (eq *base-key* (getf change :key)) (not (eq change began)))))
+                   changes)))
 
 (defun %last-work (draft)
   "The number of the last event of DRAFT that is somebody's work, or 0. What the instance
@@ -582,27 +603,6 @@ Returns ID."
       (and (not (stringp one)) (not (numberp one))
            (string= (%value-hash one) (%value-hash other)))))
 
-(defun %draft-difference (draft)
-  "Where the board of DRAFT differs from what it started from: entries (NAME KIND VALUE WAS
-NEW-P), by name."
-  (let* ((board (%space-board draft))
-         (base (%draft-base draft))
-         (now (blackboard-protocol:update-sections
-               board
-               (lambda (sections)
-                 (loop for name in (%copied-names draft sections)
-                       collect (list name (blackboard-protocol:read-section
-                                           sections (%section-keyword name))))))))
-    (sort (append
-           (loop for (name value) in now
-                 for was = (assoc name base :test #'string=)
-                 unless (and was (%same-value-p value (second was)))
-                   collect (list name :write value (second was) (null was)))
-           (loop for (name was) in base
-                 unless (assoc name now :test #'string=)
-                   collect (list name :remove nil was nil)))
-          #'string< :key #'first)))
-
 (defun %moved-sections (space draft)
   "The names of the sections of SPACE that were written or removed since DRAFT began."
   (let* ((board (%require-open space))
@@ -613,71 +613,3 @@ NEW-P), by name."
                             (third (assoc name base :test #'string=)))
                   collect name)
           #'string<)))
-
-(defun %shown-change (draft entry)
-  (destructuring-bind (name kind value was new-p) entry
-    (let ((metadata (%entry-metadata draft name)))
-      (append (list :key name :kind kind)
-              (and (eq :write kind) (list :value value))
-              (if new-p (list :new t) (list :was was))
-              (list :by (getf metadata :author))
-              (and (member name (getf metadata :asked) :test #'equal) (list :asked t))))))
-
-(defun %shown-intended (draft member)
-  "The intended calls of DRAFT for MEMBER: of somebody else's the arguments only when MEMBER
-may read the section they are in."
-  (let ((all-p (section-readable-p draft member (%lower *intended-key*))))
-    (loop for call in (blackboard-protocol:read-section (%space-board draft) *intended-key*)
-          for (arguments . shown) = (let ((shown (copy-list call)))
-                                      (remf shown :arguments)
-                                      (cons (getf call :arguments) shown))
-          collect (if (or all-p (string= (%member-name member) (getf call :by)))
-                      (append shown (list :arguments (%arrays-from-journal arguments)))
-                      shown))))
-
-(defun draft-changes (space member id)
-  "What the draft ID of SPACE would change there, as MEMBER may see it, a plist. MEMBER has
-opened it or needs the action read on space/draft/<n>.
-
-  :ID, :TITLE, :BY, :STATE, :NOTE  as SPACE-DRAFTS has them
-  :SEEN      the number of the last event in the draft: the state that is shown here
-  :CHANGES   the sections that are not what they were when the draft was opened, a list of
-             plists: :KEY, :KIND (:WRITE or :REMOVE), :VALUE, :WAS or :NEW, :BY (who wrote
-             it in the draft), and :ASKED when the policy asks about that write: nobody was
-             asked in the draft, who accepts it will be
-  :FOLLOWS   the same for derived sections: what the experts make of it. They are not
-             brought back, the space derives its own
-  :HIDDEN    how many changed sections MEMBER may not read
-  :MOVED     the names of the sections that changed in SPACE since the draft was opened
-  :INTENDED  the calls that did not run: :ID, :TOOL, :BY, :AT, and :ARGUMENTS when MEMBER
-             made the call or may read space/intended"
-  (%require-open space)
-  (let ((record (%live-record space id)))
-    (%require-draft space member record :read)
-    (flet ((readable-p (name)
-             (section-readable-p space member name)))
-      (let ((state (%draft-state space record)))
-        (call-with-held-draft
-         space id
-         (lambda (draft)
-           (let* ((difference (%draft-difference draft))
-                  (changes (remove-if-not (lambda (entry) (%candidate-p space (first entry)))
-                                          difference))
-                  (follows (remove-if-not (lambda (entry)
-                                            (section-derived-by space (first entry)))
-                                          difference)))
-             (flet ((shown (entries)
-                      (loop for entry in entries
-                            when (readable-p (first entry))
-                              collect (%shown-change draft entry))))
-               (list :id id
-                     :title (getf record :title)
-                     :by (getf record :by)
-                     :state state
-                     :note (getf record :note)
-                     :seen (%last-work draft)
-                     :changes (shown changes)
-                     :follows (shown follows)
-                     :hidden (count-if-not #'readable-p changes :key #'first)
-                     :moved (remove-if-not #'readable-p (%moved-sections space draft))
-                     :intended (%shown-intended draft member))))))))))
