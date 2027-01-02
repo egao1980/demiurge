@@ -1,39 +1,3 @@
-; cl-repo: cl-repo.lock is not current (demiurge.asd changed); resolving
-; cl-repo: ensure extra-with → event-backend-libuv, sql-backend-sqlite3, log-backend-log4cl, telemetry-backend-otlp, crypto-backend-ironclad, json-backend-jzon, toml-backend-tomlet, cli-protocol, cli-backend-clingon, slynk
-; cl-repo: found alexandria:1.0.1 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/alexandria:1.0.1 from https://ghcr.io...
-; cl-repo: alexandria 1.0.1 is installed from sha256:d494ab8de2265f0ddd53b8a364fdfa9cfabce955e59c050a1f1df87ba907261b already
-; cl-repo: found event-backend-libuv:0.3.0 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/event-backend-libuv:0.3.0 from https://ghcr.io...
-; cl-repo: event-backend-libuv 0.3.0 is installed from sha256:588c570a5d2f974928356f5a6798630b1962b7b7658b625e63fb6525881160fe already
-; cl-repo: found sql-backend-sqlite3:0.2.5 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/sql-backend-sqlite3:0.2.5 from https://ghcr.io...
-; cl-repo: sql-backend-sqlite3 0.2.5 is installed from sha256:7f8d277761490bf8fb3bf749a4d33e5b0fa770376652f4ebc0af40ab899c5bf8 already
-; cl-repo: found log-backend-log4cl:0.2.0 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/log-backend-log4cl:0.2.0 from https://ghcr.io...
-; cl-repo: log-backend-log4cl 0.2.0 is installed from sha256:3522eb11d9b09b076b5a19e223392405a8062f4d34610a28ac71c7a9c058098c already
-; cl-repo: found telemetry-backend-otlp:0.4.2 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/telemetry-backend-otlp:0.4.2 from https://ghcr.io...
-; cl-repo: telemetry-backend-otlp 0.4.2 is installed from sha256:bcde44ca1de8573603eaefcff30f32fad563c1bd7b0a94a7d1366d134e6bf686 already
-; cl-repo: found crypto-backend-ironclad:0.6.0 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/crypto-backend-ironclad:0.6.0 from https://ghcr.io...
-; cl-repo: crypto-backend-ironclad 0.6.0 is installed from sha256:b6333ba09324cff86b9fc1f687e3efb7a2a9ef77b9588016969cdab1e6b92e10 already
-; cl-repo: found json-backend-jzon:0.13.3 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/json-backend-jzon:0.13.3 from https://ghcr.io...
-; cl-repo: json-backend-jzon 0.13.3 is installed from sha256:8ba9aee1d0b947b251d550b46da09ecf8edbb3028077f089a4b415ed34a9572e already
-; cl-repo: found toml-backend-tomlet:0.2.3 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/toml-backend-tomlet:0.2.3 from https://ghcr.io...
-; cl-repo: toml-backend-tomlet 0.2.3 is installed from sha256:c563c21e66f9db5a69e670ce5830f331e4881d429be52e66eca8a84d44f59ef5 already
-; cl-repo: found cli-protocol:0.9.0 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/cli-protocol:0.9.0 from https://ghcr.io...
-; cl-repo: cli-protocol 0.9.0 is installed from sha256:23ff9fa0c52fef0def9438688ce5704fc38170ebd6cdce8bee05ad7b2af22136 already
-; cl-repo: found cli-backend-clingon:0.6.0 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/cli-backend-clingon:0.6.0 from https://ghcr.io...
-; cl-repo: cli-backend-clingon 0.6.0 is installed from sha256:6bc3694a691ab7976aa57433afd69b6a1e004de9f0d474bb02120ff09b0dbb71 already
-; cl-repo: found slynk:1.0.43.2 in https://ghcr.io (CL-REPO)
-Pulling egao1980/cl-systems/slynk:1.0.43.2 from https://ghcr.io...
-; cl-repo: slynk 1.0.43.2 is installed from sha256:3dd077190b831b6c6522fa42909eef779608418312ca327d3d7e304de4aac77f already
-; cl-repo: wrote cl-repo.lock (241 packages)
    Space builds at http://127.0.0.1:<port>/mcp, a token for each member
 
 1. Two drafts of one space, side by side
