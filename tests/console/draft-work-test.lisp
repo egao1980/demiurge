@@ -257,6 +257,62 @@ days = 0.00001
         (ok (until run "heading \"plan\""))
         (ok (equal before (report s)))))))
 
+(defun notice-line (run)
+  "What the console said last."
+  (find-if (lambda (line) (search "[main notice]" line))
+           (uiop:split-string (outline run) :separator '(#\Newline))))
+
+(defun call-at-question (number function)
+  "Call FUNCTION when a thread other than this one asks a gate for the NUMBERth time. Returns a
+function that stops this and returns how often it was asked."
+  (let ((here (bt2:current-thread)) (asked 0))
+    ;; set and not bound: a console asks on another thread
+    (setf *on-request* (lambda (request)
+                         (declare (ignore request))
+                         (when (and (not (eq here (bt2:current-thread)))
+                                    (eql number (incf asked)))
+                           (funcall function))))
+    (lambda ()
+      (setf *on-request* nil)
+      asked)))
+
+(deftest-parametrize a-draft-that-ends-while-it-is-read
+    ((page end stride) ("show-draft ~d" :close 1) ("show-draft ~d" :reject 6)
+     ("show-drafted ~d plan" :close 1))
+  ;; the console reads the draft on another thread, in many steps. Here it ends at one question to
+  ;; the gate, then at a later one, and so on, until a reading has no more of them. The first
+  ;; ones are about the space: as many as a reading has with no draft on the screen
+  (with-drafts (s)
+    (with-console (run s)
+      (let ((rounds 0) (ended 0) (wrong '()))
+        (labels ((reading (number function)
+                   ;; one reading, and how many questions it had
+                   (let ((stop (call-at-question number function))
+                         (text (format nil "Round ~d." (incf rounds))))
+                     (unwind-protect
+                          (progn (space:space-write s "owner" :report text)
+                            (unless (until run text) (push text wrong)))
+                       (funcall stop))
+                     (funcall stop)))
+                 (end-draft (id)
+                   (incf ended)
+                   (if (eq end :close)
+                       (space:close-draft s "owner" id)
+                       (space:reject-draft s "owner" id "No."))))
+          (loop for step from (loop repeat 3 minimize (reading 0 #'identity)) by stride
+                for id = (draft-of s "owner" "One more" :plan '("build 2"))
+                for before = ended
+                do (run-line run "claude" (format nil page id))
+                   (until run (format nil "raft ~d\" [main body detail title]" id))
+                   (until run "One moment" :test #'not)
+                   (let ((said (notice-line run)))
+                     (reading step (lambda () (end-draft id)))
+                     (unless (equal said (notice-line run))
+                       (push (notice-line run) wrong)))
+                while (< before ended)))
+        (ok (< 2 ended) "it ended in the middle of a reading")
+        (ok (null wrong) (format nil "and nobody was told of an error: ~{~a~^, ~}" wrong))))))
+
 (deftest an-item-of-the-space-leads-to-the-draft
   (with-drafts (s)
     (let ((id (space:open-draft s "owner" :title "One more")))
