@@ -253,6 +253,14 @@
             (ok (equal (if ran-p '() (list (list tool "lab-worker"))) (intended s id)))
             (ok (= before (journaled s)))))))))
 
+(deftest no-child-with-tools-of-its-own-takes-a-turn-in-a-draft
+  (with-draft (s draft id)
+    (let ((child (make-instance 's4-child)))
+      (ok (signals (demiurge:run-harness-turn (make-instance 'demiurge:acp-harness :agent child)
+                                              draft "owner" (list :prompt "go"))
+                   'space:draft-error))
+      (ok (null (s4-answers child)) "it was not asked"))))
+
 (deftest the-tool-space-has-no-way-around-a-draft
   (with-draft (s draft id)
     (let ((server (serve:make-space-server (list draft) :approval-timeout 1))

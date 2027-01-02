@@ -169,6 +169,11 @@
 
 (defmethod run-harness-turn ((harness acp-harness) space expert request &key on-event)
   (declare (ignore expert))
+  ;; docs/DRAFTS.md, section 5: the child asks us about its own tools when it likes
+  (when (and space (ds:draft-parent space))
+    (error 'ds:draft-error
+           :space (ds:draft-parent space) :id (ds:draft-id space)
+           :reason "a program that is driven over ACP has tools of its own, which the draft cannot hold back"))
   (let* ((turn (getf request :turn))
          (client (make-instance 'turn-client :space space :members *turn-members*
                                 :tools (getf request :tools)
