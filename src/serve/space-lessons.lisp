@@ -29,7 +29,10 @@
                             "case" (getf failed :case)
                             "why" (%json-list (mapcar #'string-downcase (getf failed :why)))
                             "expect" (%omit-null (and expect (%value-text expect)))
-                            "got" (%omit-null (%value-text (getf failed :got))))))))
+                            ;; the case of a draft tells neither: `cases` does, to who may read it
+                            "got" (if (eq failed (getf failed :got failed))
+                                      :omit
+                                      (%omit-null (%value-text (getf failed :got)))))))))
 
 (defun %lesson-json (space member lesson)
   "LESSON, a plist of SPACE:SPACE-LESSONS. Who may act on it and not read it gets the number
@@ -70,15 +73,6 @@ and the state."
                        when (space:section-readable-p space member (getf lesson :entry))
                          collect (%lesson-json space member lesson)))))))
 
-(defun %case-readable-p (space member case)
-  "A correction is an entry of the section rejections, with what its expert was given. The
-case of an impasse is in the record of the impasse, and has what the section was to be."
-  (flet ((readable-p (name)
-           (space:section-readable-p space member name)))
-    (if (uiop:string-prefix-p "correction/" (getf case :case))
-        (readable-p "rejections")
-        (and (readable-p (getf case :impasse)) (readable-p (getf case :section))))))
-
 (defun %case-json (case)
   (mcp:json-object
    "case" (getf case :case)
@@ -93,7 +87,8 @@ case of an impasse is in the record of the impasse, and has what the section was
    "expect" (%omit-null (%value-text (getf case :expect)))
    "reason" (%omit-null (getf case :reason))
    "by" (%omit-null (getf case :by))
-   "impasse" (%omit-null (getf case :impasse))))
+   "impasse" (%omit-null (getf case :impasse))
+   "draft" (%omit-null (getf case :draft))))
 
 (defun %find-expert-entry (space name)
   (find name (space:space-experts space)
@@ -108,7 +103,7 @@ case of an impasse is in the record of the impasse, and has what the section was
       "cases" (%json-list
                (loop for case in (and (or (null expert) (%find-expert-entry space expert))
                                       (space:learning-cases space :expert expert))
-                     when (%case-readable-p space member case)
+                     when (space:case-readable-p space member case)
                        collect (%case-json case)))))))
 
 (defun %correct-op (server space member arguments)

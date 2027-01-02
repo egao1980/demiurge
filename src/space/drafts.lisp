@@ -211,16 +211,27 @@ instance's?"
           collect name))
 
 (defun %sections-to-copy (space)
-  "What a draft of SPACE starts from, all read at one moment: a list of (NAME VALUE EVENT)."
+  "What a draft of SPACE starts from, all read at one moment: a list of (NAME VALUE EVENT
+ANSWERS), ANSWERS what an answer of a model is the answer to (ANSWER-GROUNDS), or NIL."
   (let ((board (%require-open space)))
     (blackboard-protocol:update-sections
      board
      (lambda (sections)
        (loop for name in (%copied-names space sections)
              for key = (%section-keyword name)
+             for (event metadata) = (multiple-value-list
+                                     (blackboard-journal:section-last-event board key))
              collect (list name
                            (blackboard-protocol:read-section sections key)
-                           (values (blackboard-journal:section-last-event board key))))))))
+                           event
+                           (getf (%own-metadata name metadata event) :answers)))))))
+
+(defun %given-answers (entries)
+  "For the metadata of an update that gives a draft ENTRIES of %SECTIONS-TO-COPY: which of
+them are answers, and to what."
+  (loop for (name nil nil answers) in entries
+        when answers
+          collect (list :entry name :answers answers)))
 
 (defun %base-section (references values)
   "What space/base holds: REFERENCES, which event of the parent wrote each section, and
@@ -237,17 +248,26 @@ that was there, read it from that, or from the last time it was brought up to da
        (setf (%draft-base draft) (rest seed)
              (%draft-noted-p draft) t
              (%draft-replayed draft) 0)
-       (%as-instance (draft)
-         (blackboard-protocol:update-sections
-          board
-          (lambda (sections)
-            (loop for (name value) in (rest seed)
-                  do (blackboard-protocol:write-section sections (%section-keyword name) value))
-            (blackboard-protocol:write-section
-             sections *base-key*
-             (%base-section (loop for (name nil event) in (rest seed)
-                                  collect (list name event))
-                            '()))))))
+       (let* ((answers (%given-answers (rest seed)))
+              (*grounds* (and answers (list t :each answers))))
+         (%as-instance (draft)
+           (blackboard-protocol:update-sections
+            board
+            (lambda (sections)
+              (loop for (name value) in (rest seed)
+                    do (blackboard-protocol:write-section sections (%section-keyword name) value))
+              (loop for (name . lessons) in (first seed)
+                    for key = (%section-keyword name)
+                    do (blackboard-protocol:write-section
+                        sections key
+                        (append (blackboard-protocol:read-section sections key) lessons)))
+              (blackboard-protocol:write-section
+               sections *base-key*
+               (%base-section (loop for (name nil event) in (rest seed)
+                                    collect (list name event))
+                              (loop for (name value) in (rest seed)
+                                    when (assoc name (first seed) :test #'string=)
+                                      collect (list name value)))))))))
       (t
        (let* ((changes (blackboard-journal:section-changes board))
               (base (find *base-key* changes :key (lambda (change) (getf change :key))
@@ -275,9 +295,80 @@ that was there, read it from that, or from the last time it was brought up to da
 (defparameter *draft-expert-kinds* '(:function :rules :constraints :optimize)
   "The kinds of experts that run in a draft. The others ask a model: they cost.")
 
+(defun %asks-a-model-p (expert)
+  (not (member (expert-entry-kind expert) *draft-expert-kinds*)))
+
 (defun %starts-p (space expert)
   (or (null (draft-parent space))
-      (and (member (expert-entry-kind expert) *draft-expert-kinds*) t)))
+      (not (%asks-a-model-p expert))
+      (and (member (expert-entry-name expert) (%draft-experts space) :test #'string=) t)))
+
+(defgeneric expert-draft-problem (space expert kind)
+  (:documentation "Why the expert EXPERT of SPACE, of KIND, which asks a model, cannot run in
+a draft, a text that goes on after its name; or NIL. OPEN-DRAFT asks when it is named.")
+  (:method (space expert kind)
+    (declare (ignore kind))
+    (let ((harness (find (expert-entry-harness expert) (space-harnesses space)
+                         :key #'harness-entry-name :test #'equal)))
+      (and harness (eq :acp (harness-entry-kind harness))
+           "is a program that is driven over ACP, with tools of its own that a draft cannot hold back")))
+  (:method (space expert (kind (eql :assistant)))
+    "answers when a person asks it, in the space"))
+
+(defun %named-experts (space member names title)
+  "Those of the experts NAMES that ask a model, each once: MEMBER may have them asked in a
+draft with TITLE, and they can run there. The others run there anyhow."
+  (unless (and (listp names) (every #'stringp names))
+    (%draft-error space nil "its experts are no list of names"))
+  (let ((experts (loop for name in names
+                       for expert = (or (%find-expert space name)
+                                        (%draft-error space nil "the space has no expert ~s" name))
+                       when (%asks-a-model-p expert)
+                         collect expert)))
+    (loop for expert in (remove-duplicates experts :from-end t)
+          for name = (expert-entry-name expert)
+          for problem = (expert-draft-problem space expert (expert-entry-kind expert))
+          do (when problem
+               (%draft-error space nil "the expert ~s ~a" name problem))
+             (require-space-permission space member "ask-model" (format nil "expert/~a" name)
+                                       :arguments (list :title title))
+          collect name)))
+
+(defun %tried-lessons (space member ids experts)
+  "The lessons IDS of SPACE for a draft in which EXPERTS may ask their models, a list of (NAME
+. LESSONS), NAME the section they go to. MEMBER may try each. In force in the draft only, they
+have :DRAFT and come after those of the space."
+  (unless (and (listp ids) (every #'integerp ids))
+    (%draft-error space nil "its lessons are no list of numbers"))
+  (let ((tried '()))
+    (dolist (id (remove-duplicates ids :from-end t) (nreverse tried))
+      (let* ((record (%lesson-record space id))
+             (expert (%learning-expert space (getf record :expert)))
+             (name (%learned-name (getf record :expert))))
+        (%require-lesson-permission space member "trial" record)
+        (%lesson-record space id :proposed :passed :failed)
+        (when (and (%asks-a-model-p expert)
+                   (not (member (expert-entry-name expert) experts :test #'string=)))
+          (%draft-error space nil "the lesson ~d is for the expert ~s, which does not run in it ~
+                                   unless it is named"
+                        id (getf record :expert)))
+        (let ((place (or (assoc name tried :test #'string=)
+                         (first (push (list name) tried)))))
+          (setf (rest place)
+                (append (rest place) (list (append (%as-in-force record) (list :draft t)))))
+          (when (eq :rule (getf record :kind))
+            (%learned-program space expert
+                              (append (%in-force space (getf record :expert)) (rest place)))))))))
+
+(defun %draft-lessons (draft sections)
+  "The lessons in force in DRAFT only, as %TRIED-LESSONS. SECTIONS is its board, or an update."
+  (loop for name in (%copied-names draft sections)
+        for lessons = (and (%prefix-p "space/learned/" name)
+                           (remove-if-not (lambda (lesson) (getf lesson :draft))
+                                          (blackboard-protocol:read-section
+                                           sections (%section-keyword name))))
+        when lessons
+          collect (cons name lessons)))
 
 ;;; Directories. What is removed is a journal under <space>/drafts/<n>/ and then that
 ;;; directory, when it is empty: never a tree, and nothing behind a link.
@@ -342,7 +433,7 @@ the way to it?"
 
 ;;; A draft as a space
 
-(defun %make-draft (space id opener)
+(defun %make-draft (space id opener experts)
   (make-instance 'space
                  :name (format nil "~a/drafts/~d" (space-name space) id)
                  :description (space-description space)
@@ -361,7 +452,8 @@ the way to it?"
                  :operator-policy (%space-operator-policy space)
                  :parent space
                  :draft-id id
-                 :draft-opener opener))
+                 :draft-opener opener
+                 :draft-experts experts))
 
 (defun %draft-object (space id)
   (cdr (assoc id (%space-draft-objects space))))
@@ -391,7 +483,7 @@ never was signals DRAFT-NOT-OPEN. No gate is asked here: each request in the dra
     (%require-open space)
     (let ((record (%live-record space id)))
       (unless (%draft-object space id)
-        (push (cons id (%make-draft space id (getf record :by)))
+        (push (cons id (%make-draft space id (getf record :by) (getf record :experts)))
               (%space-draft-objects space)))
       (open-space (%draft-object space id)))))
 
@@ -529,13 +621,22 @@ the directories with no record: opening one was broken off."
 (defun %text-p (value)
   (and (stringp value) (string/= "" (string-trim '(#\Space #\Tab #\Newline #\Return) value))))
 
-(defun open-draft (space member &key title)
+(defun open-draft (space member &key title experts lessons)
   "Open a draft of SPACE as MEMBER, who needs the action open on space/draft. TITLE, a text,
 says what it is for. Returns its number, for DRAFT-SPACE.
 
 The draft starts with the sections of SPACE as they are at this moment. Nothing that
 happens in it changes SPACE, where only the record space/draft/<n> is written. In it no
-tool runs that declares an effect, or declares nothing, and no expert that asks a model.
+tool runs that declares an effect, or declares nothing.
+
+An expert that asks a model costs, and runs in the draft only when it is one of EXPERTS, a
+list of names. MEMBER needs the action ask-model on expert/<name> for each. Whoever works in
+the draft has it asked then. One over ACP, and an assistant, cannot be named: DRAFT-ERROR.
+It is not asked for what SPACE, or an accepted draft, has its answer to.
+
+LESSONS, a list of numbers, are in force in the draft only. MEMBER needs the action trial
+for each, and it must not be decided yet. Accepting the draft accepts none of them: for
+that a lesson needs its own trial and ACCEPT-LESSON.
 
 A member with as many open drafts as the limit says is refused. SPACE has to declare the
 section space/draft; an anonymous space and a draft have no drafts: DRAFT-ERROR."
@@ -549,22 +650,28 @@ section space/draft; an anonymous space and a draft have no drafts: DRAFT-ERROR.
     (%require-open space)
     (%tidy-drafts space)
     (require-space-permission space member :open (%lower *draft-key*)
-                                                 :arguments (list :title title))
-    (let* ((id (%next-draft-id space))
+                                           :arguments (list :title title))
+    (let* ((asked (%named-experts space member experts title))
+           (tried (%tried-lessons space member lessons asked))
+           (id (%next-draft-id space))
            (name (%member-name member))
-           (draft (%make-draft space id name))
+           (draft (%make-draft space id name asked))
            (opened nil))
       (%make-drafts-directory space id)
       (unwind-protect
            (progn
-             (setf (%draft-seed draft) (cons :seed (%sections-to-copy space)))
+             (setf (%draft-seed draft) (cons tried (%sections-to-copy space)))
              (push (cons id draft) (%space-draft-objects space))
              (open-space draft)
              (%call-as space :decided member
                        (lambda ()
-                         (%write-draft-record space id
-                                              (list :id id :title title :by name :state :open
-                                                    :opened (get-universal-time)))))
+                         (%write-draft-record
+                          space id
+                          (append (list :id id :title title :by name :state :open
+                                        :opened (get-universal-time))
+                                  (and asked (list :experts asked))
+                                  (and lessons
+                                       (list :lessons (remove-duplicates lessons :from-end t)))))))
              (setf opened t))
         (unless opened
           (%drop-draft space id)))
@@ -587,11 +694,8 @@ work in it makes it :OPEN again. Returns its plist, as SPACE-DRAFTS does."
       (%require-draft space member record :work)
       (unless (%text-p note)
         (%draft-error space id "it needs a sentence on what it does, and why"))
-      (let ((ready (append (list :id id :title (getf record :title) :by (getf record :by)
-                                 :state :ready :opened (getf record :opened) :note note
-                                 :seen (call-with-held-draft space id #'%last-work))
-                           (and (getf record :asked-for)
-                                (list :asked-for (getf record :asked-for))))))
+      (let ((ready (%revised record :state :ready :note note
+                                    :seen (call-with-held-draft space id #'%last-work))))
         (%call-as space :decided member
                   (lambda () (%write-draft-record space id ready)))
         (%shown-draft space ready)))))

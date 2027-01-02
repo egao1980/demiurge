@@ -40,20 +40,24 @@
 (defun %turn-id ()
   (format nil "turn/~36,16,'0r" (random (expt 36 16) (make-random-state t))))
 
-(defun %turn-journal (space)
-  (when (and space (not (ds:space-anonymous-p space)))
-    (values (bbj:board-journal (ds:space-board space))
-            (format nil "~A/harness-turns" (ds:space-name space)))))
-
 (defun harness-turns (space)
-  "Return completed turn receipts in journal order. No board section exposes them."
-  (multiple-value-bind (journal task) (%turn-journal space)
-    (when journal
-      (loop for event in (task-protocol:journal-events journal task)
-            when (task-protocol:effect-receipt-p event)
-              collect (task-protocol:effect-receipt-payload event)))))
+  "The receipts of the turns in SPACE that are over, oldest first, plists: :EXPERT, :PROMPT,
+:CONTEXT, :OUTCOME, and :USAGE, the tokens of the :INPUT and :OUTPUT of all the times the
+model was asked in the turn, or NIL when that is not known. No board section exposes them."
+  (ds:space-turns space))
 
 (defvar *turn-members* nil)
+
+(defvar *note-usage* nil
+  "Called with each LLM:LLM-USAGE of the turn under way, when a harness learns of one.")
+
+(defun %usage-sum (usages)
+  "What the receipt of a turn says of USAGES; NIL when nothing is known. The names have no
+`token` in them: the journal would take the numbers for secrets."
+  (when usages
+    (list :input (reduce #'+ usages :key (lambda (usage) (or (llm:llm-usage-input-tokens usage) 0)))
+          :output (reduce #'+ usages
+                          :key (lambda (usage) (or (llm:llm-usage-output-tokens usage) 0))))))
 
 (defmethod run-harness-turn :around (harness space expert request &key on-event)
   (telemetry-protocol:with-span ("demiurge.harness.turn")
@@ -62,54 +66,80 @@
            (context "")
            (turn (%turn-id))
            (outcome :failure)
+           (usages '())
            (acting (and space (ds:space-acting-member space)))
            (*turn-members* (remove-duplicates
                             (list* expert (if acting (cons acting *turn-members*) *turn-members*))
-                            :test #'equal :from-end t)))
-      (multiple-value-bind (journal task) (%turn-journal space)
-        (unwind-protect
-             (progn
-               (setf context (%skills-text
-                              (append (getf request :skills)
-                                      (let ((projected (%turn-context space *turn-members* (getf request :projection))))
-                                        (when (plusp (length projected))
-                                          (list projected)))))
-                     (getf prepared :context) (copy-seq context)
-                     (getf prepared :turn) turn
-                     (getf prepared :tools)
-                     (%offered-tools (getf request :ks) space *turn-members* (getf request :tools)
-                                     :acp (typep harness 'acp-harness)))
-               (flet ((dispatch ()
-                        (call-next-method harness space expert prepared :on-event on-event)))
-                 (multiple-value-prog1
-                     (call-with-gated-agent space *turn-members* prepared
-                                            #'dispatch)
-                   (setf outcome :success))))
-          (when journal
-            (task-protocol:append-event
-             journal
-             (task-protocol:make-effect-receipt
-              :name "harness-turn" :task-id task :idempotency-key turn
-              :payload (list :expert expert :prompt prompt :context context
-                             :outcome outcome)))))))))
+                            :test #'equal :from-end t))
+           (*note-usage* (lambda (usage) (push usage usages))))
+      (unwind-protect
+           (progn
+             (setf context (%skills-text
+                            (append (getf request :skills)
+                                    (let ((projected (%turn-context space *turn-members* (getf request :projection))))
+                                      (when (plusp (length projected))
+                                        (list projected)))))
+                   (getf prepared :context) (copy-seq context)
+                   (getf prepared :turn) turn
+                   (getf prepared :tools)
+                   (%offered-tools (getf request :ks) space *turn-members* (getf request :tools)
+                                   :acp (typep harness 'acp-harness)))
+             (flet ((dispatch ()
+                      (call-next-method harness space expert prepared :on-event on-event)))
+               (let ((result (call-with-gated-agent space *turn-members* prepared
+                                                    #'dispatch)))
+                 (setf outcome :success)
+                 ;; a harness that does not say it at each answer
+                 (when (and (null usages) (llm:llm-usage-p (getf result :usage)))
+                   (push (getf result :usage) usages))
+                 result)))
+        (when space
+          (ds:note-turn space turn
+                        (list :expert expert :prompt prompt :context context
+                              :outcome outcome :usage (%usage-sum usages))))))))
 
 (defun %model-prompt (request)
   (let ((context (getf request :context)) (prompt (getf request :prompt)))
     (if (plusp (length context)) (format nil "~A~%~A" context prompt) prompt)))
 
+(defun %passing-agent (agent)
+  "AGENT for one turn that leaves nothing behind in it: a memory of its own, and nowhere to
+keep an approval."
+  (agent:make-ai-agent
+   :name (agent:ai-agent-name agent)
+   :backend (agent:ai-agent-backend agent)
+   :model (agent:ai-agent-model agent)
+   :instructions (agent:ai-agent-instructions agent)
+   :tools (agent:ai-agent-tools agent)
+   :handoffs (agent:ai-agent-handoffs agent)
+   :settings (agent:ai-agent-settings agent)
+   :steering (agent:ai-agent-steering agent)
+   :permissions (agent:ai-agent-permissions agent)
+   :memory (conv:make-window-memory :window-size (%session-window-turns))))
+
 (defmethod run-harness-turn ((harness native-harness) space expert request &key on-event)
-  (declare (ignore space expert))
+  (declare (ignore expert))
   (let* ((ks (getf request :ks))
+         ;; what is said in a draft stays in it: no memory, and no journal of the agent's
+         (draft-p (and space (ds:draft-parent space)))
+         (agent (if draft-p
+                    (%passing-agent (getf request :agent))
+                    (getf request :agent)))
          (session (getf request :session))
          (text (%model-prompt request))
          (prompt (if ks (%prepare-prompt-with-memory ks (getf request :board) text session)
-                     text)))
-    (flet ((emit (kind payload)
-             (funcall on-event (list :turn (getf request :turn) :kind kind :payload payload))))
+                     text))
+         (note-usage *note-usage*))
+    (flet ((watch (kind payload)
+             (when (and note-usage (eq :response kind) (llm:llm-response-usage payload))
+               (funcall note-usage (llm:llm-response-usage payload)))
+             (when on-event
+               (funcall on-event (list :turn (getf request :turn) :kind kind :payload payload)))))
       (flet ((run ()
-               (%run-ai-agent (getf request :agent) prompt :tools (getf request :tools)
-                              :session session :durability (getf request :durability)
-                              :on-event (and on-event #'emit))))
+               (%run-ai-agent agent prompt :tools (getf request :tools)
+                                           :session session
+                                           :durability (and (not draft-p) (getf request :durability))
+                                           :on-event #'watch)))
         (let* ((run (if event:*event-loop* (run) (call-with-event-loop #'run)))
                (response (agent:agent-run-last-response run)))
           (list :text (agent:agent-run-text run) :run run

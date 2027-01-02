@@ -50,8 +50,8 @@ conversation transcript.
 Wrap each turn, including third-party methods, in a
 `demiurge.harness.turn` telemetry span. Journal one completion or failure
 per turn on a journaled space. `(harness-turns space)` returns chronological
-plists including `:expert`, `:prompt`, `:context` (the exact string used)
-and outcome, surviving close and reopen. Keep private records out of
+plists including `:expert`, `:prompt`, `:context` (the exact string used),
+outcome and, since 0.42.0, `:usage` (`:input` and `:output` tokens of the whole turn), surviving close and reopen. Keep private records out of
 ungated client views. Anonymous spaces need no persistent store.
 
 Use the existing gate. Effective authority is bounded by the expert, KS

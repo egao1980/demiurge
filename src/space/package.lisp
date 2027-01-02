@@ -334,7 +334,13 @@
    #:draft-conflict-removed-p
    #:use-draft
    #:draft-readable-p
-   #:checker-readable-p)
+   #:checker-readable-p
+   #:case-readable-p
+   #:expert-draft-problem
+   #:answered-p
+   #:answer-grounds
+   #:note-turn
+   #:space-turns)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

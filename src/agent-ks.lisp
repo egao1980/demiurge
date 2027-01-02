@@ -89,9 +89,23 @@
           (let ((src (%maybe-mcp-source (or mcp-peer (agent-ks-mcp-peer ks)))))
             (and src (list src)))))
 
+(defun %ks-inputs (ks)
+  "The sections that KS answers: its prompt and what it watches."
+  (adjoin (agent-ks-prompt-key ks) (agent-ks-watch ks)))
+
+(defun %answered-p (ks blackboard)
+  "Has the space of BLACKBOARD the answer of KS from a draft, or the draft from its space? In
+the workspace of an impasse nothing is answered yet."
+  (let ((space (ds:board-space blackboard)))
+    (and space
+         (eq blackboard (ds:space-board space))
+         (ds:answered-p space (%space-member-for space blackboard ks)
+                               (%ks-inputs ks) (agent-ks-result-key ks)))))
+
 (defmethod bb:ks-precondition ((ks agent-ks) blackboard)
-  (every (lambda (key) (bb:section-bound-p blackboard key))
-         (agent-ks-watch ks)))
+  (and (every (lambda (key) (bb:section-bound-p blackboard key))
+              (agent-ks-watch ks))
+       (not (%answered-p ks blackboard))))
 
 (defvar *event-backend-maker* :auto
   "Event-backend constructor. :AUTO is libuv's; NIL forces missing.")
@@ -135,12 +149,18 @@ the section memory/chronicle, and KS was not given a store. Second value: the sp
 
 (defun %chronicle-store (ks blackboard)
   "Where KS keeps its turns: the store it was given; the sections memory/chronicle/* of a
-space that has them; the store of the image; or NIL."
-  (or (agent-ks-chronicle ks)
-      (multiple-value-bind (member space) (%chronicle-member ks blackboard)
-        (and member (ds:make-space-memory-store space member)))
-      *chronicle-store*
-      mem:*memory-store*))
+space that has them; the store of the image; or NIL. In a draft only the sections, which are
+the draft's."
+  (flet ((on-the-board ()
+           (multiple-value-bind (member space) (%chronicle-member ks blackboard)
+             (and member (ds:make-space-memory-store space member)))))
+    (let ((space (ds:board-space blackboard)))
+      (if (and space (ds:draft-parent space))
+          (on-the-board)
+          (or (agent-ks-chronicle ks)
+              (on-the-board)
+              *chronicle-store*
+              mem:*memory-store*)))))
 
 (defun %ks-name-string (ks)
   "Symbols downcase (memory-protocol identity match is STRING=)."
@@ -256,6 +276,10 @@ space that has them; the store of the image; or NIL."
 
 (defun %execute-agent-ks (ks blackboard)
   (let* ((agent (agent-ks-agent ks))
+         (space (ds:board-space blackboard))
+         ;; as they are before the model is asked
+         (grounds (and space (eq blackboard (ds:space-board space))
+                       (ds:answer-grounds space (%ks-inputs ks))))
          (prompt (bb:read-section blackboard (agent-ks-prompt-key ks)))
          (steering (%ensure-agent-steering ks agent))
          ;; the domain of the space expert that owns KS, else the board's
@@ -266,7 +290,6 @@ space that has them; the store of the image; or NIL."
                         (agent-ks-catalogue ks)))
          (tools (collect-agent-ks-tools ks :catalogue catalogue
                                            :steering steering :mcp-peer (agent-ks-mcp-peer ks)))
-         (space (ds:board-space blackboard))
          (member (if space (%space-member-for space blackboard ks) (%ks-name-string ks)))
          (harness (%resolve-harness space member (agent-ks-harness ks)))
          (session (current-request-session-key)))
@@ -281,9 +304,11 @@ space that has them; the store of the image; or NIL."
            (run (getf result :run)))
       (when run
         (%chronicle-run ks blackboard run session)
-        (%record-session-exchange ks prompt run session))
+        (unless (and space (ds:draft-parent space))
+          (%record-session-exchange ks prompt run session)))
       (ds:write-checked-section blackboard (agent-ks-result-key ks)
-                                (or (getf result :text) run))
+                                (or (getf result :text) run)
+                                :grounds grounds)
       (or run result))))
 
 (defmethod bb:ks-execute ((ks agent-ks) blackboard)

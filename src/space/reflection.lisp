@@ -157,7 +157,11 @@ activated the expert again."
          (newest (reduce #'max live :key #'second :initial-value 0))
          (withdrawn (and bound (not (%grounded-p references live))))
          ;; events are in order: what came after the newest it read is new
-         (seen (if withdrawn 0 (reduce #'max references :key #'second :initial-value 0))))
+         ;; a draft was given the summary with what it was made from, and not which versions
+         (given (and bound (draft-parent space) (null references)
+                     (%current-event space (%lower key))))
+         ;; events are in order: what came after the newest it read is new
+         (seen (if withdrawn 0 (reduce #'max references :key #'second :initial-value (or given 0)))))
     (flet ((fail (reason)
              (error 'reflection-failed :space space :expert (expert-entry-name expert)
                                        :reason reason)))

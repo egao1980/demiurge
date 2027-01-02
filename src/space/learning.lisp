@@ -156,6 +156,27 @@ board that changed, which no expert answers in."
                                        :by (getf record :by)
                                        :impasse (%record-name record)))))
 
+(defun %draft-cases (space)
+  "A case for each section of a draft that was turned down where it is known what an expert
+had to work from (%CASE-GIVEN). Its name tells no section: a lesson is read by others than the
+section is."
+  (loop for record in (%draft-records space)
+        for id = (getf record :id)
+        when (eq :rejected (getf record :state))
+          append (loop for part in (getf (blackboard-protocol:read-section
+                                          (%require-open space)
+                                          (%section-keyword (%drafted-key id)))
+                                         :each)
+                       for number from 1
+                       when (getf part :given)
+                         collect (list :case (%one-line "draft/~d/~d" id number)
+                                       :section (getf part :entry)
+                                       :given (getf part :given)
+                                       :expect (list (list :not (getf part :value)))
+                                       :reason (getf record :reason)
+                                       :by (getf record :decided-by)
+                                       :draft (%draft-name id)))))
+
 (defun %lesson-kind (expert)
   "What EXPERT can learn, or NIL."
   (case (expert-entry-kind expert)
@@ -178,7 +199,8 @@ to ask?"
 
 (defun learning-cases (space &key expert)
   "The cases of SPACE, a list of plists: the corrections (CORRECT-ENTRY), then the
-resolved impasses, each oldest first. With EXPERT, a name, those it can be tried on.
+resolved impasses, then the drafts that were turned down (REJECT-DRAFT), each oldest first.
+With EXPERT, a name, those it can be tried on.
 
   :CASE     its name
   :SECTION  the section it is about
@@ -187,8 +209,9 @@ resolved impasses, each oldest first. With EXPERT, a name, those it can be tried
   :EXPECT   what the section must hold (CORRECT-ENTRY)
   :REASON, :BY  why, and who said so
   :IMPASSE  the record of the impasse it settles
+  :DRAFT    the record of the draft it was in
 
-Like SPACE-IMPASSES it asks no gate."
+Like SPACE-IMPASSES it asks no gate: who shows a case to a member asks CASE-READABLE-P."
   (let ((cases (append
                 (loop for entry in (%corrections space)
                       collect (list* :case (getf entry :case)
@@ -197,11 +220,31 @@ Like SPACE-IMPASSES it asks no gate."
                                            for value = (getf entry key entry)
                                            unless (eq value entry)
                                              append (list key value))))
-                (%impasse-cases space))))
+                (%impasse-cases space)
+                (%draft-cases space))))
     (if expert
         (let ((expert (%learning-expert space expert)))
           (remove-if-not (lambda (case) (%case-for-p space expert case)) cases))
         cases)))
+
+(defun case-readable-p (space member case)
+  "May MEMBER see CASE, one of LEARNING-CASES? A correction is an entry of the section
+rejections, with what its expert was given. The case of an impasse is in the record of that,
+and has what the section was to be. One of a draft is for who may see the draft, and each
+section in the case."
+  (flet ((readable-p (name)
+           (section-readable-p space member name)))
+    (cond ((getf case :draft)
+           (let ((record (find (getf case :draft) (%draft-records space)
+                               :key (lambda (record) (%draft-name (getf record :id)))
+                               :test #'string=)))
+             (and record
+                  (draft-readable-p space member (getf record :id))
+                  (readable-p (getf case :section))
+                  (every #'readable-p (mapcar #'first (getf case :given))))))
+          ((%prefix-p "correction/" (getf case :case))
+           (readable-p "rejections"))
+          (t (and (readable-p (getf case :impasse)) (readable-p (getf case :section)))))))
 
 (defun %has-entry-p (value wanted)
   "Is WANTED an entry of VALUE: a part of a text, a record with the fields of WANTED,
@@ -306,6 +349,13 @@ numbers of its lessons, and for the assistant the version of its prompt too."
         when (eq :skill (getf lesson :kind))
           collect (getf lesson :text)))
 
+(defun %conclude-again (board name)
+  "Other lessons are in force for the expert called NAME: when it is one of kind rules, its
+conclusions follow."
+  (let ((ks (blackboard-protocol:get-ks board name)))
+    (when (typep ks '%rules-ks)
+      (%enqueue-derivation ks board))))
+
 (defun %write-lesson (space member record &optional (learned '() learned-p) prompt)
   "Write RECORD as MEMBER and, when given, LEARNED as what is in force for its expert, and
 PROMPT as what the assistant is told, as one update."
@@ -339,9 +389,7 @@ PROMPT as what the assistant is told, as one update."
                (blackboard-protocol:remove-section board *lesson-key*)))))
     ;; its conclusions follow
     (when learned-p
-      (let ((ks (blackboard-protocol:get-ks board (getf record :expert))))
-        (when (typep ks '%rules-ks)
-          (%enqueue-derivation ks board))))
+      (%conclude-again board (getf record :expert)))
     (%shown-lesson record)))
 
 (defun %lesson-record (space id &rest states)
@@ -558,8 +606,11 @@ asked, as MEMBER. The rest is as for PROPOSE-RULE."
                                              collect reason)
                            for got = (getf (score name) :got)
                            when why
-                             collect (list :case name :why why
-                                           :expect (unmet-expectation case got) :got got)))
+                             collect (list* :case name :why why
+                                            ;; who reads the lesson may not read the draft
+                                            (unless (getf case :draft)
+                                              (list :expect (unmet-expectation case got)
+                                                    :got got)))))
        (if (facts :passed) :passed :failed)))))
 
 (defun try-lesson (space member id function)

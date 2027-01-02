@@ -53,14 +53,16 @@ many sections that is, and no name."
     (require-space-permission space member :accept name :arguments arguments)))
 
 (defun %decided-record (space record state member view &rest more)
-  "RECORD of a draft of SPACE that MEMBER decided: STATE is :ACCEPTED or :REJECTED."
-  (declare (ignore space))
+  "RECORD of a draft of SPACE that MEMBER decided: STATE is :ACCEPTED or :REJECTED. What it
+cost is kept here: its journal goes."
   (append (list :id (getf record :id) :title (getf record :title) :by (getf record :by)
                 :state state :opened (getf record :opened))
-          (and (getf record :note) (list :note (getf record :note)))
-          (and (getf record :asked-for) (list :asked-for (getf record :asked-for)))
+          (loop for field in '(:note :asked-for :experts :lessons)
+                when (getf record field)
+                  append (list field (getf record field)))
           (list :decided-by (%member-name member) :decided (get-universal-time)
-                :changed (length (view-changes view)))
+                :changed (length (view-changes view))
+                :cost (call-with-held-draft space (getf record :id) #'%cost))
           more))
 
 (defun %drafted-record (id view &optional (more (constantly '())))
@@ -106,9 +108,39 @@ removed when the space opens."
         :report "Leave the draft as it is."
         nil))))
 
+(defun %lesson-sections (space lessons)
+  "The names of the derived sections of SPACE that come out otherwise, or may, with LESSONS (as
+%DRAFT-LESSONS) in force: those of their experts, and what is derived from them."
+  (flet ((kept (expert)
+           (mapcar #'%lower (remove nil (%derived-keys expert)))))
+    (let ((names (loop for (place) in lessons
+                       append (loop for expert in (space-experts space)
+                                    when (string= place (%learned-name (expert-entry-name expert)))
+                                      append (kept expert)))))
+      (loop for more = (loop for expert in (space-experts space)
+                             when (intersection (mapcar #'%lower (expert-entry-watch expert)) names
+                                                :test #'string=)
+                               append (set-difference (kept expert) names :test #'string=))
+            while more
+            do (setf names (union more names :test #'string=)))
+      names)))
+
+(defun %require-checks-without-lessons (space id view verdicts)
+  "DRAFT-ERROR when one of VERDICTS rests on what an expert derived with a lesson that is in
+force in the draft ID only: in SPACE the checker would have seen something else."
+  (let ((names (%lesson-sections space (view-lessons view))))
+    (when (loop for (nil . checks) in verdicts
+                  thereis (loop for check in checks
+                                  thereis (intersection (mapcar #'first (getf check :from)) names
+                                                        :test #'string=)))
+      (%draft-error space id "a checker looked at what an expert works out there with a lesson ~
+                              that is not in force in the space: accept the lesson and bring the ~
+                              draft up to date, or do it in a draft without the lesson"))))
+
 (defun %acceptance-grounds (id view merged verdicts)
   "The metadata of the one event that accepts VIEW: the draft, and for each section who wrote
-it there, what it rests on, and the VERDICTS of its checkers."
+it there, what it rests on, what it answers when a model wrote it, and the VERDICTS of its
+checkers."
   (flet ((in-space (references)
            ;; a checker read a derived section as the draft shows it
            (%same-event-references
@@ -119,10 +151,12 @@ it there, what it rests on, and the VERDICTS of its checkers."
     (list :draft (%draft-name id)
           :each (loop for change in (view-changes view)
                       for name = (drafted-name change)
+                      for answers = (getf (drafted-metadata change) :answers)
                       for checks = (rest (assoc name verdicts :test #'string=))
                       collect (append
                                (list :entry name :written-by (drafted-writers change))
                                (drafted-grounds change)
+                               (and answers (list :answers answers))
                                (and checks
                                     (list :checks
                                           (loop for check in checks
@@ -167,6 +201,10 @@ DRAFT-BEHIND, with the restarts REFRESH-DRAFT and ABANDON; both return NIL. The 
 a section look at what somebody wrote who may be a model, whoever accepts it:
 SECTION-CHECK-FAILED. One that is decided, closed or expired is DRAFT-NOT-OPEN.
 
+A lesson that is in force in the draft only is not accepted with it. When a checker looked
+at what such a lesson may have given, its yes does not count: DRAFT-ERROR. No model is asked
+in SPACE for an answer that is accepted here (ANSWERED-P).
+
 MEMBER is the author; ENTRY-JUSTIFICATION has the :DRAFT and who wrote it there,
 :WRITTEN-BY. The calls that did not run in the draft do not run now. The draft is gone
 afterwards, DRAFT-RECORD says what it was."
@@ -206,6 +244,7 @@ afterwards, DRAFT-RECORD says what it was."
                          (%signal-refused space
                                           (first (last (funcall writers (list :write (first refused)))))
                                           merged refused))
+                       (%require-checks-without-lessons space id view verdicts)
                        (when (%commit-draft space board member id view arguments
                                             merged versions verdicts)
                          (return (mapcar #'second changes))))))
@@ -237,11 +276,41 @@ draft. Returns its plist, as SPACE-DRAFTS does."
                   (lambda () (%write-draft-record space id returned)))
         (%shown-draft space returned)))))
 
+(defun %case-given (space draft change)
+  "What the expert of SPACE that could have written CHANGE, in its section of DRAFT, had to
+work from there, a list of (NAME VALUE). NIL when there is no such expert, when a part of it
+was written after CHANGE, and when the journal hides one: a case keeps no secret."
+  (let* ((name (drafted-name change))
+         (experts (remove-if-not
+                   (lambda (expert)
+                     (and (eq :skill (%lesson-kind expert))
+                          (member name (nth-value 1 (expert-case-sections
+                                                     space expert (expert-entry-kind expert)))
+                                  :key #'%lower :test #'string=)))
+                   (space-experts space)))
+         (expert (or (find (getf (drafted-metadata change) :author) experts
+                           :key #'expert-entry-name :test #'equal)
+                     (first experts)))
+         (board (%require-open draft))
+         (written (nth-value 1 (%last-metadata draft name))))
+    (when expert
+      (loop for input in (mapcar #'%lower (expert-case-sections space expert
+                                                                (expert-entry-kind expert)))
+            for key = (%section-keyword input)
+            when (blackboard-protocol:section-bound-p board key)
+              collect (let ((value (blackboard-protocol:read-section board key)))
+                        (multiple-value-bind (metadata event) (%last-metadata draft input)
+                          (when (or (null event) (< written event)
+                                    (%lost-p draft input value event metadata)
+                                    (%hidden-by-journal-p draft key value))
+                            (return '()))
+                          (list input value)))))))
+
 (defun reject-draft (space member id reason)
   "Turn the draft ID of SPACE down as MEMBER, for REASON, a text. MEMBER needs the action
 accept on space/draft/<n>; who opened a draft closes it instead. Nothing of it reaches
-SPACE. What it would have changed stays in its record, without secrets. Returns the record,
-as DRAFT-RECORD does."
+SPACE. What it would have changed stays in its record, without secrets; where an expert can
+learn from it, it is one of LEARNING-CASES. Returns the record, as DRAFT-RECORD does."
   (%stay-in-draft space :accept (%draft-name id))
   (let ((name (%draft-name id))
         (arguments (list :reject id :reason reason)))
@@ -263,7 +332,10 @@ as DRAFT-RECORD does."
                                           (%hidden-by-journal-p
                                            draft (%section-keyword (drafted-name change)) value))
                                       (list :withheld t))
-                                     (t (list :value value))))))))))
+                                     (t
+                                      (let ((given (%case-given space draft change)))
+                                        (append (list :value value)
+                                                (and given (list :given given)))))))))))))
           (%call-as space :decided member
                     (lambda ()
                       (%write-draft-record
@@ -347,18 +419,41 @@ action read on space/draft/<n>: what SPACE-DRAFTS has of it and, when it is deci
                          (list (let ((*read-eval* nil)) (read *query-io*))))
           (list :value value))))))
 
+(defun %refresh-lessons (draft sections fresh waiting)
+  "Put in SECTIONS, an update of DRAFT, the lessons of FRESH, which are in force in the
+space, and after them those in force in DRAFT only that are in WAITING, the numbers of the
+lessons nobody has decided. Returns the names of the sections that changed."
+  (loop with tried = (%draft-lessons draft sections)
+        for name in (remove-duplicates
+                     (remove-if-not (lambda (name) (%prefix-p "space/learned/" name))
+                                    (append (mapcar #'first fresh)
+                                            (%copied-names draft sections)))
+                     :test #'string=)
+        for key = (%section-keyword name)
+        for now = (append (second (assoc name fresh :test #'string=))
+                          (remove-if-not (lambda (lesson) (member (getf lesson :id) waiting))
+                                         (rest (assoc name tried :test #'string=))))
+        unless (equal now (blackboard-protocol:read-section sections key))
+          do (if now
+                 (blackboard-protocol:write-section sections key now)
+                 (blackboard-protocol:remove-section sections key))
+          and collect name))
+
 (defun %rebase-draft (space board id view fresh dropped joined)
-  "Make FRESH, (NAME VALUE EVENT) of the sections of SPACE, what the draft ID started from, as
-one update in the draft. Its changes stay, but for the ones named in DROPPED; JOINED are
-(DRAFTED . VALUE) of those a merge rule put together with what is there. Returns true when it
-is done, NIL when the space or the draft is not as it was looked at."
+  "Make FRESH, (NAME VALUE EVENT ANSWERS) of the sections of SPACE, what the draft ID started
+from, as one update in the draft. Its changes stay, but for the ones named in DROPPED;
+JOINED are (DRAFTED . VALUE) of those a merge rule put together with what is there. A lesson
+that is in force in the draft only stays too, until somebody decides it in SPACE. Returns
+true when it is done, NIL when the space or the draft is not as it was looked at."
   (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
     (unless (eq board (%space-board space))
       (error 'space-not-open :space space))
     (%live-record space id)
     (flet ((references (entries)
              (loop for (name nil event) in entries
-                   collect (list name event))))
+                   collect (list name event)))
+           (learned-p (name)
+             (%prefix-p "space/learned/" name)))
       (call-with-held-draft
        space id
        (lambda (draft)
@@ -367,12 +462,19 @@ is done, NIL when the space or the draft is not as it was looked at."
            (let* ((base (%draft-base draft))
                   (kept (set-difference (mapcar #'drafted-name (view-changes view)) dropped
                                         :test #'string=))
+                  (waiting (loop for lesson in (%lessons space)
+                                 when (member (getf lesson :state) '(:proposed :passed :failed))
+                                   collect (getf lesson :id)))
+                  (learned '())
                   (*grounds*
                     (list t :each
-                          (loop for (entry) in joined
-                                for metadata = (copy-list (drafted-metadata entry))
-                                do (remf metadata :redacted)
-                                collect (list* :entry (drafted-name entry) metadata)))))
+                          (append
+                           (loop for (entry) in joined
+                                 for metadata = (copy-list (drafted-metadata entry))
+                                 do (remf metadata :redacted)
+                                    (remf metadata :answers)
+                                 collect (list* :entry (drafted-name entry) metadata))
+                           (%given-answers fresh)))))
              (%as-instance (draft)
                (blackboard-protocol:update-sections
                 (%space-board draft)
@@ -383,6 +485,7 @@ is done, NIL when the space or the draft is not as it was looked at."
                           (was (assoc name base :test #'string=))
                           (now (assoc name fresh :test #'string=)))
                       (unless (or (member name kept :test #'string=)
+                                  (learned-p name)
                                   ;; its experts derive it, from what the draft has
                                   (section-derived-by space name)
                                   (and was now (eql (third was) (third now))
@@ -390,6 +493,7 @@ is done, NIL when the space or the draft is not as it was looked at."
                         (if now
                             (blackboard-protocol:write-section sections key (second now))
                             (blackboard-protocol:remove-section sections key)))))
+                  (setf learned (%refresh-lessons draft sections fresh waiting))
                   (loop for (entry . value) in joined
                         do (blackboard-protocol:write-section
                             sections (%section-keyword (drafted-name entry)) value))
@@ -399,6 +503,7 @@ is done, NIL when the space or the draft is not as it was looked at."
                     (references fresh)
                     (loop for (name value) in fresh
                           when (and (or (member name kept :test #'string=)
+                                        (learned-p name)
                                         (section-derived-by space name))
                                     (not (%same-value-p
                                           value
@@ -406,6 +511,10 @@ is done, NIL when the space or the draft is not as it was looked at."
                                            sections (%section-keyword name)))))
                             collect (list name value)))))))
              (setf (%draft-base draft) fresh)
+             (dolist (expert (space-experts space))
+               (when (member (%learned-name (expert-entry-name expert)) learned
+                             :test #'string=)
+                 (%conclude-again (%space-board draft) (expert-entry-name expert))))
              t)))))))
 
 (defun %refused-in-draft (draft view)
@@ -429,6 +538,11 @@ is done, NIL when the space or the draft is not as it was looked at."
 read and work on space/draft/<n>. It starts from SPACE as that is now, with its changes on
 top; its experts and its checkers run again. Nothing is accepted and nothing is written in
 SPACE: the draft is another one than was seen, and somebody has to look at it again.
+
+It may cost: an expert that asks a model and was named when the draft was opened is asked
+too, when what it answers changed and SPACE has no answer to it, or when it was still to be
+asked. What it has answered is not asked again. The lessons in force in the draft only stay,
+after those of SPACE, but for the ones somebody has decided there.
 
 A section that changed in both, and that no merge rule joins, is DRAFT-CONFLICT, one at a
 time and before anything is done. Its restarts are USE-DRAFT, USE-SPACE, and USE-VALUE with

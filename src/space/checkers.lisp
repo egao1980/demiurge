@@ -285,18 +285,19 @@ NIL after ABANDON."
                 (%look-for-impasses space)))
             (return nil)))))))
 
-(defun write-checked-section (board key value)
+(defun write-checked-section (board key value &key grounds)
   "BLACKBOARD-PROTOCOL:WRITE-SECTION for a knowledge source that may write what a
 model said. On the board of a space, where the member this thread acts as
 (CALL-WITH-SPACE-EXPERT) writes to a section with checkers, VALUE is proposed,
 and written when they accept it: see SPACE-WRITE for the conditions. No merge
-rule is applied. Any other write is a plain one, in a workspace too. Returns
-VALUE."
+rule is applied. Any other write is a plain one, in a workspace too. GROUNDS, from
+ANSWER-GROUNDS, says what VALUE was worked out from. Returns VALUE."
   (let* ((space (board-space board))
          (writer (and space (%writer space))))
     (if (and space
              (eq board (%space-board space))
              (eq :member (car writer))
              (%needs-check-p space (cdr writer) (find-section space key)))
-        (%propose space (cdr writer) key value :merge nil)
-        (blackboard-protocol:write-section board key value))))
+        (%propose space (cdr writer) key value :merge nil :grounds grounds)
+        (let ((*grounds* (if grounds (cons (%lower key) grounds) *grounds*)))
+          (blackboard-protocol:write-section board key value)))))
