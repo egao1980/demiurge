@@ -121,12 +121,10 @@ MCP-PROTOCOL:REGISTER-TOOL; STOP-SPACE-SERVER ends it."
     server))
 
 (defun stop-space-server (server)
-  "Take SERVER off the boards of its spaces, discard the workspaces members made
-on it, and end its thread. The spaces stay open."
+  "Take SERVER off the boards of its spaces, and end its thread. The spaces stay open."
   (bt2:with-lock-held ((%server-lock server))
     (setf (%server-stopped-p server) t)
     (bt2:condition-broadcast (%server-changed server)))
-  (%discard-forks server)
   (dolist (space (space-server-spaces server))
     (when (space:space-open-p space)
       (bb:remove-section-write-interceptor (space:space-board space) server)))

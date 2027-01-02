@@ -28,6 +28,10 @@ merge = "union"
 key = "release"
 schema = "string"
 
+# The open drafts. A space that declares it lets members work aside.
+[[section]]
+key = "space/draft"
+
 # Only the owner reads it.
 [[section]]
 key = "accounts"

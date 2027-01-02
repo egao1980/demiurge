@@ -10,8 +10,6 @@
    ;; authenticates, and the member is the principal of each request
    (member :initarg :member :initform nil :reader %fixed-member)
    (approval-timeout :initarg :approval-timeout :reader %server-approval-timeout)
-   ;; workspace name -> FORK
-   (forks :initform (make-hash-table :test 'equal) :reader %server-forks)
    (lock :initform (bt2:make-lock :name "demiurge space server") :reader %server-lock)
    ;; what changed on the boards: a count, and for the notifier the keys
    (changed :initform (bt2:make-condition-variable :name "demiurge space server")
@@ -23,9 +21,6 @@
    (stopped-p :initform nil :accessor %server-stopped-p))
   (:documentation "An MCP server for the members of SPACES: the tool `space` and
 the sections as resources (MAKE-SPACE-SERVER)."))
-
-(defstruct (%fork (:constructor %make-fork (space member workspace)))
-  space member workspace)
 
 (defun server-member (server)
   "The name of the member who makes the request this thread answers: the
@@ -141,54 +136,15 @@ timeout, and withdrawn when the client cancels."
                                                      :arguments arguments))))
 
 ;;; Sections: list, read, write, remove, update are blackboard-wire's, on the
-;;; board or on a fork.
+;;; board of a space or of a draft.
 
 (defun %key-text (key)
   "The name of KEY, which blackboard-wire may hand over uninterned."
   (string-downcase (symbol-name key)))
 
-(defun %live-fork-p (fork)
-  "Is FORK a workspace of the present board of its space? Not after the space was
-closed."
-  (let ((board (space:space-board (%fork-space fork))))
-    (and board
-         (eq board (bb:find-root-bb
-                    (bb:workspace-blackboard (%fork-workspace fork)))))))
-
-(defun %discard-forks (server)
-  "Nobody can name them once SERVER is gone, and the journal would bring them
-back at each opening."
-  (let ((forks (bt2:with-lock-held ((%server-lock server))
-                 (prog1 (loop for fork being the hash-values of (%server-forks server)
-                              collect fork)
-                   (clrhash (%server-forks server))))))
-    (dolist (fork forks)
-      (when (%live-fork-p fork)
-        (bb:discard-workspace (%fork-workspace fork))))))
-
-(defun %find-fork (server space member name)
-  "The fork NAME when MEMBER made it on the present board of SPACE. The refusal
-does not say whether another member has one of that name."
-  (let ((fork (bt2:with-lock-held ((%server-lock server))
-                (gethash name (%server-forks server)))))
-    (if (and fork
-             (eq space (%fork-space fork))
-             (string= member (%fork-member fork))
-             (%live-fork-p fork))
-        fork
-        (%bad-request "no workspace ~s of yours" name))))
-
-(defun %host (server space member arguments)
-  "What a section op works on: the board of SPACE, or the fork of MEMBER that
-ARGUMENTS name. Second value: is it a fork?"
-  (let ((name (%string-argument arguments "workspace")))
-    (if name
-        (values (bb:workspace-blackboard
-                 (%fork-workspace (%find-fork server space member name)))
-                t)
-        (values (or (space:space-board space)
-                    (error 'space:space-not-open :space space))
-                nil))))
+(defun %name-if-readable (space member key-name)
+  "KEY-NAME when MEMBER may read it: nobody is told of a section it may not know of."
+  (and (space:section-readable-p space member key-name) key-name))
 
 (defun %refuse-changes (changes refusal)
   "Signal the refusal of CHANGES, for blackboard-wire: the one REFUSAL is about,
@@ -229,73 +185,74 @@ MEMBER may not know it) did not let through (docs/SPACE-S5F.md)."
      (space:section-check-stale
       (format nil "what the checkers~@[ of ~s~] read kept changing; try again" key))
      (space:section-check-required
-      (format nil "a value~@[ for ~s~] is checked before it is stored: use write, without workspace"
+      (format nil "a value~@[ for ~s~] is checked before it is stored: use write"
               key)))))
 
 (defun %section-op (server space member arguments)
-  (multiple-value-bind (host fork-p) (%host server space member arguments)
-    (let ((op (%argument arguments "op"))
-          (reason nil))
-      (flet ((note (refusal)
-               (setf reason (princ-to-string refusal)))
-             (explain (action key)
-               (setf reason (policy-protocol:policy-explain
-                             (space:space-request space member action key)))))
-        (flet ((decide (operation key)
-                 (let ((name (and key (%key-text key))))
-                   (ecase operation
-                     (:list :permit)
-                     (:read
-                      (if (string= op "list")
-                          (%effect space member :read name)
-                          (handler-case (progn (%require server space member :read name)
-                                               :permit)
-                            (space:space-forbidden (refusal) (note refusal) :forbid))))
-                     ((:write :remove)
-                      ;; an ask is put to a person in UPDATE, with the value
-                      (if (eq :forbid (%effect space member :write name))
-                          (progn (explain :write name) :forbid)
-                          :permit)))))
-               (update (board changes)
-                 (handler-case
-                     (call-with-server-approvals
-                      server space
-                      (lambda ()
-                        (if (and (string= op "write") (not fork-p))
-                            ;; one value for the board: with the merge rule
-                            (destructuring-bind ((kind key value)) changes
-                              (declare (ignore kind))
-                              (space:space-write space member key value))
-                            (space:with-space-member (space member)
-                              (bb:update-sections board changes)))))
-                   (space:space-forbidden (refusal)
-                     (note refusal)
-                     (%refuse-changes changes refusal))
-                   ((or space:section-check-failed space:section-check-stale
-                        space:section-check-required)
-                       (condition)
-                     (return-from %section-op
-                       (%check-error-result space member condition (%key-text (%checked-key condition)))))
-                   (space:section-schema-error (condition)
-                     (return-from %section-op
-                       (%error-result
-                        (format nil "the value for ~s does not fit its schema ~s"
-                                (%key-text (space:section-schema-error-key condition))
-                                (space:section-schema-error-schema condition))))))))
-          (let* ((result (wire.mcp:call-section-tool host arguments
-                                                     :decide #'decide :update #'update))
-                 (content (gethash "structuredContent" result)))
-            (when reason
-              (setf (gethash "reason" content) reason))
-            (if (%manifest-read-p content)
-                ;; the gate let it through; the board has the whole one, a fork too
-                (%data-result
-                 (mcp:json-object
-                  "key" "space/manifest"
-                  "value" (%value-text
-                           (space:manifest-for-member space member
-                                                      (bb:read-section host :space/manifest)))))
-                result)))))))
+  (let ((board (or (space:space-board space)
+                   (error 'space:space-not-open :space space)))
+        (op (%argument arguments "op"))
+        (reason nil))
+    (flet ((note (refusal)
+             (setf reason (princ-to-string refusal)))
+           (explain (action key)
+             (setf reason (policy-protocol:policy-explain
+                           (space:space-request space member action key)))))
+      (flet ((decide (operation key)
+               (let ((name (and key (%key-text key))))
+                 (ecase operation
+                   (:list :permit)
+                   (:read
+                    (if (string= op "list")
+                        (%effect space member :read name)
+                        (handler-case (progn (%require server space member :read name)
+                                        :permit)
+                          (space:space-forbidden (refusal) (note refusal) :forbid))))
+                   ((:write :remove)
+                    ;; an ask is put to a person in UPDATE, with the value
+                    (if (eq :forbid (%effect space member :write name))
+                        (progn (explain :write name) :forbid)
+                        :permit)))))
+             (update (board changes)
+               (handler-case
+                   (call-with-server-approvals
+                    server space
+                    (lambda ()
+                      (if (string= op "write")
+                          ;; one value: with the merge rule
+                          (destructuring-bind ((kind key value)) changes
+                            (declare (ignore kind))
+                            (space:space-write space member key value))
+                          (space:with-space-member (space member)
+                            (bb:update-sections board changes)))))
+                 (space:space-forbidden (refusal)
+                   (note refusal)
+                   (%refuse-changes changes refusal))
+                 ((or space:section-check-failed space:section-check-stale
+                      space:section-check-required)
+                     (condition)
+                   (return-from %section-op
+                     (%check-error-result space member condition (%key-text (%checked-key condition)))))
+                 (space:section-schema-error (condition)
+                   (return-from %section-op
+                     (%error-result
+                      (format nil "the value for ~s does not fit its schema ~s"
+                              (%key-text (space:section-schema-error-key condition))
+                              (space:section-schema-error-schema condition))))))))
+        (let* ((result (wire.mcp:call-section-tool board arguments
+                                                   :decide #'decide :update #'update))
+               (content (gethash "structuredContent" result)))
+          (when reason
+            (setf (gethash "reason" content) reason))
+          (if (%manifest-read-p content)
+              ;; the gate let it through; the board has the whole one, a draft's too
+              (%data-result
+               (mcp:json-object
+                "key" "space/manifest"
+                "value" (%value-text
+                         (space:manifest-for-member space member
+                                                    (bb:read-section board :space/manifest)))))
+              result))))))
 
 (defun %list-op (server space member arguments)
   "Without the argument space: the spaces of MEMBER. With it: the sections MEMBER
@@ -482,90 +439,6 @@ the write, after the journal has it; a reader then waits for the board's lock."
                        (%server-changes server))))
              (bt2:condition-broadcast (%server-changed server)))))))))
 
-;;; Forks
-
-(defvar *fork-random-state* (make-random-state t))
-
-(defun %new-fork-name (server member)
-  (loop for name = (format nil "~a.~(~36r~)" member
-                           (bt2:with-lock-held ((%server-lock server))
-                             (random (expt 36 10) *fork-random-state*)))
-        unless (bt2:with-lock-held ((%server-lock server))
-                 (gethash name (%server-forks server)))
-          return name))
-
-(defun %fork-op (server space member arguments)
-  (declare (ignore arguments))
-  (%require server space member :fork "workspace")
-  (let* ((name (%new-fork-name server member))
-         ;; not under the server's lock: a write holds the board's lock and
-         ;; then takes the server's
-         (workspace (bb:fork-workspace (space:space-board space) name)))
-    (bt2:with-lock-held ((%server-lock server))
-      (setf (gethash name (%server-forks server)) (%make-fork space member workspace)))
-    (%data-result (mcp:json-object "workspace" name))))
-
-(defun %drop-fork (server name workspace)
-  (bb:discard-workspace workspace)
-  (bt2:with-lock-held ((%server-lock server))
-    (remhash name (%server-forks server))))
-
-(defun %strategy (arguments)
-  (let ((name (or (%string-argument arguments "strategy") "overwrite")))
-    (or (cdr (assoc name '(("overwrite" . :overwrite) ("union" . :union)
-                           ("fail-on-conflict" . :fail-on-conflict))
-                    :test #'string=))
-        (%bad-request "\"strategy\" is overwrite, union or fail-on-conflict"))))
-
-(defun %name-if-readable (space member key-name)
-  "KEY-NAME when MEMBER may read it. An expert may have written in the fork what
-MEMBER does not know of."
-  (and (space:section-readable-p space member key-name) key-name))
-
-(defun %merge-op (server space member arguments)
-  (let* ((name (%string-argument arguments "workspace" :required t))
-         (strategy (%strategy arguments))
-         (workspace (%fork-workspace (%find-fork server space member name))))
-    (handler-case
-        (progn
-          (call-with-server-approvals
-           server space
-           (lambda ()
-             (space:require-space-permission space member :merge "workspace")
-             (space:with-space-member (space member)
-               (bb:merge-workspace workspace :strategy strategy))))
-          (%drop-fork server name workspace)
-          (%data-result (mcp:json-object "ok" t)))
-      (bb:workspace-merge-conflict (condition)
-        (let ((key (%name-if-readable
-                    space member (%key-text (bb:workspace-merge-conflict-key condition)))))
-          (%error-result (format nil "the board has another value~@[ for ~s~]; nothing was merged"
-                                 key))))
-      (space:section-check-required (condition)
-        (%check-error-result space member condition
-                             (%name-if-readable space member
-                                                (%key-text (%checked-key condition)))))
-      (space:section-schema-error (condition)
-        (let ((key (%name-if-readable
-                    space member (%key-text (space:section-schema-error-key condition)))))
-          (%error-result (format nil "a value~@[ for ~s~] does not fit its schema; nothing was merged"
-                                 key))))
-      (space:space-forbidden (refusal)
-        (let* ((write-p (string= "write" (space:space-forbidden-action refusal)))
-               (resource (space:space-forbidden-resource refusal))
-               (key (and write-p (%name-if-readable space member resource))))
-          (%refused-result (list (list "merge" key))
-                           (if (or key (not write-p))
-                               (princ-to-string refusal)
-                               "a section of the workspace may not be written")))))))
-
-(defun %discard-op (server space member arguments)
-  (let* ((name (%string-argument arguments "workspace" :required t))
-         (workspace (%fork-workspace (%find-fork server space member name))))
-    (%require server space member :discard "workspace")
-    (%drop-fork server name workspace)
-    (%data-result (mcp:json-object "ok" t))))
-
 ;;; Approvals
 
 (defun %approval-json (plist)
@@ -681,9 +554,6 @@ again? One that came with a draft, or that a draft was given."
     ("update" %section-op "changes: all or none, stored as given")
     ("history" %history-op "key or keys, limit: the last changes")
     ("watch" %watch-op "after (a cursor), key or keys, timeout: wait for changes")
-    ("fork" %fork-op "a workspace of your own; pass it as workspace to list, read, write, remove, update. On its way out, with merge and discard: use a draft")
-    ("merge" %merge-op "workspace, strategy: overwrite, union or fail-on-conflict")
-    ("discard" %discard-op "workspace")
     ("draft" %draft-op "do, draft (its number): a copy of the space to work in, accepted as one update by somebody else who looked at it. Pass draft to list, read, write, remove, update, history, and to ask for an expert that was named for the draft. do: open (title; experts: the names of those that may ask their model in it, which costs; lessons: the numbers of those to have in force in it only); list (state); show: what it would change, what it cost, and seen; ready (note); refresh (choices): take what changed in the space since, which may ask the experts named for the draft again, and cost; accept (seen); reject (reason); return (reason): ask for changes; close. No tool with an effect runs in it. What changes member.<name>/ nobody but that member can accept")
     ("approvals" %approvals-op "the open approvals you may answer")
     ("answer" %answer-op "id, answer (approve or deny), note: persons only")
@@ -710,6 +580,9 @@ the description says.")
          (space (if (and (string= op "list") (null draft) (null (%argument arguments "space")))
                     nil
                     (%requested-space server member arguments))))
+    (when (%argument arguments "workspace")
+      ;; left out in silence, the write would be done in the space
+      (%bad-request "there are no workspaces: use a draft"))
     (if (and draft (string/= op "draft"))
         (%call-in-draft server space member arguments function)
         (funcall function server space member arguments))))
@@ -750,7 +623,6 @@ of this program is logged by its type, and the client is told only that."
        (object
         "op" (object "type" "string" "enum" (map 'vector #'first *space-ops*))
         "space" (text "Name of the space; not needed when you have one")
-        "workspace" (text "A workspace from op fork")
         "draft"
         (object "type" "integer" "minimum" 1
                 "description" "Number of a draft: do it there and not in the space")
@@ -784,8 +656,6 @@ of this program is logged by its type, and the client is told only that."
         "after" (object "type" "integer" "description" "The cursor of the last answer; without it: from now")
         "limit" (object "type" "integer")
         "timeout" (object "type" "integer" "description" "Seconds")
-        "strategy" (object "type" "string"
-                           "enum" (vector "overwrite" "union" "fail-on-conflict"))
         "id" (object "type" "integer" "description" "Number of an approval, or of a lesson")
         "answer" (object "type" "string" "enum" (vector "approve" "deny"))
         "note" (text "What the asker is told with the answer; of a draft that is ready, what it does and why")
