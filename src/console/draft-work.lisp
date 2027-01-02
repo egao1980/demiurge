@@ -97,6 +97,14 @@ to the item there. NIL for who has none."
                           :key "drafts" :direction :horizontal))
           :key "in-drafts" :gap :none))))
 
+(defun draft-on-screen (model)
+  "The number of the open draft that the right side is about, or NIL."
+  (destructuring-bind (&optional kind about) (model-detail model)
+    (let ((id (case kind (:draft about) (:drafted (first about)))))
+      (and id (model-snapshot model)
+           (find id (snapshot-drafts (model-snapshot model)) :key #'draft-row-id)
+           id))))
+
 ;;; Why not, and the question before it is thrown away
 
 (defun bar-line (shown why)

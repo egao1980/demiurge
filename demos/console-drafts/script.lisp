@@ -72,9 +72,9 @@
              (mouse run :release :left (+ 2 col) row)
              (return (ui:ui-run-step run))))
 
-(defun scroll (run direction)
-  "The owner turns the wheel over the right side, to the end."
-  (loop repeat 30
+(defun scroll (run direction &optional (times 30))
+  "The owner turns the wheel over the right side, by TIMES steps or to the end."
+  (loop repeat times
         do (mouse run :press direction (- *cols* 20) 12)
            (ui:ui-run-step run)))
 
@@ -164,6 +164,7 @@
         (space:space-write draft "claude" :note "Two builds on each of two days.")
         (click run "[ Accept ]")
         (settle run "Nothing was accepted. Here is how it is now.")
+        (scroll run :wheel-up 5)
         (agent "Two builds on each of two days."
                "The owner accepts, and the agent wrote in it just before. Nothing is accepted: it is shown again"
                "claude, in draft 1: space-write note" "written, in the draft")
@@ -197,6 +198,75 @@
         (owner "owner turned it down: One long day is too much."
                "The owner turns it down, and says why. Nothing waits")))))
 
+(defun open-own-draft (run title id)
+  "The owner opens a draft in the tab Drafts. It gets the number ID."
+  (click run "[ Open a draft... ]")
+  (settle run "What it is for")
+  (type-text run title)
+  (press run :enter)
+  (settle run (format nil "owner opened draft ~d." id))
+  (settle run "What you can change in it"))
+
+(defun change-in-draft (run id item)
+  "The owner opens the form of ITEM in the draft ID, whose page is on the screen."
+  (scroll run :wheel-down)
+  (click run (format nil "[ ~a ]" item))
+  (settle run (format nil "This is draft ~d, not the space." id))
+  (click run "[ Change it in the draft... ]")
+  (settle run (format nil "Change ~a in draft ~d" item id)))
+
+(defun saved-in-draft (run id item)
+  (press run :enter)
+  (settle run (format nil "owner changed ~a in draft ~d. The space is as it was." item id)))
+
+(defun back-to-draft (run id)
+  (click run (format nil "[ Back to draft ~d ]" id))
+  (settle run "It would say:"))
+
+(defun play-own-with (run stage)
+  "The owner works in drafts of their own."
+  (flet ((owner (shows label)
+           (settle run shows)
+           (funcall stage run label nil nil)))
+    (click run "Drafts")
+    (owner "[ Open a draft... ]" "The owner has an idea too, and is not sure of it. Here they open a draft of their own")
+    (open-own-draft run "Mondays only" 3)
+    (owner "[ builds ] and [ note ]." "A copy to work in. It says what they can change in it, and that the space stays as it is")
+    (change-in-draft run 3 "builds")
+    (click run "[ ] Take out: Thursday 2")
+    (settle run "[x] Take out: Thursday 2")
+    (owner "Save in the draft" "The form says where it writes: in the draft")
+    (click run "[ Save in the draft ]")
+    (settle run "owner changed builds in draft 3. The space is as it was.")
+    (owner "This is draft 3, not the space." "The page of the item says it too, and how the item came to be as it is there")
+    (back-to-draft run 3)
+    (settle run "What would follow from it")
+    (scroll run :wheel-down)
+    (owner "[ Say it is ready... ]" "The helper has worked out what would follow. The owner can say that it is ready, or throw it away")
+    (click run "[ Say it is ready... ]")
+    (settle run "What it does, and why")
+    (type-text run "Fixes can wait for Monday.")
+    (press run :enter)
+    (settle run "owner says that draft 3 is ready.")
+    (scroll run :wheel-up)
+    (owner "owner says it is ready: Fixes can wait for Monday." "It is ready. Whoever may accept it finds it on their Home")
+    (click run "Home")
+    (settle run "owner has [ draft 3 ] ready")
+    (click run " builds  Mon")
+    (owner "This is the space: a change here" "The same item in the space is as it was. It says that it is the space, and leads to the draft")
+    (click run "Drafts")
+    (open-own-draft run "Sundays" 4)
+    (change-in-draft run 4 "note")
+    (type-text run " And on Sundays.")
+    (saved-in-draft run 4 "note")
+    (back-to-draft run 4)
+    (scroll run :wheel-down)
+    (click run "[ Throw away... ]")
+    (settle run "Throw draft 4 away?")
+    (owner "[ Throw it away ]" "Another idea was none. The console asks once, and says what is lost")
+    (click run "[ Throw it away ]")
+    (owner "owner threw draft 4 away. The space is as it was." "It is gone. Draft 3 waits, and the space has not changed")))
+
 (defun play (stage)
   "Play the script. STAGE is called after each step with the run of the owner's terminal, what
 was done, and for the step of an agent what it did and what it was told."
@@ -208,7 +278,8 @@ was done, and for the step of an agent what it did and what it was told."
            (setf s (space:open-space (space:load-space root)))
            (fill-board s)
            (setf run (start s))
-           (play-with s run stage))
+           (play-with s run stage)
+           (play-own-with run stage))
       (when run (finish run))
       (when s (space:close-space s))
       (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore))))

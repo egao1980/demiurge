@@ -726,8 +726,7 @@ proposes the commands like any other write. It is stopped before its person is a
 that it or its person opened or wrote in, for one that could not be accepted, and for a state it did
 not name or that is not the one the draft is in. The person presses Accept themselves.
 
-**Not here**: opening a draft, saying that it is ready and throwing it away from the console. A
-person does that in Lisp or over the tool `space`.
+Opening a draft, saying that it is ready and throwing it away came with #208: section 21.
 
 ---
 
@@ -764,3 +763,53 @@ had not happened. Each is refused and noted in `space/intended` as before. What 
   marked.
 - `:seen` counts a call that is left out, as before: something happened in the draft.
 - What was intended stays so when the value is put back later, as before.
+
+---
+
+## 21. As built (#208, 0.45.0)
+
+`src/console/draft-work.lisp`. Tests: `tests/console/draft-work-test.lisp`, on the terminal backend
+and over ui-wire. Demo: the second half of [demos/console-drafts](../demos/console-drafts/README.md).
+
+| | |
+|---|---|
+| `open-draft TITLE` | "Open a draft..." on the tab Drafts. Its page opens |
+| `ready-draft DRAFT NOTE [SEEN]` | "Say it is ready..." |
+| `close-draft DRAFT [SEEN]` | "Throw away...". Without `SEEN` it asks |
+
+In Lisp `ready-draft` and `close-draft` take `:seen`, the `:seen` of `draft-changes`: at another state
+they are `draft-changed`, and nothing is done. Who may not work in the draft is refused before that.
+
+**Who may not sees why**
+
+- Rules again (`*draft-rules*`, `:bar` and `:offer`). The tab says why one cannot open a draft: the
+  gate does not let them, and who may; or they have as many open as one may have. The page of a draft
+  says who may work in it. Where there is no reason there is the button.
+- A draft in which nothing changed is not said to be ready, nor one that lost a secret.
+
+**For what was on the screen**
+
+- "Say it is ready..." is for the state the page had when it was pressed. When somebody writes in the
+  draft while the sentence is typed, nothing is said, the draft is shown again, and the sentence is in
+  what the console says. What moved in the space does not count here: that is for who accepts.
+- "Throw away..." asks once. It says which items are lost, how many that one may not read, and how
+  many calls were noted. The answer is for that: when more is in the draft by then, it stays, and the
+  question is there again with what would be lost now.
+
+**The draft or the space**
+
+- The page of a draft has the items one can change in it. Each opens as it is there, with "This is
+  draft 3, not the space".
+- The form says which: "Change note in draft 3", "Change note in the space". They are two nodes of the
+  tree, `item-form-3` and `item-form`, so what was sent from the one never arrives in the other.
+- When the draft is decided or thrown away while its form is open, the form closes and the console
+  says that nothing was saved.
+- Who has a draft open sees on an item of the space that it is the space, with a button to the item in
+  the draft.
+- After a change the helpers of the draft work, for at most a minute, as over the tool `space`. "Let
+  the helpers work" is for the space, and says so on the page of a draft.
+
+**The assistant** may open a draft of its own, change items in it and say that it is ready, where the
+rules let it, which is never more than its person. Each is one command and waits for a yes. It never
+accepts the draft, and it does not throw one away: its person does both. Several changes with one yes:
+#217.

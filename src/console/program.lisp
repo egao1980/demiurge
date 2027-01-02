@@ -432,9 +432,8 @@ already."
         (run-experts
          (act console model "One moment: the helpers are working."
               (lambda () (space:run-space space) nil)
-              :done (if (member (first (model-detail model)) '(:draft :drafted))
-                        "The helpers worked in the space. The draft is as it was."
-                        "The helpers worked.")
+              :done (format nil "The helpers worked~@[, in the space and not in draft ~d~]."
+                            (draft-on-screen model))
               :failing "The helpers could not finish"))))))
 
 ;;; Objects that fill arguments ------------------------------------------------------------

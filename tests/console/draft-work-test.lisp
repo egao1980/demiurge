@@ -268,6 +268,17 @@ days = 0.00001
         (press run (format nil "In draft ~d" id))
         (ok (until run (format nil "This is draft ~d, not the space." id)))))))
 
+(deftest the-helpers-of-the-space-are-not-those-of-the-draft
+  (with-drafts (s)
+    (let ((id (space:open-draft s "owner" :title "One more")))
+      (with-console (run s)
+        (open-page run id)
+        (press run "Let the helpers work")
+        (ok (until run (format nil "The helpers worked, in the space and not in draft ~d." id)))
+        (person run '("main" "body" "detail" "close") :click)
+        (press run "Let the helpers work")
+        (ok (until run "The helpers worked."))))))
+
 ;;; All of it
 
 (deftest a-person-works-in-a-draft
