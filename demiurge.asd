@@ -368,6 +368,8 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/space"
+               ;; the turns of the assistant
+               "demiurge"
                ;; the trial of a lesson
                "demiurge/improve"
                "demiurge/images"
@@ -396,10 +398,12 @@
                (:file "attention")
                (:file "feed")
                (:file "forms")
+               (:file "turn")
                (:file "program")
                (:file "screen")
                (:file "lisp")
                (:file "lessons")
+               (:file "assistant")
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
@@ -719,7 +723,10 @@
 
 (defsystem "demiurge/console/tests"
   :description "Tests of slice S6 (docs/SPACE-S6.md): the console over a space, and over ui-wire"
-  :depends-on ("demiurge/console"
+  :depends-on ("demiurge"
+               "llm-protocol"
+               "ai-agent-protocol"
+               "demiurge/console"
                "demiurge/console/terminal"
                "demiurge/console/wire"
                "demiurge/serve"
@@ -751,7 +758,8 @@
                (:file "lesson-test")
                (:file "people-test")
                (:file "wire-test")
-               (:file "lisp-test"))
+               (:file "lisp-test")
+               (:file "assistant-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

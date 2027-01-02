@@ -70,7 +70,10 @@ event and its place in the changes read with it), its time or NIL, and the sente
   "The newest case of the corrections VALUE."
   (let ((case (first (last value))))
     (when (plist-p case)
-      (make-line 0 (getf case :by) " said " (item (getf case :entry))
+      (make-line 0 (getf case :by) " said "
+                 (let ((name (getf case :entry)))
+                   ;; an answer is not on the board: there is nothing to open
+                   (if (equal name *answer-item*) "an answer of the assistant" (item name)))
                  (format nil " is wrong: ~a" (getf case :reason))))))
 
 (defun change-line (space member change)

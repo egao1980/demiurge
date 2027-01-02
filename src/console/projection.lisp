@@ -50,9 +50,17 @@
                 (*package* (find-package '#:keyword)))
             (prin1-to-string value)))))
 
+(defparameter *prompt-item* "space/assistant/prompt"
+  "The section with what the assistant is told.")
+
+(defparameter *answer-item* "space/assistant/answer"
+  "What a correction of the assistant is about. No item has this name.")
+
 (defun instance-section-p (name)
-  "Is NAME a section of the instance, which is not shown among the entries?"
-  (or (uiop:string-prefix-p "space/" name) (uiop:string-prefix-p "approval/" name)))
+  "Is NAME a section of the instance, which is not shown among the entries? What the assistant
+is told is an item like any other."
+  (and (string/= name *prompt-item*)
+       (or (uiop:string-prefix-p "space/" name) (uiop:string-prefix-p "approval/" name))))
 
 (defun readable-p (space member name)
   (and (space:section-readable-p space member name) t))

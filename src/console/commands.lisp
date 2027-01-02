@@ -165,6 +165,37 @@
   (:documentation "Go back from the instance to your own Lisp") (:label "Leave the instance")
   (:groups space-console) (:enabled-when (policy for-people)))
 
+;;; The assistant (assistant.lisp). All of it is for the person: it never acts for itself.
+
+(command:define-command ask-assistant
+    ((text string :min-length 1 :description "What you want, in your own words"))
+  (:documentation "Ask the assistant, or say what you want done") (:label "Ask...")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command do-proposal
+    ((number integer :description "The number of the proposal"))
+  (:documentation "Say yes to what the assistant would do") (:label "Do it")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command cancel-proposal
+    ((number integer :description "The number of the proposal"))
+  (:documentation "Say no to what the assistant would do") (:label "Cancel")
+  (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command correct-answer
+    ((number integer :description "The number of the answer")
+     (reason string :optional t
+                    :description "What was wrong with it. Without it, a form opens")
+     (expect string :optional t
+                    :description "What should have come, as Lisp data: (:has text) or (:lacks text)"))
+  (:documentation "Say that an answer of the assistant is not right, and what should have come. It is kept")
+  (:label "That is not right...") (:groups space-console) (:enabled-when (policy for-people)))
+
+(command:define-command suggest-prompt
+    ((number integer :description "The number of the answer that was corrected"))
+  (:documentation "Have the assistant suggest a better prompt for itself, from your correction")
+  (:label "Suggest a better way") (:groups space-console) (:enabled-when (policy for-people)))
+
 (defun presented-type (argument)
   "The type of the objects on the screen that fit ARGUMENT, or NIL."
   (getf (getf (getf (rest (command:argument-schema argument)) :annotations) :console) :presents))

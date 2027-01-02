@@ -43,7 +43,7 @@ do without a refusal; (:space :keeps-corrections); (:approval id), (:impasse id 
 
 (defun attention-facts (space member entries approvals impasses lessons proposals)
   (append
-   (when (person-p (manifest-member space member)) '((:me :person)))
+   (when (person-p (space:find-member space member)) '((:me :person)))
    (when (space:find-section space *rejections*) '((:space :keeps-corrections)))
    (loop for entry in entries
          for name = (entry-name entry)

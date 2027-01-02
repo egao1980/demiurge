@@ -20,6 +20,14 @@
   exact
   ;; the principals of the views that are connected
   (here '())
+  ;; the assistant (turn.lisp): what is typed at the foot, the TURN that is shown or NIL, the
+  ;; last exchanges, (QUESTION ANSWER), newest first, and the choice in the form of a
+  ;; correction while it is open
+  (ask-typed "")
+  (turn nil)
+  (turn-count 0)
+  (earlier '())
+  (correcting nil)
   ;; of ui-protocol/commands
   commands)
 
@@ -158,6 +166,7 @@ a time: a change during one is seen by the next."
 (defmethod ui:ui-subscriptions ((console console) model)
   (let ((snapshot (model-snapshot model)))
     (list* (ui:view-event '(:view))
+           (ui:shortcut "Ctrl+g" '(:to-ask))
            ;; an activation that ends writes nothing
            (when (and snapshot (plusp (snapshot-waiting snapshot)))
              (list (ui:every 2 '(:changed)))))))
@@ -181,7 +190,10 @@ an agent is one of another kind."
             name)))))
 
 (defun acting-member (console)
-  (or (principal-member console ui:*ui-event-principal*)
+  "The member who acts: the assistant while a proposal of it runs, which its person said yes
+to; else who the event comes from."
+  (or (and *proposal* (turn-member *proposal*))
+      (principal-member console ui:*ui-event-principal*)
       (ui:ui-refuse :not-a-member)))
 
 (defmethod ui:ui-refusal-text ((reason (eql :not-a-member)) because run)
@@ -235,26 +247,52 @@ an agent is one of another kind."
 (defun act (console model doing function &key done failing)
   "Call FUNCTION off the UI thread: it may wait for a person's answer. DOING is said
 meanwhile. Then DONE is said, or the string FUNCTION returns; what the gate refuses is said
-as REFUSAL-TEXT does, and any other error after FAILING."
-  (let ((space (console-space console)))
-    (setf (model-notice model) doing
-          (model-notice-exact model) nil)
-    (values model
-            (ui:task (lambda ()
-                       (handler-case
-                           (let ((value (space:call-with-approvals space function)))
-                             (if (stringp value) value done))
-                         (space:space-forbidden (condition)
-                           (list :refused (refusal-text space condition)
-                                 (princ-to-string condition)))
-                         (space:section-check-failed (condition)
-                           (list :refused
-                                 (format nil "~a proposed a change to ~a. The check ~a refused it."
-                                         (space:section-check-failed-member condition)
-                                         (section-name (space:section-check-failed-key condition))
-                                         (space:section-check-failed-checker condition))
-                                 (princ-to-string condition)))))
-                     :message '(:done) :error-message `(:failed ,failing)))))
+as REFUSAL-TEXT does, and any other error after FAILING. For a proposal of the assistant what
+it names has to be as it was shown, or FUNCTION is not called; and what came of it is kept."
+  (let* ((space (console-space console))
+         (person (console-member console))
+         (turn *proposal*)
+         (id (and turn (turn-id turn))))
+    (flet ((note (state &optional said)
+             (when turn
+               (apply #'note-turn space person turn state (and said (list :outcome said))))))
+      (setf (model-notice model) doing
+            (model-notice-exact model) nil)
+      (values model
+              (ui:task (lambda ()
+                         (handler-bind
+                             ((error (lambda (condition) (note :failed (princ-to-string condition)))))
+                           (let ((result
+                                   (handler-case
+                                       (let ((value (space:call-with-approvals
+                                                     space
+                                                     (lambda ()
+                                                       (when turn (require-unchanged space turn))
+                                                       (funcall function)))))
+                                         (if (stringp value) value done))
+                                     (proposal-changed (condition)
+                                       (list :changed (proposal-changed-names condition)))
+                                     (space:section-stale (condition)
+                                       (list :changed
+                                             (list (section-name (space:section-stale-key condition)))))
+                                     (space:space-forbidden (condition)
+                                       (list :refused (refusal-text space condition)
+                                             (princ-to-string condition)))
+                                     (space:section-check-failed (condition)
+                                       (list :refused
+                                             (format nil "~a proposed a change to ~a. The check ~a refused it."
+                                                     (space:section-check-failed-member condition)
+                                                     (section-name (space:section-check-failed-key condition))
+                                                     (space:section-check-failed-checker condition))
+                                             (princ-to-string condition))))))
+                             (if (consp result)
+                                 (note (first result) (princ-to-string (second result)))
+                                 (note :ran result))
+                             result)))
+                       :message (if turn (list :assistant-done id) '(:done))
+                       :error-message (if turn
+                                          (list :assistant-broke id failing)
+                                          (list :failed failing)))))))
 
 (defun explain-to (console model kind name)
   (setf (model-detail model) (list kind name))
@@ -267,13 +305,14 @@ as REFUSAL-TEXT does, and any other error after FAILING."
              (setf (model-form model) (list name item))
              model)
            (write-value (member support)
-             (act console model (format nil "One moment: ~a changes ~a." member item)
-                  (lambda ()
-                    (space:space-write space member item (read-value space item value)
-                                       :support support)
-                    nil)
-                  :done (format nil "~a changed ~a." member item)
-                  :failing (format nil "~a could not change ~a" member item)))
+             (let ((seen (seen-option *proposal* item)))
+               (act console model (format nil "One moment: ~a changes ~a." member item)
+                    (lambda ()
+                      (apply #'space:space-write space member item (read-value space item value)
+                             :support support seen)
+                      nil)
+                    :done (format nil "~a changed ~a." member item)
+                    :failing (format nil "~a could not change ~a" member item))))
            (answer (member answer doing done)
              (act console model (format nil "One moment: ~a ~a request ~d." member doing id)
                   (lambda () (space:answer-approval space member id answer :note note) nil)
@@ -413,6 +452,11 @@ message DEFAULT."
                        :lisp-answer :lisp-failed :lisp-view :lisp-no-view :lisp-instance :lisp-left
                        :lisp-typed :lisp-paste :lisp-pick :lisp-interrupt :lisp-look :lisp-part :lisp-back)
          (do-lisp console model name arguments))
+        ((ask-assistant do-proposal cancel-proposal correct-answer suggest-prompt
+                        :ask-typed :to-ask :assistant-close :assistant-choice :assistant-form :assistant-filled
+                        :assistant-answered :assistant-again :assistant-done :assistant-broke
+                        :assistant-corrected :assistant-noted :assistant-failed)
+         (do-assistant console model name arguments))
         (t
          (setf (model-picking model) nil
                (model-form model) nil)
