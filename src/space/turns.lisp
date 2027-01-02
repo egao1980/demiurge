@@ -27,12 +27,29 @@ KEY, a string, is another for each turn. An anonymous space keeps none."
 
 (defun %cost (space)
   "What the turns in SPACE used: how many there were, the tokens of their :INPUT and :OUTPUT,
-and of how many turns that is :UNKNOWN."
-  (let ((usages (mapcar (lambda (turn) (getf turn :usage)) (space-turns space))))
+and of how many turns that is :UNKNOWN. As second value the sections those turns were given and
+answered in, each (NAME); :UNKNOWN when one of them does not say."
+  (let* ((turns (space-turns space))
+         (usages (mapcar (lambda (turn) (getf turn :usage)) turns)))
     (flet ((sum (field)
              (reduce #'+ usages :key (lambda (usage) (or (getf usage field) 0)))))
-      (list :turns (length usages) :input (sum :input) :output (sum :output)
-            :unknown (count nil usages)))))
+      (values (list :turns (length usages) :input (sum :input) :output (sum :output)
+                    :unknown (count nil usages))
+              (if (every (lambda (turn) (getf turn :sections)) turns)
+                  (remove-duplicates (loop for turn in turns append (getf turn :sections))
+                                     :test #'equal)
+                  :unknown)))))
+
+(defun %shown-cost (space member cost sections)
+  "The COST and the SECTIONS of %COST, of a draft of SPACE, for MEMBER. The number of tokens says
+how much there was to read and to write: who may not read all of SECTIONS gets the number of
+the turns and :HIDDEN."
+  (flet ((readable-p (entry)
+           ;; the journal redacts: (:secret-ref <name>) is no name
+           (and (stringp (first entry)) (section-readable-p space member (first entry)))))
+    (if (and (listp sections) (every #'readable-p sections))
+        cost
+        (list :turns (getf cost :turns) :hidden t))))
 
 ;;; What an answer answers
 

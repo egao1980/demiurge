@@ -300,6 +300,7 @@ the draft's."
                           :projection (agent-ks-projection ks) :tools tools
                           :durability (agent-ks-durability ks)
                           :skills (and space (ds:learned-skills space member))
+                          :sections (cons (agent-ks-result-key ks) (%ks-inputs ks))
                           :ks ks :board blackboard)))
            (run (getf result :run)))
       (when run

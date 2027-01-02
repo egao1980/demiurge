@@ -298,6 +298,34 @@ roles = [\"agent\"]
           (click-entry run "timings")
           (ok (until run "claude wrote it in a draft, and owner accepted it.")))))))
 
+(deftest a-call-the-draft-did-not-cause-is-told-apart
+  (let* ((space nil)
+         (*drafts-manifest*
+           (format nil "~a~%[[section]]~%key = \"told\"~%~%[[expert]]~%name = \"teller\"~%kind = \"function\"~%function = \"console-test-tell\"~%watch = [\"notes\"]~%section = \"told\"~%roles = [\"agent\", \"expert\"]~%"
+                   *drafts-manifest*)))
+    (space:register-expert-function
+     "console-test-tell"
+     (lambda (notes)
+       (handler-case (space:space-call-tool space "teller" "github/create-issue" (list :title notes)
+                                            (lambda (&rest arguments)
+                                              (declare (ignore arguments))
+                                              (error "the host is down")))
+         (error () "not told"))))
+    (with-drafts (s)
+      (setf space s)
+      (space:space-write s "owner" :notes "Slow")
+      (space:run-space s)
+      (let* ((id (space:open-draft s "claude" :title "Say it"))
+             (draft (space:draft-space s id)))
+        (space:run-space draft)
+        (space:space-write draft "owner" :notes "Faster")
+        (space:run-space draft)
+        (space:ready-draft s "claude" id "It is faster.")
+        (with-console (run s)
+          (look-at run id)
+          (ok (until run "teller wanted to call github/create-issue, with title Slow. That has not happened, and it is not because of this draft."))
+          (ok (until run "teller wanted to call github/create-issue, with title Faster. That has not happened.")))))))
+
 (deftest a-suggestion-in-force-in-a-draft-only
   (let ((*drafts-manifest* (format nil "~a~%[[section]]~%key = \"space/lesson\"~%" *drafts-manifest*)))
     (with-drafts (s)
@@ -320,6 +348,8 @@ roles = [\"agent\"]
       :ks-set (list (demiurge:make-agent-ks
                      :name (intern (string-upcase name) :keyword)
                      :watch '(:notes) :prompt-key :notes :result-key :answer
+                     ;; ada may not read them
+                     :projection '(:sections (:salaries))
                      :agent (agent:make-ai-agent :name name :backend (scripted-model))))))
     (answers "Because of the linker.")
     (unwind-protect
@@ -328,6 +358,9 @@ roles = [\"agent\"]
                   (draft (space:draft-space s id)))
              (space:space-write draft "owner" :notes "Why is it slow?")
              (space:run-space draft)
+             (with-console (run s :member "ada")
+               (run-line run "ada" (format nil "show-draft ~d" id))
+               (ok (until run "Cost so far: 1 model turn. How many tokens is not shown: you may not read all that the model was given.")))
              (with-console (run s)
                (run-line run "claude" (format nil "show-draft ~d" id))
                (ok (until run "Cost so far: 1 model turn"))

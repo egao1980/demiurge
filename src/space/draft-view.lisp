@@ -443,7 +443,8 @@ opened it or needs the action read on space/draft/<n>.
   :LESSONS   the numbers of the lessons that are in force in the draft and not in SPACE: what
              :FOLLOWS shows may come out otherwise there
   :COST      what the models used in it: :TURNS, the tokens of their :INPUT and :OUTPUT, and
-             of how many turns that is :UNKNOWN"
+             of how many turns that is :UNKNOWN. When MEMBER may not read all that the turns
+             were given and answered in, :TURNS and :HIDDEN"
   (let* ((board (%require-open space))
          (record (%live-record space id)))
     (%require-draft space member record :read)
@@ -452,7 +453,8 @@ opened it or needs the action read on space/draft/<n>.
           (call-with-held-draft
            space id
            (lambda (draft)
-             (values (%view-draft draft) (%moved-sections space draft) draft (%cost draft))))
+             (values (%view-draft draft) (%moved-sections space draft) draft
+                     (multiple-value-list (%cost draft)))))
         ;; with no lock held: it calls merge rules
         (let* ((versions (%draft-versions space board view))
                (behind (%behind-names space view versions)))
@@ -483,4 +485,4 @@ opened it or needs the action read on space/draft/<n>.
                                        append (mapcar (lambda (lesson) (getf lesson :id))
                                                       lessons))
                                  #'<)
-                  :cost cost)))))))
+                  :cost (%shown-cost space member (first cost) (second cost)))))))))

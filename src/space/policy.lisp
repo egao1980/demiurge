@@ -80,7 +80,7 @@
      (forbid :id "no-effects-in-a-draft" :action "call" :when (not (without-effects))
              :feedback "This is a draft: nothing outside it may change. The call is noted for whoever accepts the draft. Go on without its result.")
      (forbid :id "not-in-a-draft" :when (not (draft-action))
-             :feedback "This is a draft: sections are read and written in it, tools without effects are called, and nothing else. Do it in the space.")
+             :feedback "This is a draft: sections are read and written in it, tools without effects are called, an expert that was named when it was opened is asked, and nothing else. Do it in the space.")
      (forbid :id "out-of-reach-of-a-draft" :when (not (in-reach))
              :feedback "Who works in a draft changes nothing outside it, and only its author and whom a rule permits it see it or work in it.")))
   "The innermost layer of a draft, and of any space while somebody works in a draft: it
@@ -290,7 +290,7 @@ of a call declares (TOOL-EFFECTS): in a draft a call that declares any but :PURE
     (if draft
         (%evaluate-request (%guarded-policy space) action resource
                            (append (%request-facts space member action resource arguments)
-                                   (%draft-facts space draft member action effects)))
+                                   (%draft-facts space draft member action resource effects)))
         (%plain-request space member action resource :arguments arguments))))
 
 (defun section-readable-p (space member key)

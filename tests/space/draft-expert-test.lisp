@@ -45,7 +45,8 @@ and 5 tokens."
   "always this")
 
 (defun call-with-worker-space (function &key (backend (worker-backend #'last-line)) entries
-                                          worker-lines ks-options catalogue)
+                                          worker-lines ks-options catalogue
+                                          (policy *expert-draft-policy*))
   "Call FUNCTION with a space, not open yet, that has the agent expert worker."
   (ensure-fixture-names)
   (ensure-functions)
@@ -79,7 +80,7 @@ and 5 tokens."
                   (apply #'expert-entry "worker" "agent" (format nil "bundle = \"~a@1\"" house)
                          "roles = [\"agent\"]" worker-lines)
                   entries)
-           "rules/space.policy" *expert-draft-policy*
+           "rules/space.policy" policy
            "rules/test.dl" *retry-rule*)))))))
 
 (defmacro with-worker-space ((space &rest options) &body body)

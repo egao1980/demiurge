@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.44.0.
+All systems have one version, 0.46.0.
 
 | System | Role |
 |--------|------|
@@ -149,7 +149,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.44.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.46.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -223,7 +223,7 @@ update, or turns it down with a reason. When the space moved meanwhile it is ref
 `space:refresh-draft` brings it up to date, and `space:return-draft` sends it back with a
 sentence on what should be different. An expert that asks a model runs in a draft only when
 `open-draft` names it (`:experts`), and what it answered there is not asked again. Agents do
-all of it over the tool `space`; demo with two agents: [demos/drafts](demos/drafts/README.md).
+all of it over the tool `space`, and see there what it cost; demo with two agents: [demos/drafts](demos/drafts/README.md).
 A person looks at a draft in the console, and accepts it, sends it back or turns it down. They open
 one there too, work in it, say that it is ready, or throw it away; demo with a film: [demos/console-drafts](demos/console-drafts/README.md). Design and what is built:
 [docs/DRAFTS.md](docs/DRAFTS.md).

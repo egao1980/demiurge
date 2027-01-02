@@ -16,6 +16,8 @@
   (:local-nicknames (#:space #:demiurge/space)
                     (#:serve #:demiurge/serve)
                     (#:mcp #:mcp-protocol)
+                    (#:llm #:llm-protocol)
+                    (#:agent #:ai-agent-protocol)
                     (#:bb #:blackboard-protocol))
   (:export #:run))
 
@@ -31,6 +33,10 @@
 (defvar *space* nil "The open space. The expert announcer calls its tool.")
 (defvar *service* nil "The running server.")
 (defvar *posted* '() "What was posted to the chat, newest first.")
+
+(defvar *asked* 0 "How often the model of the expert advisor was asked.")
+
+(defvar *chat-down-p* nil "Does a post fail?")
 
 ;;; Printing
 
@@ -104,14 +110,35 @@
       (space:space-call-tool *space* "announcer" "chat/post" (list :text note)
                              (lambda (request-id)
                                (declare (ignore request-id))
+                               (when *chat-down-p*
+                                 (error "the chat is down"))
                                (push note *posted*)
                                "sent")
                              :effects '(:writes :network))
-    (space:space-forbidden () "not posted")))
+    (space:space-forbidden () "not posted")
+    (error () "failed")))
 
 (defun affordable (plan paid-for)
   (or (<= (length plan) paid-for)
       (values nil (format nil "accounts pay for ~d builds" paid-for))))
+
+(defun make-advisor ()
+  "An expert-domain whose agent answers the section question, with a scripted model."
+  (demiurge:make-expert-domain
+   :name "drafts-advisor"
+   :ks-set (list (demiurge:make-agent-ks
+                  :name 'advisor :prompt-key :question :watch '(:question) :result-key :answer
+                  :agent (agent:make-ai-agent
+                          :name "advisor"
+                          :backend (llm:make-mock-llm-backend
+                                    :handler (lambda (backend turns &key &allow-other-keys)
+                                               (declare (ignore backend turns))
+                                               (incf *asked*)
+                                               (llm:make-llm-response
+                                                :parts (list (llm:make-llm-text-part
+                                                              :text "Windows: most crashes come from there."))
+                                                :usage (llm:make-llm-usage :input-tokens 120
+                                                                           :output-tokens 9)))))))))
 
 ;;; The work
 
@@ -206,8 +233,41 @@
       (codex "op" "draft" "do" "accept" "draft" id "seen" seen)))
   (owner "op" "read" "key" "wishes"))
 
+(defun expert-asked ()
+  (heading 8 "An expert that asks a model, in a draft only")
+  (say "It costs, so a rule says who may name one. Who may not learns no name from it:")
+  (claude-win "op" "draft" "do" "open" "title" "Which build next?" "experts" '("advisor"))
+  (claude-win "op" "draft" "do" "open" "title" "Which build next?" "experts" '("wizard"))
+  (say "codex may:")
+  (let ((id (gethash "draft" (codex "op" "draft" "do" "open" "title" "Which build next?"
+                                    "experts" '("advisor")))))
+    (codex "op" "ask" "draft" id "expert" "advisor" "prompt" "Which build next?")
+    (say "The space has neither the question nor the answer:")
+    (owner "op" "read" "key" "answer")
+    (say "A refresh says whom it may ask. Nothing the advisor answers has changed, so it does not:")
+    (codex "op" "draft" "do" "refresh" "draft" id)
+    (say "The answer is a section like others: who may not write it does not accept it.")
+    (claude-win "op" "draft" "do" "accept" "draft" id
+                "seen" (gethash "seen" (call "demo-claude" "op" "draft" "do" "show" "draft" id)))
+    (owner "op" "draft" "do" "accept" "draft" id
+           "seen" (gethash "seen" (call "demo-owner" "op" "draft" "do" "show" "draft" id))))
+  (settle)
+  (owner "op" "read" "key" "answer")
+  (say "The advisor of the space was not asked again. Turns of the model: ~d" *asked*))
+
+(defun not-because-of-it ()
+  (heading 9 "A call that is not because of the draft")
+  (say "The chat is down, so the space has not posted its note. In a draft the announcer tries too:")
+  (setf *chat-down-p* t)
+  (owner "op" "write" "key" "note" "value" "\"Windows is next.\"")
+  (settle)
+  (let ((id (gethash "draft" (claude-win "op" "draft" "do" "open" "title" "A wish more"))))
+    (owner "op" "draft" "do" "show" "draft" id)
+    (claude-win "op" "draft" "do" "close" "draft" id))
+  (setf *chat-down-p* nil))
+
 (defun in-lisp ()
-  (heading 8 "A draft that is behind, in Lisp, with its restarts")
+  (heading 10 "A draft that is behind, in Lisp, with its restarts")
   (let* ((id (space:open-draft *space* "claude-win" :title "ARM after all"))
          (draft (space:draft-space *space* id)))
     (space:space-write draft "claude-win" :note "ARM from Tuesday.")
@@ -244,7 +304,7 @@
              (space:section-author *space* :note) (getf entry :written-by) (getf entry :draft))))))
 
 (defun without-tokens ()
-  (heading 9 "On a wire without tokens nobody accepts")
+  (heading 11 "On a wire without tokens nobody accepts")
   (serve:stop-serving-spaces *service*)
   (setf *service* (serve:serve-spaces *space* :port 0))
   (flet ((anybody (&rest arguments)
@@ -272,8 +332,10 @@
   (space:register-expert-function "count-builds" 'length)
   (space:register-expert-function "announce" 'announce)
   (space:register-section-checker "affordable" 'affordable)
+  (demiurge:register-expert (make-advisor))
   (let ((root (copy-space-directory)))
     (setf *posted* '()
+          *asked* 0
           *space* (space:open-space (space:load-space root)))
     (unwind-protect
          (progn
@@ -290,6 +352,8 @@
            (moved)
            (turned-down)
            (joined)
+           (expert-asked)
+           (not-because-of-it)
            (in-lisp)
            (without-tokens))
       (when *service* (serve:stop-serving-spaces *service*))

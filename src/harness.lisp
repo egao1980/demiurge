@@ -59,6 +59,18 @@ model was asked in the turn, or NIL when that is not known. No board section exp
           :output (reduce #'+ usages
                           :key (lambda (usage) (or (llm:llm-usage-output-tokens usage) 0))))))
 
+(defun %turn-sections (expert request)
+  "The sections EXPERT is given for REQUEST and answers in, each (NAME), or NIL when REQUEST
+does not say. What its tools read is not among them."
+  (when (getf request :sections)
+    (remove-duplicates
+     (append (mapcar (lambda (key) (list (string-downcase key)))
+                     (append (getf request :sections)
+                             (getf (getf request :projection) :sections)))
+             (and (getf request :skills)
+                  (list (list (format nil "space/learned/~a" expert)))))
+     :test #'equal)))
+
 (defmethod run-harness-turn :around (harness space expert request &key on-event)
   (telemetry-protocol:with-span ("demiurge.harness.turn")
     (let* ((prepared (copy-list request))
@@ -96,7 +108,9 @@ model was asked in the turn, or NIL when that is not known. No board section exp
         (when space
           (ds:note-turn space turn
                         (list :expert expert :prompt prompt :context context
-                              :outcome outcome :usage (%usage-sum usages))))))))
+                              :outcome outcome :usage (%usage-sum usages)
+                              ;; what the number of tokens tells something of
+                              :sections (%turn-sections expert request))))))))
 
 (defun %model-prompt (request)
   (let ((context (getf request :context)) (prompt (getf request :prompt)))

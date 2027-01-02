@@ -17,7 +17,7 @@ roles = ["agent"]
 [[member]]
 name = "codex"
 kind = "agent"
-roles = ["agent"]
+roles = ["agent", "planner"]
 
 # Reads the board and no draft.
 [[member]]
@@ -54,6 +54,13 @@ key = "announced"
 key = "wishes"
 merge = "union"
 
+# What the advisor is asked, and what it said.
+[[section]]
+key = "question"
+
+[[section]]
+key = "answer"
+
 # How many builds are paid for. Only the owner reads it.
 [[section]]
 key = "accounts"
@@ -84,6 +91,13 @@ roles = ["deriver"]
 function = "announce"
 watch = ["note"]
 section = "announced"
+
+# Asks a model, a scripted one here: in a draft only when it is named.
+[[expert]]
+name = "advisor"
+kind = "agent"
+bundle = "drafts-advisor@1"
+roles = ["advisor"]
 
 [[tool]]
 catalogue = "chat"
