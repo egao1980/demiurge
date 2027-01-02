@@ -34,6 +34,7 @@
          :documentation "What happened, HAPPENINGs, newest first. Only a projection touches it.")
    (last-event :initform 0 :accessor console-last-event
                :documentation "The journal event the feed was read up to.")
+   (feed-lock :initform (bt2:make-lock :name "space console feed") :reader console-feed-lock)
    (lock :initform (bt2:make-lock :name "space console") :reader console-lock))
   (:default-initargs :surfaces-at '("main"))
   (:documentation "A ui-protocol program over a space. See MAKE-CONSOLE."))
@@ -114,8 +115,9 @@ inside a write, with the board's lock held, so it only sends."
          ;; the board first: reading it waits for an update that is under way, and the
          ;; journal has that update by then
          (snapshot (project-space space member detail)))
-    ;; one projection at a time reads on from where the last one stopped
-    (bt2:with-lock-held ((console-lock console))
+    ;; one projection at a time reads on from where the last one stopped. Not under
+    ;; CONSOLE-LOCK: a write waits for that one (TELL-CHANGED), and this waits for writes
+    (bt2:with-lock-held ((console-feed-lock console))
       (multiple-value-bind (new last)
           (happenings space member :after (console-last-event console))
         (let ((feed (append (reverse new) (console-feed console))))

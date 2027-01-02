@@ -51,6 +51,7 @@
    #:open-space
    #:close-space
    #:run-space
+   #:space-changes
    #:find-space
    #:list-spaces
    #:make-anonymous-space

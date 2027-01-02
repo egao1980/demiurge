@@ -99,11 +99,8 @@ may not read and the bookkeeping of the space are not told."
   "What happened in SPACE after the journal event AFTER, as MEMBER may know it, oldest
 first; and the number of the last event that was read. A space that is closed or keeps no
 journal has none."
-  (let* ((board (and (space:space-open-p space) (space:space-board space)))
-         (changes (and board (journal:board-journal board)
-                       (journal:section-changes board :after after)))
-         (last after))
-    (values (loop for change in changes
+  (let ((last after))
+    (values (loop for change in (space:space-changes space :after after)
                   for line = (change-line space member change)
                   for number from 0
                   do (setf last (max last (getf change :event)))
