@@ -81,7 +81,11 @@ the Lisp console among them, are not."
                    when (and (member (getf lesson :state) states)
                              (apply #'may-p space member
                                     (command-request snapshot member (list name :id id))))
-                     collect (princ-to-string id))))
+                     collect (princ-to-string id)))
+           (drafts (&optional (test #'identity))
+             (loop for row in (snapshot-drafts snapshot)
+                   when (funcall test row)
+                     collect (princ-to-string (draft-row-id row)))))
       (case name
         (write-entry (items :change))
         (conclude-entry (items :conclude))
@@ -91,6 +95,9 @@ the Lisp console among them, are not."
         (accept-lesson (lessons :passed))
         (reject-lesson (lessons :proposed :passed :failed))
         (retire-lesson (lessons :accepted))
+        (accept-draft (drafts #'draft-row-acceptable))
+        (compare-drafts (and (rest (drafts)) (drafts)))
+        ((show-draft show-drafted write-drafted reject-draft return-draft refresh-draft) (drafts))
         (t t)))))
 
 ;;; The context: a text. What the space says is on lines of its own, each thing quoted, so that
@@ -123,7 +130,8 @@ something else."
     ("from the rules of" "derived") ("concluded by" "asserted") ("not checked" "assumption")
     ("out of date" "stale") ("helper" "expert") ("asks your permission" "approval")
     ("stuck" "impasse") ("correction" "a case in rejections") ("suggestion" "lesson")
-    ("in force, withdrawn" "accepted, retired") ("let the helpers work" "run-experts"))
+    ("in force, withdrawn" "accepted, retired") ("let the helpers work" "run-experts")
+    ("draft" "a copy of the space to work in, accepted as one change or not at all"))
   "The words of the screen and the exact terms (docs/CONSOLE-PEOPLE.md).")
 
 (defun command-line (command targets)
@@ -223,6 +231,31 @@ counted, and not told."
                           (cut-at-word (one-line (getf lesson :text)) 300)
                           (lesson-state-words lesson)))))
 
+(defun draft-texts (space snapshot member)
+  "The open drafts as MEMBER, whose SNAPSHOT it is, may see them: where each stands, and of those
+that are ready what they would do and the state that ACCEPT-DRAFT takes."
+  (loop for row in (snapshot-drafts snapshot)
+        for id = (draft-row-id row)
+        for shown = (draft-row-shown row)
+        for view = (and (eq :ready (getf shown :state)) (draft-view space member id))
+        collect (format nil "- ~a | ~a | ~a" (object-text :draft id) (row-state-words row)
+                        (quoted (format nil "~a, by ~a.~@[ ~a~]" (getf shown :title)
+                                        (getf shown :by) (getf shown :note))))
+        when (and view (getf view :seen))
+          collect (format nil "  its state is ~a" (draft-state-text view))
+          and append (loop for change in (getf view :changes)
+                           collect (format nil "  ~a"
+                                           (quoted (format nil "~a would ~:[say ~a~;be taken off~]"
+                                                           (getf change :key)
+                                                           (eq :remove (getf change :kind))
+                                                           (value-line (getf change :value)
+                                                                       :width 200)))))
+          and append (loop for change in (getf view :follows)
+                           collect (format nil "  ~a"
+                                           (quoted (line-text (follow-line change)))))
+          and append (loop for why in (getf view :stops)
+                           collect (format nil "  ~a" (quoted (line-text (stop-line view why)))))))
+
 (defun space-context (space seen mine person member question tab detail earlier budget)
   "The part of the context that is data, at most BUDGET characters. The first parts are those
 a question is most likely about."
@@ -241,8 +274,10 @@ a question is most likely about."
             (list (format nil "- the tab ~a" tab)
                   (destructuring-bind (&optional kind name) detail
                     (let ((object (case kind
-                                    ((:show :how :why) :item) (:lesson :lesson) (:ran :helper))))
+                                    ((:show :how :why) :item) (:lesson :lesson) (:ran :helper)
+                                    (:draft :draft))))
                       (cond ((null kind) "- no item is open")
+                            ((member kind '(:drafts :drafted)) "- something of a draft is open")
                             ((object-part seen object (princ-to-string name))
                              (format nil "- open: ~a" (object-text object name)))
                             (t "- something is open that you may not read"))))))
@@ -254,6 +289,8 @@ a question is most likely about."
                   collect (format nil "- ~a | ~a | ~a" (object-text :helper name) kind
                                   (quoted (princ-to-string watches)))))
       (part "The suggestions" (mapcar #'lesson-text (snapshot-lessons seen)))
+      (part "The drafts: copies of the space. Nothing in them is true here yet"
+            (draft-texts space seen member))
       (part "Earlier in this conversation, the last one first"
             (loop for (asked answered) in earlier
                   collect (format nil "- asked ~a, you said ~a" (quoted asked 300)
@@ -303,23 +340,64 @@ it is about something the assistant was not shown; (:forbidden command), by the 
 kind name), one that was in the context.")
 
 (defun command-names (invocation)
-  "The items INVOCATION is about, and what it writes first."
-  (destructuring-bind (name &key entry support &allow-other-keys) invocation
+  "The items of the space INVOCATION is about, and what it writes first."
+  (destructuring-bind (name &key entry support draft &allow-other-keys) invocation
     (declare (ignore name))
-    (append (and entry (list entry)) (and support (entry-names support)))))
+    (unless draft
+      (append (and entry (list entry)) (and support (entry-names support))))))
 
 (defun unseen-names (snapshot invocation)
   "What INVOCATION is about that SNAPSHOT has not, as texts."
-  (destructuring-bind (name &key id expert &allow-other-keys) invocation
+  (destructuring-bind (name &key id expert draft other &allow-other-keys) invocation
     (declare (ignore name))
     (append (remove-if (lambda (name) (find-entry snapshot name)) (command-names invocation))
             (and id (not (lesson-of snapshot id)) (list (format nil "suggestion ~d" id)))
+            (loop for number in (list draft other)
+                  when (and number (not (find number (snapshot-drafts snapshot)
+                                              :key #'draft-row-id)))
+                    collect (format nil "draft ~d" number))
             (and expert (not (object-part snapshot :helper expert)) (list expert)))))
 
 (defun unfinished-p (invocation)
-  "Is a value missing? Without one a write opens a form, and that is the person's."
+  "Is a value missing? Without one a write opens a form, and that is the person's; and a draft is
+accepted as it was read."
   (or (command:missing-arguments invocation)
-      (and (eq 'write-entry (first invocation)) (null (getf (rest invocation) :value)))))
+      (and (member (first invocation) '(write-entry write-drafted))
+           (null (getf (rest invocation) :value)))
+      (and (eq 'accept-draft (first invocation)) (null (getf (rest invocation) :seen)))))
+
+(defun draft-refusal (space member invocation)
+  "Why MEMBER cannot do what INVOCATION says of a draft, in words, or NIL."
+  (destructuring-bind (name &key draft entry seen &allow-other-keys) invocation
+    (flet ((gate (key)
+             (let ((arguments (list key draft)))
+               (unless (may-p space member "accept" (draft-resource draft) arguments)
+                 (gate-words space member "accept" (draft-resource draft) arguments))))
+           (work ()
+             (unless (space:draft-open-to-p space member draft :work)
+               (gate-words space member "work" (draft-resource draft)))))
+      (case name
+        (accept-draft
+         (or (gate :draft)
+             (let* ((view (draft-view space member draft))
+                    (stop (first (getf view :stops))))
+               (cond ((or (null view) (getf view :decided-by))
+                      (format nil "Draft ~d is not open any more." draft))
+                     ((eq :unwritable stop)
+                      (gate-words space member "write" (first (getf view :unwritable))))
+                     (stop (line-text (stop-line view stop)))
+                     ((not (equal seen (draft-state-text view)))
+                      (format nil "Draft ~d is not in the state it named, so nothing is done." draft))))))
+        (reject-draft (gate :reject))
+        (return-draft (gate :return))
+        (refresh-draft (work))
+        (write-drafted
+         (or (work)
+             (handler-case
+                 (let ((copy (space:draft-space space draft)))
+                   (unless (may-p copy member "write" entry)
+                     (gate-words copy member "write" entry)))
+               (space:draft-error (condition) (draft-trouble condition)))))))))
 
 (defun judge (console model space seen member lines invocation objects)
   "What becomes of an answer that names the commands LINES, of which INVOCATION is the first as
@@ -327,6 +405,8 @@ data or NIL when it is none, and OBJECTS, parts of a line. Returns :RUN, :CONFIR
 is not taken, in words; and the objects that are on record."
   (let* ((request (and invocation (command-request seen member invocation)))
          (unseen (and invocation (unseen-names seen invocation)))
+         (trouble (and invocation (null unseen) (not (unfinished-p invocation))
+                       (draft-refusal space member invocation)))
          (command (and invocation (command:find-command (first invocation))))
          (program
            (logic:make-program
@@ -347,7 +427,8 @@ is not taken, in words; and the objects that are on record."
                          '((:offered :it)))
                        (when (unfinished-p invocation) '((:unfinished :it)))
                        (when unseen '((:unseen :it)))
-                       (when (and request (not (apply #'may-p space member request)))
+                       (when (or trouble
+                                 (and request (not (apply #'may-p space member request))))
                          '((:forbidden :it)))))))))
     (flet ((holds-p (goal) (logic:query program goal)))
       (values
@@ -371,7 +452,7 @@ is not taken, in words; and the objects that are on record."
                           (command-title command)))
                  ((member :unseen why)
                   (format nil "There is no ~{~a~^, no ~} on record that it could mean." unseen))
-                 (t (gate-words space member (first request) (second request))))))
+                 (t (or trouble (gate-words space member (first request) (second request)))))))
        (loop for object in objects
              when (holds-p `(:backed ,(first object) ,(second object)))
                collect object)))))
@@ -406,11 +487,17 @@ the invocation in the first of those, or NIL when it is none."
 
 (defun command-words (snapshot invocation)
   "What INVOCATION does, as the parts of a sentence that goes on after `It would`."
-  (destructuring-bind (name &key entry support reason id &allow-other-keys) invocation
+  (destructuring-bind (name &key entry support reason id draft text keep take &allow-other-keys)
+      invocation
     (flet ((lesson ()
              (let ((lesson (lesson-of snapshot id)))
                (list (list :lesson id) (format nil ", the ~a for ~a" (lesson-kind-word lesson)
-                                               (getf lesson :expert))))))
+                                               (getf lesson :expert)))))
+           (draft ()
+             (let ((row (find draft (snapshot-drafts snapshot) :key #'draft-row-id)))
+               (list (draft-part draft)
+                     (and row (format nil " (~a, by ~a)" (getf (draft-row-shown row) :title)
+                                      (getf (draft-row-shown row) :by)))))))
       (case name
         (write-entry (list "change " (item entry)))
         (conclude-entry (list "change " (item entry) ", resting on "
@@ -420,8 +507,22 @@ the invocation in the first of those, or NIL when it is none."
         (accept-lesson (list "put " (lesson) " in force"))
         (reject-lesson (list "turn down " (lesson) (because reason)))
         (retire-lesson (list "withdraw " (lesson) (because reason)))
+        (accept-draft (list "accept " (draft) ". Read it first: all that it changes would be true here"))
+        (reject-draft (list "turn down " (draft) (because reason)))
+        (return-draft (list "ask for changes of " (draft) (because text)))
+        (refresh-draft (list "bring " (draft) " up to date"
+                             (and keep (format nil ", keeping its ~a" keep))
+                             (and take (format nil ", taking ~a from the space" take))))
+        (write-drafted (list (format nil "change ~a in " entry) (draft)))
         ;; a command nobody gave words: all of it, as it is typed
         (t (list "run " (command:unparse-invocation invocation)))))))
+
+(defun draft-names (invocation)
+  "What of a draft the command names, as VERSION-NOW takes it: its record, or an item in it."
+  (destructuring-bind (name &key draft entry &allow-other-keys) invocation
+    (cond ((null draft) '())
+          ((eq name 'write-drafted) (list (list draft entry)))
+          (t (list (draft-resource draft))))))
 
 (defun shown-proposal (space member turn)
   "TURN with its command shown as the space is now, for the person to say yes to."
@@ -429,8 +530,9 @@ the invocation in the first of those, or NIL when it is none."
          (id (getf (rest invocation) :id))
          ;; the versions first: what changes before it is shown is then seen as a change
          (basis (loop for name in (append (command-names invocation)
-                                          (and id (list (format nil "space/lesson/~d" id))))
-                      collect (list name (space:section-version space name))))
+                                          (and id (list (format nil "space/lesson/~d" id)))
+                                          (draft-names invocation))
+                               collect (list name (version-now space name))))
          (snapshot (project-space space member nil))
          (name (first (command-names invocation)))
          (entry (and name (find-entry snapshot name)))
@@ -468,8 +570,10 @@ the invocation in the first of those, or NIL when it is none."
                                 (and invocation
                                      (loop for name in (command-names invocation)
                                            collect (list :item name)))
-                                (let ((id (and invocation (getf (rest invocation) :id))))
-                                  (and id (list (list :lesson id)))))
+                                (loop for (kind key) in '((:lesson :id) (:draft :draft) (:draft :other))
+                                                                      for number = (and invocation (getf (rest invocation) key))
+                                                                      when number
+                                                                        collect (list kind number)))
                         :test #'equal :from-end t)))
           (multiple-value-bind (verdict refusal evidence)
               (judge console model space seen member commands invocation objects)
@@ -547,7 +651,7 @@ the invocation in the first of those, or NIL when it is none."
   (if (and (eq :answered (turn-state turn)) (turn-command turn))
       ;; it only looks: on the screen of the person
       (let ((*proposal* turn))
-        (apply #'do-command console model (turn-command turn)))
+        (run-command console model (turn-command turn)))
       model))
 
 (defun run-proposal (console model id)
@@ -563,7 +667,7 @@ the invocation in the first of those, or NIL when it is none."
              (setf (turn-state turn) :running)
              (put-turn model turn)
              (let ((*proposal* turn))
-               (apply #'do-command console model (turn-command turn))))))))
+               (run-command console model (turn-command turn))))))))
 
 (defun proposal-done (console model id result)
   "The command of the turn ID ran, or did not."

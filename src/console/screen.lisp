@@ -19,11 +19,13 @@
 (defun shown-name (name &optional exact)
   "The name of the item NAME on the screen. The section that keeps the corrections is
 called what the screen calls them, and so is what the assistant is told; EXACT: every item by
-its own name."
-  (cond ((or exact (not (stringp name))) name)
+its own name. (DRAFT NAME) is an item in a draft."
+  (cond ((consp name) (format nil "~a in draft ~d" (second name) (first name)))
+        ((or exact (not (stringp name))) name)
         ((string-equal name *rejections*) "corrections")
         ((string= name *prompt-item*) "how the assistant works")
         ((string= name *answer-item*) "an answer of the assistant")
+        ((name-after name "space/draft/") (format nil "draft ~d" (name-after name "space/draft/")))
         (t name)))
 
 (defparameter *says-width* 28
@@ -61,8 +63,14 @@ that it is out of date, that a change to it was refused."
                                origin)))
      *where-width*)))
 
+(defvar *draft-shown* nil
+  "The number of the draft whose page is drawn: an item in it opens as it is there.")
+
 (defun entry-message (model)
-  (click-message model :entry '(show-entry :entry)))
+  "The message of an item when it is clicked. On the page of a draft it is the item there."
+  (click-message model :entry (if *draft-shown*
+                                  (list 'show-drafted :draft *draft-shown* :entry)
+                                  '(show-entry :entry))))
 
 (defun entry-table (model entries key)
   "The items, a row each. In the program's terms the origin, the author and the level take
@@ -98,6 +106,7 @@ the place of the words."
           (:item (ui:button (shown-name name (model-exact model))
                             :key key :on-click (append (entry-message model) (list name))))
           (:lesson (ui:button (part-text part) :key key :on-click (list 'show-lesson :id name)))
+          (:draft (ui:button (part-text part) :key key :on-click (list 'show-draft :draft name)))
           (:helper (ui:button name :key key
                                    :on-click (append (click-message model :expert
                                                                     '(why-ran :expert))
@@ -381,9 +390,9 @@ asked of it in one row, what changes it in the next."
                       (row "wrong" '(:wrong)))
                 :key "actions" :gap :none))))
 
-(defun entry-nodes (model snapshot name)
-  (let ((entry (find-entry snapshot name))
-        (exact (model-exact model)))
+(defun entry-nodes (model entry)
+  "ENTRY, an item of the space or of a draft, or NIL."
+  (let ((exact (model-exact model)))
     (cond ((null entry)
            (list (ui:text "There is nothing of that name for you to read." :key "none")))
           ((not (entry-present entry))
@@ -391,8 +400,8 @@ asked of it in one row, what changes it in the next."
                           :key "state")))
           (t (remove nil
                      (list (ui:stack (loop for line in (state-lines entry)
-                                                                      for index from 0
-                                                                      collect (line-node model line index))
+                                           for index from 0
+                                           collect (line-node model line index))
                                      :key "state" :gap :none)
                            (and exact
                                 (ui:text (format nil "Origin: ~a.~@[ Level: ~a.~]~@[ Kept by the expert ~a.~]"
@@ -407,11 +416,13 @@ asked of it in one row, what changes it in the next."
     (:how (format nil "How do we know ~a?" name))
     (:why (format nil "What is ~a for?" name))
     (:ran (format nil "Why did ~a run?" name))
-    (:lesson (format nil "Suggestion ~d" name))))
+    (:lesson (format nil "Suggestion ~d" name))
+    (:draft (format nil "Draft ~d" name))
+    (:drafted name)))
 
 (defun long-detail-p (model snapshot)
-  "Is what is open longer than a screen has room for: a text of many lines, or an explanation
-with many steps?"
+  "Is what is open longer than a screen has room for: a text of many lines, an explanation
+with many steps, or a draft?"
   (destructuring-bind (&optional kind name) (model-detail model)
     (let ((text (case kind
                   (:show (let ((entry (find-entry snapshot name)))
@@ -419,7 +430,8 @@ with many steps?"
                   (:lesson (getf (find name (snapshot-lessons snapshot)
                                        :key (lambda (lesson) (getf lesson :id)))
                                  :text)))))
-      (or (and (stringp text) (< 800 (length text)))
+      (or (member kind '(:draft :drafted))
+          (and (stringp text) (< 800 (length text)))
           (< 16 (length (snapshot-lines snapshot)))))))
 
 (defun detail-pane (model snapshot)
@@ -434,12 +446,16 @@ line at the foot of the window out of sight."
          (append
           (list (ui:heading (detail-title kind (shown-name name (model-exact model))) :key "title"))
           (when (eq kind :show)
-            (append (entry-nodes model snapshot name)
+            (append (entry-nodes model (find-entry snapshot name))
                     (loop for line in (proposal-lines snapshot name)
                           for index from 0
                           collect (line-node model line (format nil "proposal-~d" index)))))
           (when (eq kind :lesson)
             (lesson-nodes snapshot name))
+          (when (eq kind :draft)
+            (draft-nodes model snapshot name))
+          (when (eq kind :drafted)
+            (drafted-nodes model snapshot (first name) (second name)))
           (loop for line in (and (equal (model-detail model) (snapshot-detail snapshot))
                                  (snapshot-lines snapshot))
                 for index from 0
@@ -490,6 +506,7 @@ line at the foot of the window out of sight."
   (let ((tab (model-tab model)))
     (cond ((equal tab "control") (control-tab model snapshot))
           ((equal tab "lessons") (lessons-tab snapshot))
+          ((equal tab "drafts") (drafts-tab snapshot))
           ((equal tab "members") (members-tab model snapshot))
           ((equal tab "history") (history-tab model snapshot))
           (t (home-tab model snapshot)))))
@@ -503,6 +520,8 @@ line at the foot of the window out of sight."
                 (list (cons "lessons" (counted "Suggestions"
                                                (count-if #'lesson-waits-p
                                                          (snapshot-lessons snapshot))))))
+              (when (snapshot-takes-drafts snapshot)
+                (list (cons "drafts" (counted "Drafts" (length (snapshot-drafts snapshot))))))
               (list (cons "control" "Helpers") (cons "members" "People")
                     (cons "history" "History")))
              :key "tabs" :active (model-tab model) :on-select '(:tab)
@@ -521,8 +540,11 @@ window, so it is said here only when the space does not say what it is for."
      (if (null snapshot)
          (list (ui:text "Reading the space..." :key "head") notice)
          ;; what is said to the person stays in sight: above what grows
-         (let ((body (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
-                               :key "body" :position 60)))
+         (let ((body (if (eq :drafts (first (model-detail model)))
+                         ;; two drafts and what is there now need the whole width
+                         (comparison-pane model snapshot)
+                         (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
+                                   :key "body" :position 60))))
            (remove nil
                    (list* (ui:text (head-text snapshot (console-member console))
                                    :key "head")

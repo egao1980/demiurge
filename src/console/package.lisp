@@ -42,6 +42,14 @@
    #:accept-lesson
    #:reject-lesson
    #:retire-lesson
+   #:show-draft
+   #:compare-drafts
+   #:show-drafted
+   #:write-drafted
+   #:accept-draft
+   #:reject-draft
+   #:return-draft
+   #:refresh-draft
    ;; conditions
    #:console-error
    #:cannot-reject

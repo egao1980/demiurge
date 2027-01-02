@@ -304,6 +304,7 @@
    #:close-draft
    #:draft-parent
    #:draft-id
+   #:draft-open-to-p
    #:draft-error
    #:draft-error-id
    #:draft-error-reason

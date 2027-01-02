@@ -12,6 +12,9 @@
   picking
   ;; the form that is open: (COMMAND NAME . OPTIONS), see ITEM-FORM, or NIL
   form
+  ;; an item that changed in a draft and in the space, and waits for somebody to say which
+  ;; holds: a plist, see REFRESH-A-DRAFT, or NIL
+  conflict
   ;; a projection is under way; something changed since it began
   projecting dirty
   ;; the last thing that happened, for the person, and the same in the program's terms
@@ -43,6 +46,12 @@
    (last-event :initform 0 :accessor console-last-event
                :documentation "The journal event the feed was read up to.")
    (feed-lock :initform (bt2:make-lock :name "space console feed") :reader console-feed-lock)
+   (draft-rows :initform '() :accessor console-draft-rows
+               :documentation "DRAFT-ROWs, see there. Only a projection touches them, and the boards.")
+   (draft-boards :initform '() :accessor console-draft-boards
+                 :documentation "The boards of drafts that tell of their changes: (id . board).")
+   (changed-drafts :initform '() :accessor console-changed-drafts
+                   :documentation "The drafts somebody worked in since a projection began.")
    (remote-p :initform nil :accessor console-remote-p
              :documentation "Is its person on the other end of a wire? Another rule says then
 whether an image may run for them here.")
@@ -94,12 +103,15 @@ agent."
 
 ;;; The sections, as a subscription ------------------------------------------------------
 
-(defun tell-changed (console)
+(defun tell-changed (console &optional draft)
   "Send the run one :CHANGED for all the changes until the next projection begins. Called
-inside a write, with the board's lock held, so it only sends."
+inside a write, with the board's lock held, so it only sends. DRAFT is the number of the draft
+that was written in."
   (let ((run (console-run console)))
     (when (and run (ui:ui-run-live-p run)
                (bt2:with-lock-held ((console-lock console))
+                 (when draft
+                   (pushnew draft (console-changed-drafts console)))
                  (unless (console-changed-p console)
                    (setf (console-changed-p console) t))))
       (ui:ui-send '(:changed) run))))
@@ -120,19 +132,21 @@ there, shows what it has."
   (let ((board (space:space-board (console-space console))))
     (when board
       (bb:remove-section-write-interceptor board console)))
+  (forget-drafts console)
   (close-lisp console)
   console)
 
 (defparameter *feed-length* 500 "A console remembers so many things that happened.")
 
 (defun project (console detail)
-  (bt2:with-lock-held ((console-lock console))
-    (setf (console-changed-p console) nil))
-  (let* ((space (console-space console))
+  (let* ((changed-drafts (bt2:with-lock-held ((console-lock console))
+                           (setf (console-changed-p console) nil)
+                           (shiftf (console-changed-drafts console) '())))
+         (space (console-space console))
          (member (console-member console))
          ;; the board first: reading it waits for an update that is under way, and the
          ;; journal has that update by then
-         (snapshot (project-space space member detail)))
+         (snapshot (project-space space member detail console changed-drafts)))
     ;; one projection at a time reads on from where the last one stopped. Not under
     ;; CONSOLE-LOCK: a write waits for that one (TELL-CHANGED), and this waits for writes
     (bt2:with-lock-held ((console-feed-lock console))
@@ -210,14 +224,21 @@ to; else who the event comes from."
 
 ;;; Doing ----------------------------------------------------------------------------------
 
-(defun deed (action resource)
+(defun deed (action resource &optional arguments)
   "What ACTION on RESOURCE is called, after `to`."
   (let ((expert (and (uiop:string-prefix-p "space/learned/" resource)
-                     (subseq resource (length "space/learned/")))))
+                     (subseq resource (length "space/learned/"))))
+        (draft (name-after resource "space/draft/")))
     (cond (expert (format nil "~:[decide about~;~:*~a~] suggestions for ~a"
                           (cdr (assoc action '(("propose" . "make") ("trial" . "try"))
                                       :test #'equal))
                           expert))
+          ((and draft (equal action "accept"))
+           (format nil (cond ((getf arguments :return) "ask for changes of draft ~d")
+                             ((getf arguments :reject) "turn draft ~d down")
+                             (t "accept draft ~d"))
+                   draft))
+          (draft (format nil "~a ~:[~;in ~]draft ~d" action (equal action "work") draft))
           ((equal action "write") (format nil "change ~a" resource))
           ((equal action "start-image")
            (if (equal resource "repl/remote")
@@ -232,17 +253,19 @@ to; else who the event comes from."
          (name (if (stringp member) member (space:member-name member)))
          (action (string-downcase (space:space-forbidden-action condition)))
          (resource (section-name (space:space-forbidden-resource condition)))
-         (deed (deed action resource)))
+         (arguments (space:space-forbidden-arguments condition))
+         (deed (deed action resource (and (plist-p arguments) arguments)))
+         (rule (let ((decision (space:space-forbidden-decision condition)))
+                 (and decision (policy:decision-rule decision)))))
     (if (typep condition 'space:space-approval-denied)
         (format nil "~a asked to ~a, and was not allowed to." name deed)
-        (let ((others (loop for other in (space:space-members space)
-                            for decision = (space:space-request
-                                            space other action resource
-                                            :arguments (space:space-forbidden-arguments condition))
-                            when (eq :permit (policy:decision-effect decision))
-                              collect (space:member-name other))))
-          (format nil "~a may not ~a. ~:[Nobody may.~;~:*~{~a~} may.~]"
-                  name deed (and-parts others))))))
+        (format nil "~a may not ~a.~@[ ~a~] ~:[Nobody may.~;~:*~{~a~} may.~]"
+                name deed
+                (cdr (assoc (and rule (policy:policy-rule-id rule))
+                            '(("another-accepts-a-draft" . "They opened it or wrote in it.")
+                              ("accepts-what-it-reads" . "It changes something they may not read."))
+                            :test #'equal))
+                (and-parts (others-who-may space action resource arguments))))))
 
 (defun act (console model doing function &key done failing)
   "Call FUNCTION off the UI thread: it may wait for a person's answer. DOING is said
@@ -269,7 +292,12 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
                                                      (lambda ()
                                                        (when turn (require-unchanged space turn))
                                                        (funcall function)))))
-                                         (if (stringp value) value done))
+                                         (if (or (stringp value)
+                                                 ;; it says itself what came of it
+                                                 (and (consp value)
+                                                      (member (first value) '(:refused :conflict))))
+                                             value
+                                             done))
                                      (proposal-changed (condition)
                                        (list :changed (proposal-changed-names condition)))
                                      (space:section-stale (condition)
@@ -284,6 +312,9 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
                                                      (space:section-check-failed-member condition)
                                                      (section-name (space:section-check-failed-key condition))
                                                      (space:section-check-failed-checker condition))
+                                             (princ-to-string condition)))
+                                     (space:draft-error (condition)
+                                       (list :refused (draft-trouble condition)
                                              (princ-to-string condition))))))
                              (if (consp result)
                                  (note (first result) (princ-to-string (second result)))
@@ -362,6 +393,15 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
 
 ;;; Objects that fill arguments ------------------------------------------------------------
 
+(defparameter *draft-commands*
+  '(show-draft compare-drafts show-drafted write-drafted accept-draft reject-draft return-draft
+    refresh-draft))
+
+(defun run-command (console model invocation)
+  "MODEL is a copy already."
+  (apply (if (member (first invocation) *draft-commands*) #'do-draft #'do-command)
+         console model invocation))
+
 (defun next-presented (invocation)
   "The argument of INVOCATION that the next click fills, or NIL, and whether another click
 is needed after it."
@@ -403,11 +443,16 @@ message DEFAULT."
          model)
         (:done
          (destructuring-bind (result) arguments
-           (if (and (consp result) (eq :refused (first result)))
-               (setf (model-notice model) (second result)
-                     (model-notice-exact model) (third result))
-               (setf (model-notice model) (or result "")
-                     (model-notice-exact model) nil)))
+           (cond ((and (consp result) (eq :refused (first result)))
+                  (setf (model-notice model) (second result)
+                        (model-notice-exact model) (third result)))
+                 ((and (consp result) (eq :conflict (first result)))
+                  (setf (model-notice model) (second result)
+                        (model-notice-exact model) nil
+                        (model-conflict model) (third result)))
+                 (t
+                  (setf (model-notice model) (or result "")
+                        (model-notice-exact model) nil))))
          (refresh console model))
         (:failed
          (setf (model-notice model) (format nil "~a: ~a" (first arguments) (second arguments))
@@ -444,6 +489,19 @@ message DEFAULT."
                         (let ((expect (filled-expectations entry filled)))
                           (list* command :entry item :reason (or (getf filled :reason) "")
                                  (and expect (list :expect expect))))))))))))
+        (:filled-drafted
+         (destructuring-bind (draft item filled) arguments
+           (let* ((drafted (and (model-snapshot model) (snapshot-drafted (model-snapshot model))))
+                  (entry (getf drafted :entry)))
+             (cond ((and entry (eql draft (getf drafted :id)) (equal item (entry-name entry)))
+                    (ui:ui-update console model
+                                  (list 'write-drafted :draft draft :entry item
+                                                       :value (filled-value entry filled))))
+                   (t
+                    (setf (model-form model) nil
+                          (model-notice model)
+                          (format nil "~a is not there for you to read any more." item))
+                    model)))))
         (:view (values model (ui:effect (lambda () (presence ui:*ui*)))))
         (:here
          (setf (model-here model) (first arguments))
@@ -460,4 +518,4 @@ message DEFAULT."
         (t
          (setf (model-picking model) nil
                (model-form model) nil)
-         (apply #'do-command console model name arguments))))))
+         (run-command console model message))))))

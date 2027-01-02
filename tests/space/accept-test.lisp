@@ -385,6 +385,25 @@ DRAFT, number ID."
           (space:close-space draft)
           (ok (space:accept-draft s "owner" id :seen seen)))))))
 
+(deftest what-the-space-was-when-it-was-looked-at
+  (flet ((try (s id shown)
+           (space:accept-draft s "owner" id :seen (getf shown :seen)
+                                            :space-seen (getf shown :space-seen))))
+    (testing "a task more in the space: it would be joined, and is not what was shown"
+      (with-accepting (s draft id)
+        (space:space-write draft "claude-win" :collab/tasks '("c"))
+        (let ((shown (space:draft-changes s "owner" id)))
+          (space:space-write s "owner" :collab/tasks '("d"))
+          (settle s)
+          (ok (refused 'space:draft-changed s (lambda () (try s id shown)))))
+        (ok (equal '("collab/tasks") (try s id (space:draft-changes s "owner" id))))))
+    (testing "what has nothing to do with it does not count"
+      (with-accepting (s draft id)
+        (space:space-write draft "claude-win" :collab/tasks '("c"))
+        (let ((shown (space:draft-changes s "owner" id)))
+          (space:space-write s "owner" :plan "another")
+          (ok (equal '("collab/tasks") (try s id shown))))))))
+
 (deftest a-write-while-the-checkers-run-is-not-accepted
   (with-accepting (s draft id)
     (space:space-write draft "claude-win" :s5f/note "short")

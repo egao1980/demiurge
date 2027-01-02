@@ -34,10 +34,17 @@ never for a new proposal. STATE: :THINKING; :ANSWERED; :WAITING, for the person 
              (format stream "~{~a~^, ~} changed since it was shown."
                      (proposal-changed-names condition)))))
 
+(defun version-now (space name)
+  "The version of the section NAME of SPACE, or of (DRAFT NAME), one in a draft of it."
+  (if (consp name)
+      (handler-case (space:section-version (space:draft-space space (first name)) (second name))
+        (space:draft-error () nil))
+      (space:section-version space name)))
+
 (defun require-unchanged (space turn)
   "PROPOSAL-CHANGED unless what the command of TURN names is as the person saw it."
   (let ((changed (loop for (name version) in (turn-basis turn)
-                       unless (eql version (space:section-version space name))
+                       unless (eql version (version-now space name))
                          collect name)))
     (when changed
       (error 'proposal-changed :names changed))))

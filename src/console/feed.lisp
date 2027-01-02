@@ -35,6 +35,13 @@ event and its place in the changes read with it), its time or NIL, and the sente
   (let ((author (getf metadata :author))
         (from (source-parts space member metadata))
         (says (says value name space)))
+    (when (getf metadata :draft)
+      (let ((each (find name (getf metadata :each) :key (lambda (part) (getf part :entry))
+                                                   :test #'equal)))
+        (return-from item-happening
+          (make-line 0 (item name) " changed" says
+                     (format nil " (~{~a~} wrote it in a draft, ~a accepted it)"
+                             (and-parts (getf each :written-by)) author)))))
     (ecase (getf metadata :origin)
       (:entered (make-line 0 author " wrote " (item name) from says))
       (:computed (make-line 0 author " worked out " (item name) from says))
@@ -66,6 +73,21 @@ event and its place in the changes read with it), its time or NIL, and the sente
         (:rejected (make-line 0 decided-by " turned " it (format nil " down~@[: ~a~]" note)))
         (:retired (make-line 0 decided-by " withdrew " it (format nil "~@[: ~a~]" note)))))))
 
+(defun draft-happening (id value)
+  "What VALUE, the record of the draft ID, tells; NIL for VALUE: the draft went undecided."
+  (destructuring-bind (&key state title by note asked-for decided-by reason &allow-other-keys) value
+    (let ((it (draft-part id))
+          (asked (first (last asked-for))))
+      (ecase state
+        (:open (if asked
+                   (make-line 0 (getf asked :by) " asked for changes of " it
+                              (format nil ": ~a" (getf asked :text)))
+                   (make-line 0 by " opened " it (format nil ": ~a" title))))
+        (:ready (make-line 0 by " says that " it (format nil " is ready: ~a" note)))
+        (:accepted (make-line 0 decided-by " accepted " it (format nil ": ~a" title)))
+        (:rejected (make-line 0 decided-by " turned " it (format nil " down: ~a" reason)))
+        ((nil) (make-line 0 (format nil "Draft ~d was thrown away." id)))))))
+
 (defun correction-happening (value)
   "The newest case of the corrections VALUE."
   (let ((case (first (last value))))
@@ -84,6 +106,8 @@ may not read and the bookkeeping of the space are not told."
         (metadata (getf change :metadata)))
     (cond ((not (readable-p space member name)) nil)
           ((name-after name "approval/") (and (plist-p value) (approval-happening value)))
+          ((name-after name "space/draft/")
+           (draft-happening (name-after name "space/draft/") (and (plist-p value) value)))
           ((eq :remove (getf change :kind))
            (and (not (instance-section-p name)) (make-line 0 (item name) " was taken off.")))
           ((name-after name "space/lesson/") (and (plist-p value) (lesson-happening value)))

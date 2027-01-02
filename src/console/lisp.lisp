@@ -28,9 +28,11 @@ however little, can read all of it (egao1980/ui-protocol), and so can another me
                        (equal (console-member console) (principal-member console principal))))
                 (model-here model))))
 
-(defun gate-words (space member action resource)
+(defun gate-words (space member action resource &optional arguments)
   "Why the gate does not let MEMBER do ACTION on RESOURCE, in words and in the policy's."
-  (handler-case (progn (space:require-space-permission space member action resource) nil)
+  (handler-case (progn (space:require-space-permission space member action resource
+                                                       :arguments arguments)
+                  nil)
     (space:space-forbidden (condition)
       (values (refusal-text space condition) (princ-to-string condition)))))
 
@@ -481,7 +483,8 @@ steps into the value of the entry ID."
 ;;; Objects in what an image prints
 
 (defparameter *object-kinds*
-  '(("item" . :item) ("helper" . :helper) ("request" . :request) ("suggestion" . :lesson))
+  '(("item" . :item) ("helper" . :helper) ("request" . :request) ("suggestion" . :lesson)
+    ("draft" . :draft))
   "What DEMIURGE/CLIENT prints an object as, and the part of a line it is on the screen.")
 
 (defun object-part (snapshot kind name)
@@ -493,8 +496,9 @@ steps into the value of the entry ID."
              (:helper (find name (snapshot-experts snapshot) :test #'equal
                                                              :key #'space:expert-entry-name))
              (:request (and number (with-id (snapshot-approvals snapshot))))
-             (:lesson (and number (with-id (snapshot-lessons snapshot)))))
-           (list kind (if (member kind '(:request :lesson)) number name))))))
+             (:lesson (and number (with-id (snapshot-lessons snapshot))))
+             (:draft (and number (find number (snapshot-drafts snapshot) :key #'draft-row-id))))
+           (list kind (if (member kind '(:request :lesson :draft)) number name))))))
 
 (defun object-parts (snapshot text)
   "TEXT as the parts of a line: where it has #<item report> and the person sees such an item,

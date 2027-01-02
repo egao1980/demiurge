@@ -410,6 +410,7 @@
                (:file "screen")
                (:file "lisp")
                (:file "lessons")
+               (:file "drafts")
                (:file "assistant")
                (:file "run")))
 
@@ -774,7 +775,8 @@
                (:file "people-test")
                (:file "wire-test")
                (:file "lisp-test")
-               (:file "assistant-test"))
+               (:file "assistant-test")
+               (:file "draft-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
