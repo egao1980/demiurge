@@ -97,30 +97,41 @@ asked in it, and who accepts it is."
 
 (defun %note-intended (space member tool arguments)
   "The call of TOOL of SPACE was refused because this is a draft: keep it for who accepts.
-One that the space forbids outside of a draft too was never going to run."
+One that the space forbids outside of a draft too was never going to run. One an expert
+makes for what the draft did not change has :AS-IN-SPACE, the hash of its arguments, or T
+when they have none (%CALLS-NOT-MADE)."
   (let* ((draft (%draft-at-work space))
-         (board (%space-board draft)))
+         (board (%space-board draft))
+         (name (%member-name member)))
     (when (and board
                (not (eq :forbid (policy-protocol:decision-effect
                                  (%plain-request (or (draft-parent space) space)
                                                  member "call" tool)))))
-      (let ((arguments (handler-case
-                           (%arrays-for-journal (task-protocol:canonicalize-value arguments))
-                         (task-protocol:task-serialization-error ()
-                           (%arguments-text arguments)))))
-        (%as-instance (draft)
-          (blackboard-protocol:update-sections
-           board
-           (lambda (sections)
-             (let ((calls (blackboard-protocol:read-section sections *intended-key*)))
-               (blackboard-protocol:write-section
-                sections *intended-key*
-                (append calls
-                        (list (list :id (1+ (length calls))
-                                    :tool tool
-                                    :by (%member-name member)
-                                    :arguments arguments
-                                    :at (get-universal-time)))))))))))))
+      (multiple-value-bind (arguments hash)
+          (handler-case
+              (let ((canonical (task-protocol:canonicalize-value arguments)))
+                (values (%arrays-for-journal canonical) (%value-hash canonical)))
+            (task-protocol:task-serialization-error ()
+              (values (%arguments-text arguments) t)))
+        (let ((inputs (and (or (eq space draft) (eq space (draft-parent draft)))
+                           (%expert-inputs draft name))))
+          (%as-instance (draft)
+            (blackboard-protocol:update-sections
+             board
+             (lambda (sections)
+               (let ((calls (blackboard-protocol:read-section sections *intended-key*)))
+                 (blackboard-protocol:write-section
+                  sections *intended-key*
+                  (append calls
+                          (list (append
+                                 (list :id (1+ (length calls))
+                                       :tool tool
+                                       :by name
+                                       :arguments arguments
+                                       :at (get-universal-time))
+                                 (and inputs
+                                      (%as-in-base-p draft sections inputs)
+                                      (list :as-in-space hash)))))))))))))))
 
 ;;; The records
 

@@ -18,7 +18,7 @@ cl-repo ros run --load demos/drafts/run.lisp --quit
 [demo-output.txt](demo-output.txt) is a captured run, and every run prints the same. A line
 with a member and a JSON object is a call, the `=>` line under it its answer, without its
 times. The space directory is copied to a temporary directory first. What is shown is
-described in [docs/DRAFTS.md](../../docs/DRAFTS.md), sections 15 to 17.
+described in [docs/DRAFTS.md](../../docs/DRAFTS.md), sections 15 to 17 and 20.
 
 What to look for:
 
@@ -31,6 +31,8 @@ What to look for:
 4. Another agent accepts. Both sections change in one event. The intended call is not run:
    the expert of the space makes its own.
 5. The other draft is behind: both changed `plan`. A refresh asks which value holds.
+   It brings the note of draft 1 along, and the announcer looks at it: its call is refused, and is
+   not under `intended`, because the space has made it and draft 2 never changed the note.
 6. Sent back with a question, then turned down with a reason. The plan is as before.
 7. The failure path in Lisp: `draft-behind`, its restart `refresh-draft`, and in it
    `draft-conflict` with `use-draft`. Then it is looked at again and accepted.

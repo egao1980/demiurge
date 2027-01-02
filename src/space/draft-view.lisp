@@ -329,6 +329,54 @@ may be taken there, and the layer of the draft refuses."
                                  changes)
                        '(("unreadable-changes")))))))))
 
+;;; Which of its calls come from the draft? An expert looks at what the draft started from
+;;; too, and makes the calls that it makes in the space.
+
+(defun %expert-inputs (draft name)
+  "What makes the expert NAME of DRAFT run, and what it has learned: a list of (SECTION .
+INPUTS), INPUTS the same of the expert that derives SECTION. NIL when NAME is no expert, or
+when it is not known. Not to be called in an update of the board."
+  (let ((expert (find name (space-experts draft) :key #'expert-entry-name :test #'string=))
+        (watched (loop for (id . owner) in (%space-watcher-owners draft)
+                       when (string= owner name)
+                         collect (let ((watcher (blackboard-protocol:get-watcher
+                                                 (%space-board draft) id)))
+                                   (and watcher
+                                        (blackboard-protocol:watcher-requires watcher))))))
+    ;; at an impasse it is given the impasse too
+    (when (and expert watched (notany #'null watched) (not (expert-entry-on-impasse expert)))
+      (cons (list (%learned-name name))
+            (loop for section in (remove-duplicates (mapcar #'%lower (reduce #'append watched))
+                                                    :test #'string=)
+                  for by = (section-derived-by draft section)
+                  collect (cons section (and by (%expert-inputs draft by))))))))
+
+(defun %as-in-base-p (draft sections inputs)
+  "Did nothing that was changed in DRAFT lead to INPUTS (%EXPERT-INPUTS)? Each of them is as
+in what the draft started from, or is derived from such. SECTIONS is an update of its board."
+  (let ((changed (mapcar #'drafted-name (%draft-difference draft sections (%work-in draft)))))
+    (labels ((as-in-base-p (inputs)
+               (loop for (name . origins) in inputs
+                     always (and (%copied-p draft name)
+                                 (or (not (member name changed :test #'string=))
+                                     ;; the space may not have derived it yet
+                                     (and origins (as-in-base-p origins)))))))
+      (as-in-base-p inputs))))
+
+(defun %calls-not-made (space calls)
+  "The intended CALLS of a draft of SPACE without those that are no news: the expert was given
+what it was given in SPACE, and the record of SPACE has the same call of the same expert,
+which did not fail. Any other one stays: it may come from the draft."
+  (let ((made (and (some (lambda (call) (stringp (getf call :as-in-space))) calls)
+                   (remove-if #'tool-call-error (space-tool-calls space)))))
+    (remove-if (lambda (call)
+                 (find-if (lambda (one)
+                            (and (equal (getf call :as-in-space) (%tool-call-arguments-hash one))
+                                 (string= (getf call :tool) (tool-call-tool one))
+                                 (string= (getf call :by) (tool-call-author one))))
+                          made))
+               calls)))
+
 ;;; What a member is shown
 
 (defun %shown-change (entry)
@@ -348,6 +396,9 @@ space/intended in SPACE."
     (loop for call in calls
           for (arguments . shown) = (let ((shown (copy-list call)))
                                       (remf shown :arguments)
+                                      ;; it has a hash of the arguments
+                                      (when (remf shown :as-in-space)
+                                        (setf shown (append shown (list :as-in-space t))))
                                       (cons (getf call :arguments) shown))
           collect (if (or all-p (string= (%member-name member) (getf call :by)))
                       (append shown (list :arguments (%arrays-from-journal arguments)))
@@ -376,7 +427,9 @@ opened it or needs the action read on space/draft/<n>.
   :BEHIND    those because of which it cannot be accepted before REFRESH-DRAFT
   :HIDDEN-BEHIND  how many more there are that MEMBER may not read
   :INTENDED  the calls that did not run: :ID, :TOOL, :BY, :AT, and :ARGUMENTS when MEMBER
-             made the call or may read space/intended
+             made the call or may read space/intended. :AS-IN-SPACE is true when nothing
+             that the draft changed led an expert to it. One of those that SPACE has made
+             is left out
   :LESSONS   the numbers of the lessons that are in force in the draft and not in SPACE: what
              :FOLLOWS shows may come out otherwise there
   :COST      what the models used in it: :TURNS, the tokens of their :INPUT and :OUTPUT, and
@@ -413,7 +466,8 @@ opened it or needs the action read on space/draft/<n>.
                   :moved (remove-if-not #'readable-p moved)
                   :behind (remove-if-not #'readable-p behind)
                   :hidden-behind (count-if-not #'readable-p behind)
-                  :intended (%shown-intended draft member (view-calls view))
+                  :intended (%shown-intended draft member
+                                             (%calls-not-made space (view-calls view)))
                   :experts (getf record :experts)
                   :lessons (sort (loop for (nil . lessons) in (view-lessons view)
                                        append (mapcar (lambda (lesson) (getf lesson :id))

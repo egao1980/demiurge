@@ -176,7 +176,9 @@
     (owner "op" "draft" "do" "accept" "draft" 2 "seen" seen))
   (codex "op" "draft" "do" "refresh" "draft" 2)
   (codex "op" "draft" "do" "refresh" "draft" 2
-         "choices" (mcp:json-object "plan" (mcp:json-object "value" "(\"linux\" \"windows\")"))))
+         "choices" (mcp:json-object "plan" (mcp:json-object "value" "(\"linux\" \"windows\")")))
+  (say "The announcer looked at the note of the space here too, and its call was refused. It is not")
+  (say "under intended: draft 2 did not change the note, and the space has made the call."))
 
 (defun turned-down ()
   (heading 6 "Sent back, and turned down")

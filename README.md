@@ -218,7 +218,7 @@ A member can work in a **draft** of a space: a space of its own with the same se
 members and rules, in which its experts of the kinds `function`, `rules`, `constraints`
 and `optimize` run. Nothing in it changes the space, and no tool runs there that has an
 effect or does not say that it has none. `space:draft-changes` is the difference, with the
-calls that did not run. Somebody else, or a person, accepts what they saw of it, as one
+calls that did not run, without those the space has already made. Somebody else, or a person, accepts what they saw of it, as one
 update, or turns it down with a reason. When the space moved meanwhile it is refused, and
 `space:refresh-draft` brings it up to date, and `space:return-draft` sends it back with a
 sentence on what should be different. An expert that asks a model runs in a draft only when

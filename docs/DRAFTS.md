@@ -1,6 +1,6 @@
 # Drafts: a sandboxed copy of a space, accepted as one update
 
-**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, the tool `space` (#163, 0.40.0) and the console (#164, 0.43.0), section 9, and agent experts, lessons and cases (#165, 0.42.0), sections 5, 6 and 10; what came out otherwise is in sections 15 to 19. Part of [SPACES.md](SPACES.md).
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, the tool `space` (#163, 0.40.0) and the console (#164, 0.43.0), section 9, and agent experts, lessons and cases (#165, 0.42.0), sections 5, 6 and 10; what came out otherwise is in sections 15 to 20. Part of [SPACES.md](SPACES.md).
 
 A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
 
@@ -150,7 +150,7 @@ In the space's own, what its owner decides:
 - `without-effects` holds when the tool declares `:pure` or only `:reads`. The gate does not know the effects today (`%tool-facts` has only `tool` and `granted`), so `space-call-tool` has to pass them.
 - **Nothing declared is an effect.** That leaves out the tools of an MCP peer, skills and asynchronous tools, which declare none (`%offered-tools`).
 - `:network` is refused even for a read: what is asked for leaves the machine.
-- **The intended call**, with its tool, arguments and author, is a row in the draft's `space/intended`, and is shown with the difference. It gets no invented result. **Accepting does not run it.** Whoever wants it makes the call, at the gate, like any other. The draft was accepted for what it changes on the board.
+- **The intended call**, with its tool, arguments and author, is a row in the draft's `space/intended`, and is shown with the difference. It gets no invented result. **Accepting does not run it.** Whoever wants it makes the call, at the gate, like any other. The draft was accepted for what it changes on the board. A call that an expert makes for what the draft started from, and that the space has made, is not among them (section 20).
 
 `demiurge/improve` has a second way to say that an operation has effects: a list of names and tags (`*side-effecting-operations*`, `src/improve/sandbox.lisp`). Drafts use the declared effects.
 
@@ -712,3 +712,39 @@ not name or that is not the one the draft is in. The person presses Accept thems
 
 **Not here**: opening a draft, saying that it is ready and throwing it away from the console. A
 person does that in Lisp or over the tool `space`.
+
+---
+
+## 20. Which calls come from the draft (#203, 0.43.1)
+
+`%note-intended` in `src/space/drafts.lisp`, `%as-in-base-p` and `%calls-not-made` in
+`draft-view.lisp`. Tests: `tests/space/draft-intended-test.lisp`.
+
+An expert looks at what a draft starts from, when it is opened and after a refresh, and makes the
+calls that it made in the space. They were told as intended, as if the draft wanted them and they
+had not happened. Each is refused and noted in `space/intended` as before. What is told has changed:
+
+| The expert was given | The space has made the same call | `:intended` of `draft-changes` and of the record |
+|---|---|---|
+| something the draft changed | either way | the call |
+| only what is as the draft started from | yes | left out |
+| only what is as the draft started from | no, or it failed | the call, with `:as-in-space t` |
+
+- **Left out only when both hold.** The same call alone is not enough: when one of two inputs was
+  changed, accepting the draft makes the call once more. The same inputs alone are not enough
+  either: another call for them comes from something the expert does not declare. Such a call, and
+  one the space has still to make, is marked and not hidden.
+- **Left out and not marked**, because there is nothing to decide about it, and every reader of
+  `:intended` says that the call has not happened. Who may read `space/intended` finds all of them
+  there.
+- What an expert was given is what its watchers wait for, a handoff too, and what it has learned. A
+  derived section counts as unchanged when its value is the same, or when nothing that it is made
+  from was changed: the space may not have derived it yet.
+- The same call has the same expert, tool and arguments, in the recorded calls of the space
+  ([S5g](SPACE-S5G.md)). That is looked up when the draft is shown, so a call the space makes later
+  is left out from then on, and once more when the draft is decided.
+- A call somebody makes by hand is always intended, and so is one of an expert that works at an
+  impasse. A call at the gate that the space does not record, as of a tool of a peer, can only be
+  marked.
+- `:seen` counts a call that is left out, as before: something happened in the draft.
+- What was intended stays so when the value is put back later, as before.

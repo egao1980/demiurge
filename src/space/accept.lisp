@@ -74,9 +74,9 @@ cost is kept here: its journal goes."
                 :cost (call-with-held-draft space (getf record :id) #'%cost))
           more))
 
-(defun %drafted-record (id view &optional (more (constantly '())))
-  "What the draft ID changed, for space/drafted/<n>: the names, who wrote each and from what;
-MORE gives what is to be kept besides of a DRAFTED."
+(defun %drafted-record (space id view &optional (more (constantly '())))
+  "What the draft ID of SPACE changed, for space/drafted/<n>: the names, who wrote each and from
+what; MORE gives what is to be kept besides of a DRAFTED."
   (list :id id
         :each (loop for change in (view-changes view)
                     collect (append (list :entry (drafted-name change)
@@ -87,7 +87,7 @@ MORE gives what is to be kept besides of a DRAFTED."
                                                          (getf (drafted-grounds change) :support))
                                                  :key #'first :test #'string= :from-end t))
                                     (funcall more change)))
-        :intended (view-calls view)))
+        :intended (%calls-not-made space (view-calls view))))
 
 (defun %end-draft (space id)
   "The draft ID of SPACE is decided and written down: it goes. What cannot be removed now is
@@ -191,7 +191,7 @@ event. Returns true when it is done, NIL when a section of VERSIONS changed sinc
                              (%acceptance-grounds id view merged verdicts)
                              (%draft-record-writer
                               space id (%decided-record space record :accepted member view)
-                              (%drafted-record id view)))
+                              (%drafted-record space id view)))
         (%end-draft space id)
         t))))
 
@@ -336,7 +336,7 @@ learn from it, it is one of LEARNING-CASES. Returns the record, as DRAFT-RECORD 
                         space id
                         (lambda (draft)
                           (%drafted-record
-                           id view
+                           space id view
                            (lambda (change)
                              (let ((value (drafted-value change)))
                                (cond ((eq :remove (drafted-kind change)) '())
@@ -478,6 +478,7 @@ true when it is done, NIL when the space or the draft is not as it was looked at
                                  when (member (getf lesson :state) '(:proposed :passed :failed))
                                    collect (getf lesson :id)))
                   (learned '())
+                  (done nil)
                   (*grounds*
                     (list t :each
                           (append
@@ -487,42 +488,48 @@ true when it is done, NIL when the space or the draft is not as it was looked at
                                     (remf metadata :answers)
                                  collect (list* :entry (drafted-name entry) metadata))
                            (%given-answers fresh)))))
-             (%as-instance (draft)
-               (blackboard-protocol:update-sections
-                (%space-board draft)
-                (lambda (sections)
-                  (dolist (name (union (mapcar #'first base) (mapcar #'first fresh)
-                                       :test #'string=))
-                    (let ((key (%section-keyword name))
-                          (was (assoc name base :test #'string=))
-                          (now (assoc name fresh :test #'string=)))
-                      (unless (or (member name kept :test #'string=)
-                                  (learned-p name)
-                                  ;; its experts derive it, from what the draft has
-                                  (section-derived-by space name)
-                                  (and was now (eql (third was) (third now))
-                                       (not (member name dropped :test #'string=))))
-                        (if now
-                            (blackboard-protocol:write-section sections key (second now))
-                            (blackboard-protocol:remove-section sections key)))))
-                  (setf learned (%refresh-lessons draft sections fresh waiting))
-                  (loop for (entry . value) in joined
-                        do (blackboard-protocol:write-section
-                            sections (%section-keyword (drafted-name entry)) value))
-                  (blackboard-protocol:write-section
-                   sections *base-key*
-                   (%base-section
-                    (references fresh)
-                    (loop for (name value) in fresh
-                          when (and (or (member name kept :test #'string=)
-                                        (learned-p name)
-                                        (section-derived-by space name))
-                                    (not (%same-value-p
-                                          value
-                                          (blackboard-protocol:read-section
-                                           sections (%section-keyword name)))))
-                            collect (list name value)))))))
-             (setf (%draft-base draft) fresh)
+             (unwind-protect
+                  (progn
+                    (%as-instance (draft)
+                      (blackboard-protocol:update-sections
+                       (%space-board draft)
+                       (lambda (sections)
+                         (dolist (name (union (mapcar #'first base) (mapcar #'first fresh)
+                                              :test #'string=))
+                           (let ((key (%section-keyword name))
+                                 (was (assoc name base :test #'string=))
+                                 (now (assoc name fresh :test #'string=)))
+                             (unless (or (member name kept :test #'string=)
+                                         (learned-p name)
+                                         ;; its experts derive it, from what the draft has
+                                         (section-derived-by space name)
+                                         (and was now (eql (third was) (third now))
+                                              (not (member name dropped :test #'string=))))
+                               (if now
+                                   (blackboard-protocol:write-section sections key (second now))
+                                   (blackboard-protocol:remove-section sections key)))))
+                         (setf learned (%refresh-lessons draft sections fresh waiting))
+                         (loop for (entry . value) in joined
+                               do (blackboard-protocol:write-section
+                                   sections (%section-keyword (drafted-name entry)) value))
+                         (blackboard-protocol:write-section
+                          sections *base-key*
+                          (%base-section
+                           (references fresh)
+                           (loop for (name value) in fresh
+                                 when (and (or (member name kept :test #'string=)
+                                               (learned-p name)
+                                               (section-derived-by space name))
+                                           (not (%same-value-p
+                                                 value
+                                                 (blackboard-protocol:read-section
+                                                  sections (%section-keyword name)))))
+                                   collect (list name value))))
+                         ;; with the update: an expert that sees the one sees the other
+                         (setf (%draft-base draft) fresh))))
+                    (setf done t))
+                  (unless done
+                    (setf (%draft-base draft) base)))
              (dolist (expert (space-experts space))
                (when (member (%learned-name (expert-entry-name expert)) learned
                              :test #'string=)
