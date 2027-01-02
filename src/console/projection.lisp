@@ -10,6 +10,8 @@
   value present
   ;; see SPACE:ENTRY-JUSTIFICATION
   origin author level assumption
+  ;; who wrote it in the draft it came from, which AUTHOR accepted; or NIL
+  written-by
   ;; it rests on something that changed since
   stale
   ;; the expert that keeps it, or NIL
@@ -26,6 +28,10 @@
   scheduled errors
   ;; those of DEMIURGE/SPACE:SPACE-LESSONS the member may read, and does the space take any
   lessons takes-lessons
+  ;; the open drafts the member may see, DRAFT-ROWs, and does the space take any; of those
+  ;; that are on the right, (id . what DRAFT-VIEW says); and the item of a draft that is
+  ;; (DRAFTED-ITEM)
+  drafts takes-drafts draft-views drafted
   ;; what waits for the member (NEED), the actions offered on each item (name . actions),
   ;; and why they are offered on the item that is shown, strings (ATTEND)
   needs offers offer-notes
@@ -71,6 +77,7 @@ is told is an item like any other."
          (section (space:find-section space name)))
     (make-entry :name name :value value :present (and why t)
                 :origin (getf why :origin) :author (getf why :author)
+                :written-by (and (getf why :draft) (getf why :written-by))
                 :assumption (getf why :assumption)
                 :level (and section (space:section-level section))
                 :stale (and (member name stale :test #'string=) t)
@@ -90,9 +97,11 @@ is told is an item like any other."
                            :test #'equal))
                  (space:space-experts space)))
 
-(defun project-space (space member detail)
+(defun project-space (space member detail &optional console changed)
   "The SNAPSHOT of SPACE for MEMBER, without what happened (PROJECT adds it). DETAIL is NIL
-or what to explain: (:show name), (:how name), (:why name), (:ran expert) or (:lesson id)."
+or what to explain: (:show name), (:how name), (:why name), (:ran expert), (:lesson id),
+(:draft id), (:drafts (id id)) or (:drafted (id name)). CONSOLE and CHANGED are for
+DRAFT-ROWS."
   (let* ((board (space:space-board space))
          (manifest (space:space-read space member :space/manifest))
          (names (remove-if-not
@@ -111,9 +120,10 @@ or what to explain: (:show name), (:how name), (:why name), (:ran expert) or (:l
             (approvals (space:space-approvals space member))
             (impasses (remove-if-not #'about-readable-p (space:space-impasses space :state :open)))
             (proposals (remove-if-not #'about-readable-p (space:space-proposals space)))
-            (lessons (remove-if-not #'about-readable-p (space:space-lessons space))))
+            (lessons (remove-if-not #'about-readable-p (space:space-lessons space)))
+            (drafts (draft-rows space member console changed)))
         (multiple-value-bind (needs offers offer-notes)
-            (attend space member entries approvals impasses lessons proposals
+            (attend space member entries approvals impasses lessons proposals drafts
                     (and (eq :show (first detail)) (second detail)))
           (make-snapshot
            :name (space:space-name space)
@@ -129,6 +139,15 @@ or what to explain: (:show name), (:how name), (:why name), (:ran expert) or (:l
            :proposals proposals
            :lessons lessons
            :takes-lessons (and (member "space/lesson" names :test #'string=) t)
+           :drafts drafts
+           :takes-drafts (and (space:find-section space "space/draft") t)
+           :draft-views (loop for id in (case (first detail)
+                                          (:draft (rest detail))
+                                          (:drafts (second detail)))
+                              collect (cons id (draft-view space member id)))
+           :drafted (and (eq :drafted (first detail))
+                         (destructuring-bind (id name) (second detail)
+                           (drafted-item space member id name)))
            :needs needs :offers offers :offer-notes offer-notes
            :choice (and (readable-p space member "space/control/choice") (space:why-ran space))
            :waiting (bb:agenda-size board)

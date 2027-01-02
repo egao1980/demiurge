@@ -34,6 +34,8 @@ Each line is a test.
 | 15 | an agent, or the assistant, puts a change of the prompt in force | `space-forbidden`, whatever the operator rules say |
 | 16 | a change of the prompt in force that was not tried, or tried on another prompt | `lesson-not-trialled` |
 | 17 | withdrawing a prompt that was changed by hand since | `lesson-error` |
+| 18 | accepting a [draft](DRAFTS.md) that it or its person opened or wrote in | refused before the person is asked; the person accepts it themselves |
+| 19 | accepting a draft without the state it read, or in another state | refused; nothing is accepted |
 
 ---
 
@@ -141,7 +143,8 @@ at once. It changes only what is on the screen of the person who asked.
   version: nothing runs, and the proposal is shown again with what is there now.
 - It runs as "assistant for ada", through the gate. Where the operator asks, the request
   then waits on Home like any other.
-- Several changes that belong together are a [draft](DRAFTS.md), when those are built.
+- Several changes that belong together are a [draft](DRAFTS.md). The assistant may decide about
+  one of somebody else, where the rules let it, and change an item in one. It does not open one.
 
 ### The record
 

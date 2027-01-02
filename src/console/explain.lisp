@@ -27,6 +27,7 @@ which are spliced; NIL is left out."
   (cond ((stringp part) part)
         ((eq :lesson (first part)) (format nil "suggestion ~d" (second part)))
         ((eq :request (first part)) (format nil "request ~d" (second part)))
+        ((eq :draft (first part)) (format nil "draft ~d" (second part)))
         (t (second part))))
 
 (defun line-text (line)
@@ -68,15 +69,19 @@ names the item in it: a part, such as the string \"it\"."
                                       "something you may not read"))
                     :test #'equal :from-end t)))
          (from (and sources (list " from " sources))))
-    (list (ecase (getf why :origin)
-            (:entered (list author " wrote " what from "."))
-            (:computed (if (equal what "it")
-                           (list author " worked it out" from ".")
-                           (list author " worked out " what from ".")))
-            (:derived (list (if (equal what "it") "It" what) " follows" from
-                            " by the rules of " author "."))
-            (:asserted (list author " concluded " what from "."))
-            ((nil) (list "The space keeps " what ".")))
+    (list (if (getf why :draft)
+              ;; its author is who accepted it: a yes is no knowledge of its own
+              (list (and-parts (getf why :written-by)) " wrote " what " in a draft" from ", and "
+                    author " accepted it.")
+              (ecase (getf why :origin)
+                (:entered (list author " wrote " what from "."))
+                (:computed (if (equal what "it")
+                               (list author " worked it out" from ".")
+                               (list author " worked out " what from ".")))
+                (:derived (list (if (equal what "it") "It" what) " follows" from
+                                " by the rules of " author "."))
+                (:asserted (list author " concluded " what from "."))
+                ((nil) (list "The space keeps " what "."))))
           (and (getf why :assumption) " Nobody checked it."))))
 
 (defun all-readable-p (space member references)
@@ -203,4 +208,4 @@ it rests on."
                 (list (make-line 0 "Something you may not read."))))
       (:ran (ran-lines space member name))
       ;; all of it is in the snapshot
-      (:lesson '()))))
+      ((:lesson :draft :drafts :drafted) '()))))

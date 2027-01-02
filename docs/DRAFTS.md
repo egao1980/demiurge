@@ -1,6 +1,6 @@
 # Drafts: a sandboxed copy of a space, accepted as one update
 
-**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, the tool `space` (#163, 0.40.0), section 9, and agent experts, lessons and cases (#165, 0.42.0), sections 5, 6 and 10; what came out otherwise is in sections 15 to 18. The console is not. Part of [SPACES.md](SPACES.md).
+**Status:** design, 2027-01-01. Issue [#157](https://github.com/egao1980/demiurge/issues/157), part of [#156](https://github.com/egao1980/demiurge/issues/156). Built: the draft itself (#161, 0.35.0), sections 3 to 5, accepting, turning down and refreshing (#162, 0.38.0), sections 6 and 7, the tool `space` (#163, 0.40.0) and the console (#164, 0.43.0), section 9, and agent experts, lessons and cases (#165, 0.42.0), sections 5, 6 and 10; what came out otherwise is in sections 15 to 19. Part of [SPACES.md](SPACES.md).
 
 A **draft** is a copy of a space in which a member works freely. Its experts run on it, so the consequences are seen. Nothing reaches the space until somebody else, or a person, looks at the difference and accepts it. Then it is one update through the gate.
 
@@ -311,7 +311,7 @@ Each is a queue item; the queue ranks them.
 | #161, done in 0.35.0 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
 | #162, done in 0.38.0 | accepting, turning down, refreshing; the shared commit | #160, #161 |
 | #163, done in 0.40.0 | over the tool `space`, with a [demo](../demos/drafts/README.md) | #162 |
-| #164 | in the console, with a film | #162, #127 |
+| #164, done in 0.43.0 | in the console, with a [film](../demos/console-drafts/README.md) | #162, #127 |
 | #100 | an impasse is worked in a draft | #162 |
 | #165, done in 0.42.0 | agent experts in a draft; a lesson in force in one; a draft turned down as a case; what a draft cost | #162 |
 | #166 | the merge rule `three-way` for texts | #162 |
@@ -400,7 +400,7 @@ shared commit `%commit-changes` in `src/space/impasses.lisp`. Tests:
 
 | | |
 |---|---|
-| `(accept-draft space member n :seen seen)` | the names of the sections. `seen` is the `:seen` of `draft-changes`; without it nothing is accepted |
+| `(accept-draft space member n :seen seen :space-seen state)` | the names of the sections. `seen` is the `:seen` of `draft-changes`; without it nothing is accepted |
 | `(reject-draft space member n reason)` | the record |
 | `(return-draft space member n text)` | since 0.39.0 (#164): asks for changes. `TEXT` goes to `:asked-for` of its record, and it is `:open` again |
 | `(refresh-draft space member n)` | as `draft-changes`, and `:refused`: what the checkers do not accept as things are now |
@@ -639,3 +639,76 @@ what they answer), `%draft-cases` in `src/space/learning.lisp`. Tests:
   `:unknown`.
 - It is counted from the journal of the draft, so a reopen and a refresh do not change what was
   spent. When the draft is decided the sum goes to its record.
+
+---
+
+## 19. As built (#164, 0.43.0)
+
+`src/console/drafts.lisp`. Tests: `tests/console/draft-test.lisp`, on the terminal backend and over
+ui-wire. Demo with a film: [demos/console-drafts](../demos/console-drafts/README.md).
+
+**The commands**, for a person and for an agent, which gets what the gate gives it as its own member:
+
+| | |
+|---|---|
+| `show-draft DRAFT` | the page of a draft |
+| `compare-drafts DRAFT OTHER` | two side by side, with what is in the space now |
+| `accept-draft DRAFT [SEEN]` | accept it as it was in the state `SEEN` |
+| `return-draft DRAFT TEXT` | "Ask for changes..." (`space:return-draft`, 0.39.0) |
+| `reject-draft DRAFT REASON` | "Turn down..." |
+| `refresh-draft DRAFT [KEEP] [TAKE]` | "Bring up to date" |
+| `show-drafted DRAFT ENTRY`, `write-drafted DRAFT ENTRY [VALUE]` | an item as it is in the draft, and a change of it there |
+
+**The click is for what was on the screen**
+
+- The state of a page is two numbers, such as `41-77`: `:seen` of `draft-changes`, and
+  `:space-seen`, which is another number when a section of the space changed that the draft
+  changes, that its changes rest on, or that what follows is made from. `accept-draft` takes both
+  (`:space-seen` is optional there) and is `draft-changed` for another one, asked again at the
+  commit. Without the second a list that a merge rule joins was accepted as something nobody had
+  seen.
+- The button has the state in its arguments and in its key. A click that was on its way while
+  something changed is for a button that is gone, or for the old state: nothing is written, and the
+  draft is shown as it is now.
+- `accept-draft` without a state accepts nothing and shows the draft, whoever asks.
+
+**What is offered**
+
+- Rules (`*draft-rules*`), from the facts of the draft and what the gate says. Accept is there only
+  when it would work, as far as that is known before the checkers run: not when the draft is
+  behind, expired or changes nothing, when a secret of it is gone, or when it changes what the
+  member may not read or not write. Each of these is a sentence, with what to do. Of what they may
+  not read a member is told how many items it is.
+- One that is `:open` can be accepted too. The page says that its author has not said that it is
+  ready. After "Bring up to date" it is always open, and who did that may go on.
+- Nothing can be accepted from two drafts side by side: the values are cut there. On the page of a
+  draft every new value is whole, and the buttons are below all of it.
+- A conflict of a refresh is asked about one item at a time, beside the button. An answer counts for
+  the two values that were shown; when one of them changed, it is asked again. Another value than
+  the two is entered in the draft.
+
+**Who is told**
+
+- "Needs you" has a draft that is ready, for who may accept it, and one that was sent back, for who
+  opened it.
+- What a checker said is under "Exact terms" for who may read what it watches
+  (`checker-readable-p`), here and for every change in the console.
+- An item that came by a draft says who wrote it and who accepted it.
+- What the models used in a draft (`:cost`) is on its page, and which suggestions are in force in
+  it only. Where experts were named for it, the page says before "Bring up to date" that this may
+  ask a model again.
+
+**What the gate is asked**
+
+- Who may accept a draft is asked once, and again when somebody worked in it, its record changed or
+  a policy was accepted, and after a minute. The console hears of writes in a draft from the board
+  of the draft. For a draft that is on the screen it is asked whenever the space or the draft
+  changed. Drawing asks nothing.
+
+**The assistant** is told of the drafts it may see, with the state of those that are ready, and
+proposes the commands like any other write. It is stopped before its person is asked: for a draft
+that it or its person opened or wrote in, for one that could not be accepted, and for a state it did
+not name or that is not the one the draft is in. The person presses Accept themselves.
+
+**Not here**: opening a draft, saying that it is ready and throwing it away from the console. A
+person does that in Lisp or over the tool `space`.

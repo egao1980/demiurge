@@ -683,6 +683,13 @@ section space/draft; an anonymous space and a draft have no drafts: DRAFT-ERROR.
     (unless (%admitted-p space id (getf record :by) member (%lower action))
       (require-space-permission space member action (%draft-name id)))))
 
+(defun draft-workable-p (space member id)
+  "May MEMBER work in the draft ID of SPACE without asking anybody? Who opened it, the person
+whose assistant did, or who the policy permits the action work on space/draft/<n>. NIL when there
+is no such draft. DRAFT-READABLE-P is the same for seeing it."
+  (let ((record (find id (%draft-records space) :key (lambda (record) (getf record :id)))))
+    (and record (%admitted-p space id (getf record :by) member "work") t)))
+
 (defun ready-draft (space member id note)
   "Say as MEMBER that the draft ID of SPACE can be looked at. NOTE, a text, says what it
 does, and why. MEMBER has opened it or needs the action work on space/draft/<n>. The next

@@ -163,14 +163,22 @@ list for DEMIURGE/SPACE:CORRECT-ENTRY as Lisp data, or NIL for `just not this`."
                                                     :initial-value "")))))))))
 
 (defun item-form (snapshot form)
-  "The node of FORM, (COMMAND NAME . OPTIONS), or NIL when its item is not there to read."
-  (destructuring-bind (command name &key choice) form
-    (let ((entry (find name (append (snapshot-entries snapshot) (snapshot-control snapshot))
-                       :key #'entry-name :test #'equal)))
+  "The node of FORM, (COMMAND NAME . OPTIONS), or NIL when its item is not there to read. With
+the option DRAFT, a number, it is the item as it is in that draft."
+  (destructuring-bind (command name &key choice draft) form
+    (let ((entry (if draft
+                     (let ((drafted (snapshot-drafted snapshot)))
+                       (and (eql draft (getf drafted :id))
+                            (equal name (entry-name (getf drafted :entry)))
+                            (getf drafted :entry)))
+                     (find name (append (snapshot-entries snapshot) (snapshot-control snapshot))
+                           :key #'entry-name :test #'equal))))
       (when entry
         (multiple-value-bind (title inputs submit)
             (ecase command
               (write-entry (values (format nil "Change ~a" (shown-name name)) (change-inputs entry) "Save"))
+              (write-drafted (values (format nil "Change ~a in draft ~d" (shown-name name) draft)
+                                     (change-inputs entry) "Save in the draft"))
               (reject-entry (values (format nil "~a is wrong" (shown-name name))
                                     (correct-inputs entry choice) "Say so")))
           (ui:dialog
@@ -179,5 +187,7 @@ list for DEMIURGE/SPACE:CORRECT-ENTRY as Lisp data, or NIL for `just not this`."
                                                         (ui:button "Cancel" :key "cancel"
                                                                             :on-click '(:form)))
                                                   :key "buttons" :direction :horizontal)))
-                          :key "form" :on-submit (list :filled command name)))
+                          :key "form" :on-submit (if draft
+                                                     (list :filled-drafted draft name)
+                                                     (list :filled command name))))
            :key "item-form" :title title :on-close '(:form)))))))

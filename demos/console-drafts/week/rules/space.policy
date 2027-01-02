@@ -1,0 +1,14 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  ;; an agent changes nothing here by itself: it works in a draft, where an ask waits until the
+  ;; draft is accepted
+  (permit :id agents-draft :action open :resource "space/draft" :when (role agent))
+  (ask :id agents-plan :action write :resource (:exact "builds") :when (role agent))
+  (ask :id agents-note :action write :resource (:exact "note") :when (role agent))
+  ;; in a draft the call is only noted
+  (permit :id agents-call :action call :resource "github/*" :when (role agent))
+  (permit :id workers-read :action read :when (role worker))
+  (permit :id workers-write :action write :resource (:exact "hours") :when (role worker))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

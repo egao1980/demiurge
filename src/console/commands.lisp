@@ -142,6 +142,67 @@
   (:documentation "Withdraw a suggestion that is in force") (:label "Withdraw...")
   (:groups space-console))
 
+;;; Drafts (drafts.lisp)
+
+(command:define-command show-draft
+    ((draft integer :description "The number of the draft"))
+  (:documentation "Show what a draft would change, what would follow and what was only intended")
+  (:label "Look at it")
+  (:groups space-console) (:effect :read))
+
+(command:define-command compare-drafts
+    ((draft integer :description "The number of a draft")
+     (other integer :description "The number of the one beside it"))
+  (:documentation "Show two drafts side by side") (:label "Put side by side...")
+  (:groups space-console) (:effect :read))
+
+(command:define-command show-drafted
+    ((draft integer :description "The number of the draft")
+     (entry string :min-length 1 :description "The item to show"))
+  (:documentation "Show an item as it is in a draft") (:label "Look at it in the draft...")
+  (:groups space-console) (:effect :read))
+
+(command:define-command write-drafted
+    ((draft integer :description "The number of the draft")
+     (entry string :min-length 1 :description "The item to change")
+     (value string :optional t
+                   :description "What it should say, as for write-entry. Without it, a form for the item opens"))
+  (:documentation "Change what an item says in a draft, and not in the space")
+  (:label "Change it in the draft...")
+  (:groups space-console))
+
+(command:define-command accept-draft
+    ((draft integer :description "The number of the draft")
+     (seen string :optional t
+                  :description "The state of it that was read, such as 41-77. Without it the draft is shown, and not accepted"))
+  (:documentation "Bring what a draft changes into the space. Runs none of the calls that were only intended in it")
+  (:label "Accept")
+  (:groups space-console))
+
+(command:define-command reject-draft
+    ((draft integer :description "The number of the draft")
+     (reason string :min-length 1 :description "What is wrong with it"))
+  (:documentation "Turn a draft down: it is over, and nothing of it reaches the space")
+  (:label "Turn down...")
+  (:groups space-console))
+
+(command:define-command return-draft
+    ((draft integer :description "The number of the draft")
+     (text string :min-length 1 :description "What should be different"))
+  (:documentation "Send a draft back to who works in it, with a sentence on what should be different")
+  (:label "Ask for changes...")
+  (:groups space-console))
+
+(command:define-command refresh-draft
+    ((draft integer :description "The number of the draft")
+     (keep string :optional t
+                  :description "Items that changed in both, whose value in the draft holds")
+     (take string :optional t
+                  :description "Items that changed in both, whose value in the space holds"))
+  (:documentation "Start a draft from the space as it is now, with its changes on top. Accepts nothing")
+  (:label "Bring up to date")
+  (:groups space-console))
+
 (command:define-command lisp-console ()
   (:documentation "Show or hide a Lisp of your own, on this space") (:label "Lisp")
   (:groups space-console) (:shortcut "Ctrl+L") (:enabled-when (policy for-people)))

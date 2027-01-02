@@ -93,7 +93,8 @@ They work alone, on every backend the console runs on, and over ui-wire.
 | History | all of "what happened" |
 
 **Home** is the three first parts, one below the other. It is the first tab.
-The tabs Requests and Board are gone: their content is on Home. The other tabs
+The tabs Requests and Board are gone: their content is on Home. A space that takes
+[drafts](DRAFTS.md) has a tab for them (section 19 there). The other tabs
 stay, under plain names.
 
 ## Words
@@ -117,6 +118,10 @@ demand: "Exact terms" adds it beside the plain word, and shows values as Lisp.
 | suggestion, suggested rule | lesson |
 | tried on the corrections | trial |
 | in force / withdrawn | accepted / retired |
+| draft | a draft of the space, `space/draft/<n>` |
+| it would say, what would follow, only intended | `:changes`, `:follows`, `:intended` of `draft-changes` |
+| sent back | open again, with `:asked-for` |
+| bring up to date | `refresh-draft` |
 | Let the helpers work | `run-experts` |
 
 Buttons: "How do we know?" (`how-entry`), "What is it for?" (`why-entry`),

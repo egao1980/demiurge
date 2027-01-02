@@ -239,18 +239,23 @@ taken out, and one for which the same twice is not the same would add it again."
     (and (%moved-p view version)
          (%behind-p (%plain-change entry) version (%draft-joins-p space entry)))))
 
-(defun %all-rests (space view)
-  "The names of what the changes of VIEW rest on. A derived section may not have been derived
-again in SPACE yet: what that was made from there is among them."
-  (let ((names '()))
+(defun %with-origins (space names)
+  "NAMES, and of each derived section among them what it was made from in SPACE, all the way."
+  (let ((found '()))
     (labels ((walk (name)
-               (unless (member name names :test #'string=)
-                 (push name names)
+               (unless (member name found :test #'string=)
+                 (push name found)
                  (when (section-derived-by space name)
                    (loop for (on) in (%rests-on (%entry-metadata space name))
                          do (walk on))))))
-      (dolist (entry (view-changes view) names)
-        (mapc #'walk (drafted-rests entry))))))
+      (mapc #'walk names)
+      found)))
+
+(defun %all-rests (space view)
+  "The names of what the changes of VIEW rest on. A derived section may not have been derived
+again in SPACE yet: what that was made from there is among them."
+  (%with-origins space (loop for entry in (view-changes view)
+                             append (drafted-rests entry))))
 
 (defun %draft-versions (space board view)
   "The versions (%READ-VERSIONS) in SPACE of all that accepting VIEW looks at."
@@ -273,6 +278,14 @@ would undo a change of, and those it rests on that changed."
                            (%moved-p view version))
                    collect name))
           #'string<)))
+
+(defun %space-seen (space view versions)
+  "The state of SPACE as far as VIEW is about it: the number of the last event that wrote or
+removed a section it changes, one that those rest on or are checked against (VERSIONS), or one
+that what follows is made from. Any change of one of them gives another number."
+  (loop for name in (append (mapcar #'first versions)
+                            (%with-origins space (mapcar #'drafted-name (view-follows view))))
+        maximize (or (section-version space name) 0)))
 
 ;;; For the gate
 
@@ -347,6 +360,8 @@ opened it or needs the action read on space/draft/<n>.
   :ID, :TITLE, :BY, :STATE, :NOTE, :ASKED-FOR, :EXPERTS  as SPACE-DRAFTS has them
   :SEEN      the number of the last event in the draft: the state that is shown here, for
              ACCEPT-DRAFT
+  :SPACE-SEEN  another number when a section of SPACE changed that the draft changes, that
+             its changes rest on, or that what follows is made from: for ACCEPT-DRAFT too
   :CHANGES   the sections that are not what they were when the draft was opened, a list of
              plists: :KEY, :KIND (:WRITE or :REMOVE), :VALUE, :WAS or :NEW, :BY (who wrote
              it in the draft), :ASKED when the policy asks about that write: nobody was
@@ -376,7 +391,8 @@ opened it or needs the action read on space/draft/<n>.
            (lambda (draft)
              (values (%view-draft draft) (%moved-sections space draft) draft (%cost draft))))
         ;; with no lock held: it calls merge rules
-        (let ((behind (%behind-names space view (%draft-versions space board view))))
+        (let* ((versions (%draft-versions space board view))
+               (behind (%behind-names space view versions)))
           (labels ((readable-p (name)
                      (section-readable-p space member name))
                    (shown (entries)
@@ -390,6 +406,7 @@ opened it or needs the action read on space/draft/<n>.
                   :note (getf record :note)
                   :asked-for (getf record :asked-for)
                   :seen (view-seen view)
+                  :space-seen (%space-seen space view versions)
                   :changes (shown (view-changes view))
                   :follows (shown (view-follows view))
                   :hidden (count-if-not #'readable-p (view-changes view) :key #'drafted-name)
