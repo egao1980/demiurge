@@ -1,7 +1,7 @@
 (in-package #:demiurge/console)
 
 ;;; A person begins a draft, works in it, says that it is ready, or throws it away
-;;; (docs/DRAFTS.md, section 20). What a draft would do, and who decides about it, is in
+;;; (docs/DRAFTS.md, section 21). What a draft would do, and who decides about it, is in
 ;;; drafts.lisp.
 
 ;;; Who may begin one

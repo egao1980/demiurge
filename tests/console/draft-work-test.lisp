@@ -1,7 +1,7 @@
 (in-package #:demiurge/console/tests)
 
 ;;; A person opens a draft, works in it, says that it is ready and throws one away
-;;; (docs/DRAFTS.md, section 20; #208). What is refused comes first, then what must never reach
+;;; (docs/DRAFTS.md, section 21; #208). What is refused comes first, then what must never reach
 ;;; the space.
 
 (defparameter *guest*
