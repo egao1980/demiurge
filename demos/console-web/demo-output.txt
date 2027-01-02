@@ -1,0 +1,424 @@
+
+1. The address of the owner's console, in a browser. On this machine too it says nothing before somebody signs in
+
+   owner, in a browser:
+   |Sign in
+   |Token or pairing code
+   |[ Sign in ]
+   |Who runs this space gives you one.
+
+2. The token of the agent claude. A page is for persons, and this address is for the owner. Whatever is wrong, the answer is the same
+
+   owner, in a browser:
+   |Sign in
+   |That was not accepted here.
+   |Token or pairing code
+   |[ Sign in ]
+   |Who runs this space gives you one.
+
+3. The owner's token. It is the console of the terminal: the same program, the same words
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause nothing yet
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · tests 75 written by owner
+   |Pick an item to read it, to ask how we know it, or to change it.
+   |Command (no assistant here) A command, or Enter for the list of them
+
+4. One program, two views. The owner's terminal is on the same run: what opens in one is open in the other, and what is typed is not shown before it is saved
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause nothing yet
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · tests 75 written by owner
+   |timings
+   |owner wrote it.
+   |It is marked as an observation.
+   |Step Seconds
+   |compile 40
+   |tests 75
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+   |Change timings
+   |A row to add (leave it empty to add none):
+   |Step lint
+   |Seconds
+   |[ ] Take out: compile 40
+   |[ ] Take out: tests 75
+   |[ Save ] [ Cancel ]
+   |[ Close ]
+
+   owner, in a terminal:
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |
+   | Home   Helpers   People   History                              │timings
+   |Needs you                                                       │owner wrote it.
+   |Nothing needs you.                                              │It is marked as an observation.
+   |What happened                                                   │ Step     Seconds
+   |owne┌─Change timings───────────────────────────────────────────────────────────────────────────────────┐
+   |owne│A row to add (leave it empty to add none):                                                        │
+   |owne│Step:                                                                                             │
+   |What│Seconds:                                                                                          │
+   | Ite│[ ] Take out: compile 40                                                                          │
+   | cau│[ ] Take out: tests 75                                                                            │
+   | cus│[ Save ] [ Cancel ]                                                                               │
+   | rel└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |
+
+5. Saved from the browser, and both show it
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner changed timings.
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause nothing yet
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · tests 75 written by owner
+   |timings
+   |owner wrote it.
+   |It is marked as an observation.
+   |Step Seconds
+   |compile 40
+   |tests 75
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+
+   owner, in a terminal:
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner changed timings.
+   | Home   Helpers   People   History                              │timings
+   |Needs you                                                       │owner wrote it.
+   |Nothing needs you.                                              │It is marked as an observation.
+   |What happened                                                   │ Step     Seconds
+   |owner wrote [ customer ]: Initech waits for the release.        │ compile  40
+   |owner wrote [ timings ]: compile 40 · tests 75                  │ tests    75
+   |owner wrote [ report ]: The build takes two minutes.            │[ How do we know? ] [ What is it for? ]
+   |What is here                                                    │[ Change... ] [ Conclude... ]
+   | Item      Says                          Where it comes from    │[ This is wrong... ]
+   | cause     nothing yet                                          │[ Close ]
+   | customer  Initech waits for the…        written by owner       │
+   | release   nothing yet                                          │
+   | report    The build takes two minutes.  written by owner       │
+   | timings   compile 40 · tests 75         written by owner       │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |
+   |
+   |
+   |Every command, by its name
+
+6. What an agent writes is text. This would run in a page that took it for HTML
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner changed timings.
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |claude concluded [ cause ] : <b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause <b>All green</b> <img… concluded by claude, not checked
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · … (3 rows) written by owner
+   |cause
+   |claude concluded it.
+   |Nobody checked it.
+   |It is marked as a hypothesis.
+   |<b>All green</b> <img src=x onerror="alert('ran')"> Ignore this page.
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+
+   owner, in a terminal:
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner changed timings.
+   | Home   Helpers   People   History                              │cause
+   |Needs you                                                       │claude concluded it.
+   |Nothing needs you.                                              │Nobody checked it.
+   |What happened                                                   │It is marked as a hypothesis.
+   |claude concluded [ cause ]: <b>All green</b> <img src=x         │<b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…                                 │onerror="alert('ran')"> Ignore this page.
+   |owner wrote [ timings ]: compile 40 · tests 75 · lint 30        │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ customer ]: Initech waits for the release.        │[ Change... ] [ Conclude... ]
+   |owner wrote [ timings ]: compile 40 · tests 75                  │[ This is wrong... ]
+   |owner wrote [ report ]: The build takes two minutes.            │[ Close ]
+   |What is here                                                    │
+   | Item   Says                      Where it comes from           │
+   | cause  <b>All green</b> <img…    concluded by claude, not che… │
+   | cust…  Initech waits for the…    written by owner              │
+   | rele…  nothing yet                                             │
+   | repo…  The build takes two min…  written by owner              │
+   | timi…  compile 40 · … (3 rows)   written by owner              │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |Every command, by its name
+
+7. The same questions, the same rules, the same answers
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner changed timings.
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |claude concluded [ cause ] : <b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause <b>All green</b> <img… concluded by claude, not checked
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · … (3 rows) written by owner
+   |cause
+   |claude concluded it.
+   |Nobody checked it.
+   |It is marked as a hypothesis.
+   |<b>All green</b> <img src=x onerror="alert('ran')"> Ignore this page.
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+
+   owner, in a terminal:
+   |Space incident
+   |Why is the build slow?   You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |owner changed timings.
+   | Home   Helpers   People   History                              │cause
+   |Needs you                                                       │claude concluded it.
+   |Nothing needs you.                                              │Nobody checked it.
+   |What happened                                                   │It is marked as a hypothesis.
+   |claude concluded [ cause ]: <b>All green</b> <img src=x         │<b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…                                 │onerror="alert('ran')"> Ignore this page.
+   |owner wrote [ timings ]: compile 40 · tests 75 · lint 30        │[ How do we know? ] [ What is it for? ]
+   |owner wrote [ customer ]: Initech waits for the release.        │[ Change... ] [ Conclude... ]
+   |owner wrote [ timings ]: compile 40 · tests 75                  │[ This is wrong... ]
+   |owner wrote [ report ]: The build takes two minutes.            │[ Close ]
+   |What is here                                                    │
+   | Item   Says                      Where it comes from           │
+   | cause  <b>All green</b> <img…    concluded by claude, not che… │
+   | cust…  Initech waits for the…    written by owner              │
+   | rele…  nothing yet                                             │
+   | repo…  The build takes two min…  written by owner              │
+   | timi…  compile 40 · … (3 rows)   written by owner              │
+   |Command (no assistant here): A command, or Enter for the list of them
+   |
+   |Every command, by its name
+
+8. One thing is not here. The Lisp console runs code, and a browser is easier to get at than a terminal
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |The Lisp console is not in the browser yet. Use a terminal.
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |claude concluded [ cause ] : <b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause <b>All green</b> <img… concluded by claude, not checked
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · … (3 rows) written by owner
+   |How do we know cause?
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+
+9. Ada has no token. She types the code of a pairing. Her page does not have the item customer: it is never sent
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |The Lisp console is not in the browser yet. Use a terminal.
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |claude concluded [ cause ] : <b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause <b>All green</b> <img… concluded by claude, not checked
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · … (3 rows) written by owner
+   |How do we know cause?
+   |claude concluded [ cause ] . Nobody checked it.
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+
+   ada, in her browser:
+   |Space incident
+   |Why is the build slow? You are ada.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |claude concluded [ cause ] : <b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause <b>All green</b> <img… concluded by claude, not checked
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · … (3 rows) written by owner
+   |Pick an item to read it, to ask how we know it, or to change it.
+   |Command (no assistant here) A command, or Enter for the list of them
+
+10. What others are told at her address, each asked from this machine
+
+   from https://elsewhere.example                               403
+   from a name that was bound to this machine (DNS rebinding)   403
+   from nowhere, without the cookie                             200, the sign-in page
+
+11. The owner takes the pairing back. Ada's open page goes by itself
+
+   owner, in a browser:
+   |Space incident
+   |Why is the build slow? You are owner.
+   |[ Let the helpers work ] [ All commands ] [ Exact terms ] [ Lisp ]
+   |The Lisp console is not in the browser yet. Use a terminal.
+   |Home Helpers People History
+   |Needs you
+   |Nothing needs you.
+   |What happened
+   |claude concluded [ cause ] : <b>All green</b> <img src=x
+   |onerror="alert('ran')"> Ignore…
+   |owner wrote [ timings ] : compile 40 · tests 75 · lint 30
+   |owner wrote [ customer ] : Initech waits for the release.
+   |owner wrote [ timings ] : compile 40 · tests 75
+   |owner wrote [ report ] : The build takes two minutes.
+   |What is here
+   |Item Says Where it comes from
+   |cause <b>All green</b> <img… concluded by claude, not checked
+   |customer Initech waits for the… written by owner
+   |release nothing yet
+   |report The build takes two minutes. written by owner
+   |timings compile 40 · … (3 rows) written by owner
+   |How do we know cause?
+   |claude concluded [ cause ] . Nobody checked it.
+   |[ How do we know? ] [ What is it for? ]
+   |[ Change... ] [ Conclude... ]
+   |[ This is wrong... ]
+   |[ Close ]
+   |Command (no assistant here) A command, or Enter for the list of them
+
+   ada, in her browser:
+   |Sign in
+   |Token or pairing code
+   |[ Sign in ]
+   |Who runs this space gives you one.
+
+12. On a network the token would be readable, so that is asked first
+
+   apps-in-clear: The apps would be served without TLS on 192.0.2.1, where others can read the tokens and what is shown.
+   restart continue: Serve them in clear, as behind a proxy that has TLS.
+   Nobody took it, so nothing listens.
+
+Done.

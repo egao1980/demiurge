@@ -73,6 +73,7 @@
    #:cancel-proposal
    #:correct-answer
    #:suggest-prompt
-   #:console-remote-p)
+   #:console-remote-p
+   #:console-in-page-p)
   (:documentation
    "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))
