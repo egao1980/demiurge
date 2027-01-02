@@ -53,7 +53,8 @@ System `demiurge/images`.
                           :memory 1024)            ; megabytes of heap
 ```
 
-→ a `space-image`. `stop-space-image`, `space-images`, `find-space-image`;
+→ a `space-image`. An image runs once: one that ended is started again by who
+asked for it. `stop-space-image`, `space-images`, `find-space-image`;
 readers `image-name`, `image-space`, `image-member`, `image-unit`,
 `image-connection`, `image-channel`, `image-alive-p`, `image-pid`, `image-log`.
 
@@ -68,12 +69,16 @@ readers `image-name`, `image-space`, `image-member`, `image-unit`,
   output of the image to the caller (`image-channel`), for the workers of #139.
 - **The command** is this Lisp again, without init files
   (`repl-protocol:current-lisp-command`), or `:command`.
-- **Its systems.** With `:lock`, a `cl-repo.lock`, the image runs under
-  `cl-repo run` in the directory of that lock. Without one, the image finds the
+- **Its systems.** With `:lock`, the `cl-repo.lock` of a project, the image runs
+  under `cl-repo run` in the directory of that project. That is not one in the
+  space directory (line 6 above). Without one, the image finds the
   systems, and what they need, where the instance finds them.
 - **Its environment** is the instance's without what looks like a secret:
   `DEMIURGE_*`, and names with `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL`,
   `API_KEY` or `PRIVATE_KEY` in them.
+- **Slynk** is what a REPL image serves. It is loaded there and not here, so it
+  is installed by itself: `cl-repo install slynk`. Without it the image does not
+  start, and the condition says so.
 - **It ends with its space.** `close-space` stops it. A REPL image is not
   started again by itself: its state would be gone, and the person should know.
 - **Nobody else talks to it.** Its port is on the loopback interface, and is

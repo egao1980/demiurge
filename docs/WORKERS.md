@@ -203,7 +203,7 @@ An expert gives the same board whether it computes in the service or in a worker
 
 The Lisp console's image for the user follows the same pattern: a separate image, so that a mistake there cannot damage the instance.
 
-- **Shared:** how an image is started for a space (the command, the systems and their lock, the heap, the `supervisor-protocol` scope, and the policy rule that says where images may run). One launcher, built once (#137).
+- **Shared:** how an image is started for a space (the command, the systems and their lock, the heap, the `supervisor-protocol` scope, and the policy rule that says where images may run). One launcher, built once (#137): `demiurge/images`, [IMAGES.md](IMAGES.md) section 2.
 - **Not shared:** the REPL image talks through `repl-protocol` and reaches the space from outside as the person, a member, through the tool `space`. That is right there: it is a person's own code, not an expert's. A worker talks calls and is no member.
 
 ---

@@ -1,6 +1,7 @@
 (defpackage #:demiurge/images
   (:use #:cl)
   (:local-nicknames (#:space #:demiurge/space)
+                    (#:serve #:demiurge/serve)
                     (#:repl #:repl-protocol)
                     (#:slynk #:repl-backend-slynk)
                     (#:sup #:supervisor-protocol)
@@ -34,6 +35,19 @@
    #:image-did-not-start-log
    #:image-exists
    #:image-exists-image
-   #:use-existing)
+   #:use-existing
+   #:person-image
+   #:person-image-image
+   #:start-person-image
+   #:stop-person-image
+   #:instance-link
+   #:attach-instance
+   #:detach-instance
+   #:evaluate
+   #:pick-restart
+   #:interrupt
+   #:select-item
+   #:place-connection
+   #:person-image-service)
   (:documentation
    "Lisp images beside the instance, started for a space (docs/IMAGES.md, section 2)."))

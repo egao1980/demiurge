@@ -193,13 +193,15 @@ and the image that has the name."
         when (secret-variable-p name) collect (cons name nil)))
 
 (defun needed-systems (names)
-  "The names of the systems NAMES and of what they need, those that are needed first."
+  "The names of the systems NAMES, of what they need, and of every other system this image
+knows by then: reading an .asd file can need one that no dependency tells of."
   (remove-duplicates
-   (loop for name in names
-         append (mapcar #'asdf:component-name
-                        (asdf:required-components name :other-systems t
-                                                       :component-type 'asdf:system
-                                                       :goal-operation 'asdf:load-op)))
+   (append (loop for name in names
+                 append (mapcar #'asdf:component-name
+                                (asdf:required-components name :other-systems t
+                                                               :component-type 'asdf:system
+                                                               :goal-operation 'asdf:load-op)))
+           (asdf:registered-systems))
    :test #'string= :from-end t))
 
 (defun system-places (names)
@@ -290,8 +292,17 @@ same Lisp and has to find them where this one does."
            (failed image (repl:eval-result-reason answer)))
           (t answer))))
 
+(defun require-slynk (space name)
+  "Slynk is loaded by the image that serves it and not by this one, so nothing else says that
+it is missing."
+  (unless (asdf:find-system "slynk" nil)
+    (error 'image-did-not-start :space space :name name
+                                :message "Slynk is not installed here: cl-repo install slynk")))
+
 (defun start-repl (image start-unit backend command systems-forms timeout)
   "Start an image with a REPL. START-UNIT starts a command as the unit of IMAGE."
+  (when (typep backend 'slynk:slynk-backend)
+    (require-slynk (image-space image) (image-name image)))
   (handler-case
       (let ((repl:*image-launcher*
               (lambda (argv &key output directory env)

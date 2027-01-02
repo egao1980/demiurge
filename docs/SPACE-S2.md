@@ -138,6 +138,9 @@ the tool asks the gate itself.
   the member who makes the request.
 - `:wires` serve the spaces beside MCP, for the same tokens: the apps
   ([SPACE-S6.md](SPACE-S6.md#over-the-wire)). `start-space-wire`, `stop-space-wire`.
+- `(serve-member space member)` (0.32.0) serves one space to one more program of a member,
+  on a free loopback port with a token made for it, and returns the service and the token.
+- From another image: `demiurge/client` ([IMAGES.md](IMAGES.md), section 3).
 - Lower level: `make-space-server`, `make-space-app` (a Clack app),
   `stop-space-server`, `make-space-tool`, `call-space-tool`.
 

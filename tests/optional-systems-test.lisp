@@ -235,7 +235,8 @@ transports = [\"carrier-pigeon\"]
                               (asdf:system-source-directory "demiurge"))))
 
 (defparameter *soft-lookup-exceptions*
-  '(("pipeline" . "find-symbol"))       ; no reader for the chunks of a store: rag-protocol#12
+  '(("pipeline" . "find-symbol")        ; no reader for the chunks of a store: rag-protocol#12
+    ("launcher" . "load-system"))       ; what another image is told to load, not this one
   "(file name . text) that may stay until the owner exports what is needed.")
 
 (deftest-parametrize no-soft-lookups-in-the-source
