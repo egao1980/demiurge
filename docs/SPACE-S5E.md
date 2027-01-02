@@ -85,10 +85,49 @@ Each attempt has a workspace, `impasse/<n>/<attempt>`.
   the other sections of the same result. MEMBER is the author of what is merged,
   whoever wrote it in the workspace. Its justification has `:impasse`, the name of the
   record.
+- **What changed on the board meanwhile is not overwritten without a word** (since 0.36.0,
+  #160): see below.
 - `(fail-impasse space member id reason)` gives the attempt up. The next one starts
   with a fresh workspace.
 - Both need the action `work` on `space/impasse/<n>`. The owner has it. For others:
   `(permit :action work :resource "space/impasse/*" :when (role solver))`.
+
+### When the board moved meanwhile
+
+The journal notes, with the first write or removal of a section in the workspace, which
+version of it the board had (`section-version`). `resolve-impasse` compares:
+
+| The section on the board since | |
+|---|---|
+| did not change, or has what the attempt has | merged |
+| changed, and the attempt writes it under a merge rule that joins (`union`) | merged; the rule joins them |
+| was written or removed, and the attempt would overwrite or remove it | `result-behind` |
+| changed, and the attempt only read it | merged; what an attempt read is not known |
+
+`result-behind` is a `section-stale`. It comes for one section at a time, after the gate
+and before the checkers, and nothing of the result is merged until each is decided:
+
+| Restart | |
+|---|---|
+| `use-result` | merge what the attempt has for this section |
+| `use-space` | keep what the board has; the other sections are merged |
+
+```lisp
+(handler-bind ((space:result-behind
+                 (lambda (c)
+                   (invoke-restart (if (eq :plan (space:section-stale-key c))
+                                       'space:use-space
+                                       'space:use-result)))))
+  (space:resolve-impasse s "claude-win" 1))
+```
+
+- Nobody handles it: the board and the workspace stay as they were, and the impasse open.
+- A section that changes again while it is decided is asked again.
+- Nothing left to merge: `resolve-impasse` returns `NIL` and the impasse stays open.
+- The attempt of an expert with `on-impasse` fails with it, as with any refusal. The same
+  changes may be tried again: they are on another board then.
+- For a section that an attempt begun before 0.36.0 wrote, no version is noted. It counts as
+  changed.
 
 ## A failed attempt
 
@@ -123,6 +162,7 @@ Other experts run as before, on what they watch.
 | `impasse-error` | `impasse-error-id`, `impasse-error-reason` | nothing was written in the workspace |
 | `impasse-not-open` | the same | it is answered or over, or there is none |
 | `impasse-attempt-repeated` | the same | the same changes failed before |
+| `result-behind` | `section-stale-key`, `-seen`, `-version`; `result-behind-by`, `result-behind-removed-p` | the result would undo what was written or removed on the board meanwhile |
 
 The refusals of a result are those of a write: `space-forbidden`,
 `space-approval-required`, `section-schema-error`, `section-check-failed` and

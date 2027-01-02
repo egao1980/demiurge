@@ -175,6 +175,21 @@ another one, VERSION. Nothing was written.")
              (format s "Section ~s changed since it was read: version ~a was seen, and it has ~a."
                      (section-stale-key c) (section-stale-seen c) (section-stale-version c)))))
 
+(define-condition result-behind (section-stale)
+  ((by :initarg :by :initform nil :reader result-behind-by)
+   (removed-p :initarg :removed-p :initform nil :reader result-behind-removed-p))
+  (:documentation "The result of an attempt would overwrite the section KEY, which changed on the
+board since the attempt first wrote it: it was written, or removed (REMOVED-P), by the
+member BY. SEEN is the version the attempt began with, VERSION the one the board has.
+Nothing of the result is merged before this is decided. Restarts: USE-RESULT merges what
+the attempt has for this section, USE-SPACE keeps what the board has.")
+  (:report (lambda (c s)
+             (format s "Section ~s was ~:[written~;removed~]~@[ by ~a~] on the board after the attempt ~
+                        began to change it. Nothing of the result was merged. USE-RESULT takes the ~
+                        change of the attempt, USE-SPACE keeps what the board has."
+                     (%lower (section-stale-key c)) (result-behind-removed-p c)
+                     (result-behind-by c)))))
+
 (define-condition section-check-stale (space-error)
   ((key :initarg :key :reader section-check-stale-key))
   (:report (lambda (c s)

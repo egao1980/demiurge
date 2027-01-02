@@ -46,18 +46,37 @@ way does not get it. With T as the name it counts for the whole update.")
   "The metadata of a write of the member NAME that rests on GROUNDS, a plist."
   (list* :author name :origin (%member-origin space name) grounds))
 
-(defun %write-metadata (space changes)
-  "The metadata of the event of CHANGES, for the journal of SPACE: who this
-thread writes as, and the grounds it gave. The instance's own writes have the
-grounds alone."
+(defun %noted-base (written name)
+  "The reference (NAME EVENT) noted when the workspace board WRITTEN first changed the
+section NAME, or NIL."
+  (assoc name (getf (nth-value 1 (blackboard-journal:section-last-event
+                                  written (%section-keyword name)))
+                    :base)
+         :test #'string=))
+
+(defun %write-base (space written changes)
+  "What the sections of CHANGES had on the board of SPACE when the workspace board WRITTEN
+first changed them, as references (NAME EVENT). NIL for a write to the board of SPACE."
+  (unless (eq written (%space-board space))
+    (loop for change in changes
+          for name = (%change-name change)
+          collect (or (%noted-base written name)
+                      (list name (%current-event space name))))))
+
+(defun %write-metadata (space written changes)
+  "The metadata of the event of CHANGES to the board WRITTEN, for the journal of SPACE:
+who this thread writes as, and the grounds it gave. The instance's own writes have
+the grounds alone. A write in a workspace has its :BASE too (%WRITE-BASE)."
   (let* ((member (cdr (%writer space)))
          (change (first changes))
-         (grounds (and *grounds*
-                       (or (eq t (car *grounds*))
-                           (and (null (rest changes))
-                                (eq :write (blackboard-protocol:section-change-kind change))
-                                (string= (car *grounds*) (%change-name change))))
-                       (cdr *grounds*))))
+         (base (%write-base space written changes))
+         (grounds (append (and *grounds*
+                               (or (eq t (car *grounds*))
+                                   (and (null (rest changes))
+                                        (eq :write (blackboard-protocol:section-change-kind change))
+                                        (string= (car *grounds*) (%change-name change))))
+                               (cdr *grounds*))
+                          (and base (list :base base)))))
     (if member
         (let ((asked (%asked-writes space member changes)))
           (%metadata space (%member-name member)

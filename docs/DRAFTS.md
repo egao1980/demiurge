@@ -54,7 +54,7 @@ Each is a test, written before the code. Conditions are `space-error`s.
 |---|---|
 | It shows the parent as it is now, not as it was at the fork. Tried: the owner's write appeared inside an impasse's workspace | `read-section` on `cow-blackboard` |
 | It has no base. `:fail-on-conflict` compares with the parent's present value, so it signals also when the parent never moved. Tried | `%resolve-merge-conflicts` |
-| **A merge can lose a write.** An impasse's result overwrote a line the owner had written meanwhile, with no word about it. Tried. `%resolve` looks at versions only for sections with a merge rule that reads, or with checkers. Filed as [#160](https://github.com/egao1980/demiurge/issues/160) | `%resolve`, `%commit-result`, `src/space/impasses.lisp` |
+| **A merge can lose a write.** An impasse's result overwrote a line the owner had written meanwhile, with no word about it. Tried. `%resolve` looks at versions only for sections with a merge rule that reads, or with checkers. Filed as [#160](https://github.com/egao1980/demiurge/issues/160), fixed in 0.36.0 | `%resolve`, `%commit-result`, `src/space/impasses.lisp` |
 | Its experts do not run: they are registered on the root board, and what they note (`%justify`, `%current-event`) is noted for the root | `start-expert`, `src/space/justification.lisp` |
 | Its agenda, interceptors and journal are the root's | `find-root-bb`, `fork-workspace` |
 
@@ -308,7 +308,7 @@ Each is a queue item; the queue ranks them.
 
 | Item | What | Needs |
 |---|---|---|
-| #160 | a result of an impasse does not overwrite what changed meanwhile (a defect found here) | |
+| #160, done in 0.36.0 | a result of an impasse does not overwrite what changed meanwhile (a defect found here). For #162: `%behind-p`, `%settle-behind`, `result-behind` in `src/space/impasses.lisp` ([S5e](SPACE-S5E.md)) | |
 | #161, done in 0.35.0 | the draft as a space: open, work, difference, close, limits; deterministic experts; effects refused and noted | |
 | #162 | accepting, turning down, refreshing; the shared commit | #160, #161 |
 | #163 | over the tool `space`, with a demo | #162 |

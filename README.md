@@ -4,7 +4,7 @@ Product core for [cl-stack](https://github.com/egao1980/cl-stack) expert systems
 
 **Direction:** Demiurge is becoming a personal blackboard expert system built on spaces: shared, journaled boards for a person and their agents. Design: [docs/SPACES.md](docs/SPACES.md). The table below describes what is built today.
 
-All systems have one version, 0.35.0.
+All systems have one version, 0.36.0.
 
 | System | Role |
 |--------|------|
@@ -132,7 +132,7 @@ Cursor / Claude snippet: `examples/cursor-mcp.json`. Tools: `ask_expert`, `searc
 ## Spaces
 
 A space is a named place where people, agents and experts work on one board
-(`demiurge/space`, 0.35.0). A directory with a `space.toml` names the members,
+(`demiurge/space`, 0.36.0). A directory with a `space.toml` names the members,
 the sections of the board, the experts, the tools and the policy. The board is
 journaled in that directory, so sections and their authors survive a restart.
 Every read, write and tool call is decided by one gate, a layered
@@ -260,7 +260,8 @@ What the experts cannot settle is an **impasse**: a tie, a goal nothing gives, o
 refused proposal nobody revised. With a section `space/impasse` in the manifest the
 space writes down what was wanted, what was tried and why nothing applies. It is
 worked in a workspace of its own (`space:impasse-board`), and
-`space:resolve-impasse` merges the result through the gate and the checkers. An
+`space:resolve-impasse` merges the result through the gate and the checkers. What
+changed on the board meanwhile is asked about first (`result-behind`). An
 expert with `on-impasse` runs only then. Slice S5e:
 [docs/SPACE-S5E.md](docs/SPACE-S5E.md), demo:
 [demos/impasse](demos/impasse/README.md).

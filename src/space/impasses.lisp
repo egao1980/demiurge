@@ -562,11 +562,82 @@ answered, unless a section of VERSIONS changed since. Returns true when it is do
         (%look-for-impasses space)
         t))))
 
+;;; A section that changed on the board since the attempt first wrote it
+
+(defun %attempt-base (space record changes)
+  "What the sections of CHANGES had on the board of SPACE when the workspace of RECORD
+first wrote them, as references (NAME EVENT). EVENT is NIL for one that was never there,
+and for one nothing is noted of: that one counts as changed."
+  (let ((written (blackboard-protocol:workspace-blackboard (%attempt-workspace space record))))
+    (loop for (nil name) in changes
+          collect (or (%noted-base written name) (list name nil)))))
+
+(defun %behind-p (space change from version)
+  "Would CHANGE undo a write or removal that came after FROM, a reference (NAME EVENT)?
+VERSION is what the board has (%READ-VERSIONS). A merge rule that looks at what is there
+joins, and a change to what is there already undoes nothing."
+  (destructuring-bind (kind name &optional value) change
+    (destructuring-bind (key there event bound) version
+      (declare (ignore key))
+      (and (not (eql event (second from)))
+           (if (eq :write kind)
+               (not (or (%section-rule (find-section space name))
+                        (and bound (equal there value))))
+               bound)))))
+
+(defun %ask-behind (space change from version)
+  "RESULT-BEHIND for CHANGE. Returns true when it is to be merged all the same."
+  (destructuring-bind (key there event bound) version
+    (declare (ignore there))
+    (restart-case
+        (error 'result-behind :space space :key key :seen (second from) :version event
+                              :by (section-author space key) :removed-p (not bound))
+      (use-result ()
+        :report (lambda (stream)
+                  (format stream "Merge what the attempt has for section ~s." (second change)))
+        t)
+      (use-space ()
+        :report (lambda (stream)
+                  (format stream "Keep section ~s as the board has it." (second change)))
+        nil))))
+
+(defun %result-versions (space board member changes)
+  "The versions (%READ-VERSIONS) of the sections of CHANGES and of what their checkers read."
+  (%read-versions board
+                  (remove-duplicates
+                   (loop for change in changes
+                         collect (%section-keyword (second change))
+                         append (loop for checker in (%result-checkers space member change)
+                                      append (checker-watch checker))))))
+
+(defun %settle-behind (space board member changes base)
+  "Have each of CHANGES that is behind its reference in BASE decided, with no lock held.
+Returns the changes that are left, their base now, and the versions in which none of them
+is behind."
+  (loop
+    (let ((versions (%result-versions space board member changes))
+          (asked nil))
+      (loop for change in changes
+            for name = (second change)
+            for from = (assoc name base :test #'string=)
+            for version = (assoc (%section-keyword name) versions)
+            for behind = (%behind-p space change from version)
+            when behind
+              do (setf asked t)
+            when (or (not behind) (%ask-behind space change from version))
+              collect change into kept
+              and collect (if behind (list name (third version)) from) into next
+            finally (setf changes kept
+                          base next))
+      (unless asked
+        (return (values changes base versions))))))
+
 (defun %resolve (space member id ignored)
   (let* ((board (%require-open space))
          (permission (%require-work space member id))
          (record (%open-record space id))
-         (changes (%attempt-changes space record ignored)))
+         (changes (%attempt-changes space record ignored))
+         (base (%attempt-base space record changes)))
     (declare (ignore permission))
     (unless changes
       (error 'impasse-error :space space :id id
@@ -574,28 +645,28 @@ answered, unless a section of VERSIONS changed since. Returns true when it is do
     (%refuse-repeated space record changes)
     (loop for (kind name value) in changes
           do (require-space-permission space member :write name
-                                       :arguments (if (eq :write kind)
-                                                      (list :write value)
-                                                      (list :remove))))
-    (let ((keys (remove-duplicates
-                 (loop for change in changes
-                       for section = (find-section space (second change))
-                       when (and (eq :write (first change)) (%section-rule section))
-                         collect (section-key section)
-                       append (loop for checker in (%result-checkers space member change)
-                                    append (checker-watch checker))))))
-      (loop repeat *check-rounds*
-            do (let* ((versions (%read-versions board keys))
-                      (merged (%merged-changes space changes versions)))
+                                                    :arguments (if (eq :write kind)
+                                                                   (list :write value)
+                                                                   (list :remove))))
+    (loop repeat *check-rounds*
+          do (multiple-value-bind (kept next-base versions)
+                 (%settle-behind space board member changes base)
+               (unless kept
+                 (return '()))
+               (unless (equal kept changes)
+                 (%refuse-repeated space record kept))
+               (setf changes kept
+                     base next-base)
+               (let ((merged (%merged-changes space changes versions)))
                  (multiple-value-bind (verdicts refused)
                      (%check-result space member merged versions)
                    (when refused
                      (%refuse-result space member record changes merged refused))
                    (when (%commit-result space board member record changes merged
                                          versions verdicts)
-                     (return (mapcar #'second changes)))))
-            finally (error 'section-check-stale
-                           :space space :key (%section-keyword (second (first changes))))))))
+                     (return (mapcar #'second changes))))))
+          finally (error 'section-check-stale
+                         :space space :key (%section-keyword (second (first changes)))))))
 
 (defun %refuse-result (space member record changes merged refused)
   "A checker refused a section of the result: the attempt failed."
@@ -624,6 +695,12 @@ gate, its merge rule and its schema, and its checkers when MEMBER may be a model
 checker sees the whole result. MEMBER is the author of what is merged, and needs the
 action work on space/impasse/ID.
 
+A section that changed on the board since the attempt first wrote it, and that no merge
+rule joins, is RESULT-BEHIND, one at a time and before anything is merged. Its restarts
+are USE-RESULT, which merges what the attempt has, and USE-SPACE, which leaves the
+section as the board has it. When nothing is left to merge, NIL is returned and the
+impasse stays open.
+
 A refusal by a checker is SECTION-CHECK-FAILED, and the attempt has failed. An attempt
 like one that failed before signals IMPASSE-ATTEMPT-REPEATED, one with no changes
 IMPASSE-ERROR. The next RUN-SPACE says whether the impasse is over."
@@ -635,7 +712,7 @@ IMPASSE-ERROR. The next RUN-SPACE says whether the impasse is over."
   "Have the expert NAME, whose activation runs HANDLER, work on the impasse RECORD."
   (let* ((id (getf record :id))
          (board (progn (%require-work space name id)
-                       (impasse-board space id))))
+                  (impasse-board space id))))
     (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
       (let ((now (%open-record space id)))
         (%write-record space (%revised now :asked (append (getf now :asked) (list name))))))
@@ -657,7 +734,12 @@ IMPASSE-ERROR. The next RUN-SPACE says whether the impasse is over."
             (when now
               (%fail-attempt space now name (princ-to-string condition)
                              (%attempt-changes space now (mapcar #'%lower prompts))
-                             (%rests-on-entries space now)))))
+                             (if (typep condition 'result-behind)
+                                 ;; what it began with is gone: the same changes on
+                                 ;; the board of now are another attempt
+                                 (list (list (%lower (section-stale-key condition))
+                                             (section-stale-seen condition)))
+                                 (%rests-on-entries space now))))))
         (error condition)))))
 
 (defun %require-impasse (space expert watcher)
