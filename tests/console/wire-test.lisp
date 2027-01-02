@@ -7,8 +7,12 @@
   '(("owner-token" . "owner") ("ada-token" . "ada") ("claude-token" . "claude")
     ("user-token" . "user")))
 
-(defun call-with-served-apps (function space &key (tokens *app-tokens*) (agent-access :none))
-  (let* ((wire (app-wire:make-app-wire :agent-access agent-access))
+(defun call-with-served-apps (function space &rest options
+                              &key (tokens *app-tokens*) &allow-other-keys)
+  "Call FUNCTION with the app wire that serves SPACE. OPTIONS but TOKENS are those of it."
+  (let* ((wire (apply #'app-wire:make-app-wire
+                      (loop for (key value) on options by #'cddr
+                            unless (eq :tokens key) append (list key value))))
          (service (serve:serve-spaces space :port 0 :tokens tokens :wires (list wire))))
     (unwind-protect (funcall function wire)
       (serve:stop-serving-spaces service))))

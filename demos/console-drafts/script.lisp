@@ -72,6 +72,12 @@
              (mouse run :release :left (+ 2 col) row)
              (return (ui:ui-run-step run))))
 
+(defun click-late (run text change)
+  "The owner clicks on TEXT, and somebody made CHANGE, a function, just before: the page they look
+at does not show it yet."
+  (funcall change)
+  (click run text))
+
 (defun scroll (run direction &optional (times 30))
   "The owner turns the wheel over the right side, by TIMES steps or to the end."
   (loop repeat times
@@ -161,8 +167,9 @@
         (scroll run :wheel-down)
         (settle run "[ Accept ]")
         ;; the agent writes before the click arrives: the page is an old one then
-        (space:space-write draft "claude" :note "Two builds on each of two days.")
-        (click run "[ Accept ]")
+        (click-late run "[ Accept ]"
+                    (lambda ()
+                      (space:space-write draft "claude" :note "Two builds on each of two days.")))
         (settle run "Nothing was accepted. Here is how it is now.")
         (scroll run :wheel-up 5)
         (agent "Two builds on each of two days."

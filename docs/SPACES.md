@@ -1,5 +1,7 @@
 # Demiurge spaces: design
 
+**Demiurge is a convenient, automated environment for solving problems.** A person says what is wrong or wanted; the repeatable work is done for them, and what needs a decision comes to them.
+
 **Status:** design of record, 2027-01-01. Architecture review of [#27](https://github.com/egao1980/demiurge/issues/27). Nothing in this document is built unless a section says so.
 
 Demiurge becomes a **personal blackboard expert system**. One Demiurge instance runs on a person's machine and holds their **spaces**. A space is a blackboard that the person and their agents work on together. Experts watch it and act, deterministic tools do the repeatable work, AI harnesses plug in as members, and UIs show the same state to everyone. `collab` becomes a client of such an instance.

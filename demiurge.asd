@@ -1,5 +1,5 @@
 (defsystem "demiurge/space"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Spaces: manifest, persistent journaled board, members and the policy gate"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -66,7 +66,7 @@
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -167,10 +167,11 @@
                          (test-op "demiurge/console/tests")
                          (test-op "demiurge/acp/tests")
                          (test-op "demiurge/integration/tests")
+                         (test-op "demiurge/tutorial/tests")
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Self-improvement cycle for demiurge (versioned-ks + eval gates)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -190,7 +191,7 @@
                (:file "learning")))
 
 (defsystem "demiurge/observe"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Observability subsystem: span/metric taxonomy, health, profiles"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -206,7 +207,7 @@
                (:file "profiles")))
 
 (defsystem "demiurge/serve"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Serve an expert-domain over MCP / A2A / AG-UI"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -247,7 +248,7 @@
                (:file "space-server")))
 
 (defsystem "demiurge/corporate"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "The corporate profile: OIDC login, LDAP roles, tenants, Postgres, OTLP"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -273,7 +274,7 @@
                (:file "profile")))
 
 (defsystem "demiurge/llama-cpp"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "The llama-cpp kind of [[llm.catalog]]: a model file run in this process"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -282,7 +283,7 @@
   :components ((:file "llama-cpp")))
 
 (defsystem "demiurge/collab"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "The collab tool of collab-mcp served for a space: calls pass the gate, the records are sections to read"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -306,7 +307,7 @@
                (:file "bids")))
 
 (defsystem "demiurge/collab-server"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "One space with the collab records as its sections, served as a program: what scripts/collab.* of a workspace start"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -331,7 +332,7 @@
                (:file "command")))
 
 (defsystem "demiurge/images"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Lisp images beside the instance, started for a space: a person's REPL image, a worker"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -352,7 +353,7 @@
                (:file "instance")))
 
 (defsystem "demiurge/client"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "A served space from another image, as one of its members: what a person types in the Lisp console"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -371,7 +372,7 @@
                (:file "client")))
 
 (defsystem "demiurge/console"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "The console: a ui-protocol program over a space, for a person and the agents beside them"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -420,7 +421,7 @@
                (:file "conversation")))
 
 (defsystem "demiurge/console/terminal"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "The console of a space in this terminal"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -430,17 +431,33 @@
   :pathname "src/console"
   :components ((:file "terminal")))
 
+(defsystem "demiurge/console/web"
+  :version "0.51.0"
+  :description "The console of a space in the browser of this machine"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge/console"
+               (:version "ui-backend-webview" "0.11.0"))
+  :pathname "src/console"
+  :components ((:file "browser")))
+
 (defsystem "demiurge/console/wire"
-  :version "0.50.0"
-  :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
+  :version "0.51.0"
+  :description "The apps of served spaces over ui-wire and in a browser: one run for each member, whom the server decides"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/console"
                "demiurge/serve"
-               (:version "ui-wire" "0.16.0")
+               (:version "ui-wire" "0.17.0")
                "ui-wire/ws"
                (:version "ui-protocol" "0.29.1")
                "ui-protocol/headless"
+               ;; the pages: a run mounted behind the login here
+               (:version "ui-backend-webview" "0.11.0")
+               (:version "session-protocol" "0.3.1")
+               (:version "middleware-cross-origin" "0.2.0")
+               "canvas-protocol"
+               (:version "html-protocol" "0.7.1")
                (:version "secrets-protocol" "0.4.0")
                "encoding-protocol"
                "policy-protocol"
@@ -449,11 +466,13 @@
                "log-protocol"
                "quri"
                "bordeaux-threads")
+  :serial t
   :pathname "src/console"
-  :components ((:file "wire")))
+  :components ((:file "wire")
+               (:file "web")))
 
 (defsystem "demiurge/acp"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "A space as an agent of the Agent Client Protocol: an editor as a way into it"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -489,7 +508,7 @@
                (:file "command")))
 
 (defsystem "demiurge/ingest"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Durable corpus ingest for demiurge (file / IMAP / object-store)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -509,7 +528,7 @@
                (:file "pipeline")))
 
 (defsystem "demiurge/workflows"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Durable project workflows and deep-research fan-out"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -542,7 +561,7 @@
                (:file "deep-research")))
 
 (defsystem "demiurge/render"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Research documents through doc-extract-render, as markdown and PDF"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -551,7 +570,7 @@
   :components ((:file "render")))
 
 (defsystem "demiurge/bundle"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "Expert-bundle packaging and distribution (OCI layout + install)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -583,7 +602,7 @@
                (:file "expert-config")))
 
 (defsystem "demiurge/cli"
-  :version "0.50.0"
+  :version "0.51.0"
   :description "demiurge command-line entrypoint (cli-protocol + clingon)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -789,6 +808,7 @@
                "demiurge/console"
                "demiurge/console/terminal"
                "demiurge/console/wire"
+               "demiurge/console/web"
                "demiurge/serve"
                "demiurge/images"
                "supervisor-protocol"
@@ -804,6 +824,14 @@
                "policy-protocol"
                "bordeaux-threads"
                "event-backend-libuv"
+               (:version "html-protocol" "0.7.1")
+               (:version "html-backend-plump" "0.2.0")
+               "log-protocol"
+               (:version "browser-protocol" "0.5.0")
+               "browser-protocol/launch"
+               "encoding-protocol"
+               "http-backend-async"
+               "http-protocol"
                "sql-backend-sqlite3"
                "crypto-backend-ironclad"
                "json-backend-jzon"
@@ -818,6 +846,8 @@
                (:file "lesson-test")
                (:file "people-test")
                (:file "wire-test")
+               (:file "web-test")
+               (:file "web-scenario-test")
                (:file "lisp-test")
                (:file "assistant-test")
                (:file "draft-test")
@@ -853,6 +883,18 @@
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/console/web/tests"
+  :description "Those of demiurge/console/tests that need a browser, by themselves: for a machine that has one where the others run without"
+  :depends-on ("demiurge/console/tests")
+  :perform (test-op (o c)
+                    (dolist (name '("THE-CONSOLE-DEMO-IN-A-BROWSER"
+                                    "THE-DRAFTS-DEMO-IN-A-BROWSER"
+                                    "THE-ASSISTANT-DEMO-IN-A-BROWSER"
+                                    "A-PERSON-SIGNS-IN-WITH-A-BROWSER"))
+                      (unless (symbol-call :rove :run-test
+                                           (find-symbol* name :demiurge/console/tests))
+                        (error "~A failed for ~A" name (component-name c))))))
 
 (defsystem "demiurge/integration/tests"
   :description "Every part of spaces on one space doing one job: the steps of demos/desk, and what each must leave on the board"
@@ -891,6 +933,42 @@
   :components ((:file "desk" :pathname "demos/desk/desk")
                (:file "job" :pathname "demos/desk/job")
                (:file "desk-test" :pathname "tests/integration/desk-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/tutorial/tests"
+  :description "Does what docs/TUTORIAL.md says with this checkout, and compares the screens. tutorial/ has a system of its own, for the published package"
+  :depends-on ("demiurge"
+               "demiurge/space"
+               "demiurge/serve"
+               "demiurge/console"
+               "demiurge/console/terminal"
+               "ai-agent-protocol"
+               "capability-protocol"
+               "http-protocol"
+               "json-protocol"
+               "llm-protocol"
+               "llm-protocol-openai"
+               "log-protocol"
+               "mcp-protocol"
+               "mcp-backend-streamable-http"
+               "bordeaux-threads"
+               "event-backend-libuv"
+               "http-backend-async"
+               "sql-backend-sqlite3"
+               "crypto-backend-ironclad"
+               "json-backend-jzon"
+               "toml-backend-tomlet"
+               "rove")
+  :serial t
+  :pathname "tutorial"
+  :components ((:file "models")
+               (:file "house")
+               (:file "visitor")
+               (:file "reader")
+               (:file "steps")
+               (:file "tutorial-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

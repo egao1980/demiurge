@@ -23,3 +23,21 @@ jobs:
         with: { phase: install }
       - name: program-op
         run: ros -e '(progn (asdf:make "demiurge/cli") (uiop:quit 0))'
+
+  # The scripts of the console demos in a headless browser. The Linux leg of `test` runs in an
+  # image without one; those of Windows and macOS have one.
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEMIURGE_BROWSER_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: egao1980/cl-repository/.github/actions/setup-client@main
+      - uses: egao1980/cl-repository/.github/actions/setup-roswell@main
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: install, system: demiurge/console/web/tests }
+      - uses: egao1980/cl-repository/.github/actions/ci@main
+        with: { phase: test, system: demiurge/console/web/tests }

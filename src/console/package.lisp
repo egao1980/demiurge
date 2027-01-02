@@ -96,6 +96,7 @@
    #:look-texts
    #:proposal-words
    #:proposal-texts
-   #:proposal-change)
+   #:proposal-change
+   #:console-in-page-p)
   (:documentation
    "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))
