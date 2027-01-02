@@ -334,6 +334,8 @@ the way to it?"
                  :checkers (space-checkers space)
                  :experts (space-experts space)
                  :expert-members (%space-expert-members space)
+                 :assistants
+                 (%space-assistants space)
                  :harnesses (space-harnesses space)
                  :tools (space-tools space)
                  :apps (space-apps space)
