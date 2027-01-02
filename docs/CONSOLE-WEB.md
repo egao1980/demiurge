@@ -103,8 +103,8 @@ In a window of its own, with the web engine of the system (WebView2, WKWebView, 
 The window is a process of its own, and closing it ends the console. Where there is no display
 or no engine, `ui-backend-webview:webview-mode-unavailable` is signalled, and its restart
 `use-browser` goes on in the browser. Tested on Linux, under a display that nobody sees. On
-Windows and macOS the system loads; nobody has looked at the window there yet, since a test
-would open one on somebody's desktop.
+macOS the system was loaded and no window opened, on Windows it was not tried: a test would
+open one on somebody's desktop.
 
 The address of `run-web-console` lets one browser in, once, within 120 seconds. `:open nil` opens nothing, a
 function gets the address instead.
