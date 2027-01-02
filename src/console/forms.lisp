@@ -176,7 +176,8 @@ the option DRAFT, a number, it is the item as it is in that draft."
       (when entry
         (multiple-value-bind (title inputs submit)
             (ecase command
-              (write-entry (values (format nil "Change ~a" (shown-name name)) (change-inputs entry) "Save"))
+              (write-entry (values (format nil "Change ~a~@[ in the space~]" (shown-name name)
+                                           (snapshot-takes-drafts snapshot)) (change-inputs entry) "Save"))
               (write-drafted (values (format nil "Change ~a in draft ~d" (shown-name name) draft)
                                      (change-inputs entry) "Save in the draft"))
               (reject-entry (values (format nil "~a is wrong" (shown-name name))
@@ -190,4 +191,4 @@ the option DRAFT, a number, it is the item as it is in that draft."
                           :key "form" :on-submit (if draft
                                                      (list :filled-drafted draft name)
                                                      (list :filled command name))))
-           :key "item-form" :title title :on-close '(:form)))))))
+           :key (format nil "item-form~@[-~d~]" draft) :title title :on-close '(:form)))))))

@@ -437,7 +437,7 @@ with many steps, or a draft?"
           (and (stringp text) (< 800 (length text)))
           (< 16 (length (snapshot-lines snapshot)))))))
 
-(defun detail-pane (model snapshot)
+(defun detail-pane (model snapshot member)
   "The item or the suggestion that is open. A long one scrolls, so that it does not push the
 line at the foot of the window out of sight."
   (destructuring-bind (&optional kind name) (model-detail model)
@@ -463,6 +463,9 @@ line at the foot of the window out of sight."
                                  (snapshot-lines snapshot))
                 for index from 0
                 collect (line-node model line index))
+          (let ((drafts (and (eq kind :show) (find-entry snapshot name)
+                             (in-drafts-node snapshot member name))))
+            (and drafts (list drafts)))
           (when (member kind '(:show :how :why))
             (list (action-nodes snapshot name)))
           (when (and (eq kind :show) (model-exact model))
@@ -509,7 +512,7 @@ line at the foot of the window out of sight."
   (let ((tab (model-tab model)))
     (cond ((equal tab "control") (control-tab model snapshot))
           ((equal tab "lessons") (lessons-tab snapshot))
-          ((equal tab "drafts") (drafts-tab snapshot))
+          ((equal tab "drafts") (drafts-tab model snapshot))
           ((equal tab "members") (members-tab model snapshot))
           ((equal tab "history") (history-tab model snapshot))
           (t (home-tab model snapshot)))))
@@ -546,7 +549,7 @@ window, so it is said here only when the space does not say what it is for."
          (let ((body (if (eq :drafts (first (model-detail model)))
                          ;; two drafts and what is there now need the whole width
                          (comparison-pane model snapshot)
-                         (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot))
+                         (ui:split (list (tab-strip model snapshot) (detail-pane model snapshot (console-member console)))
                                    :key "body" :position 60))))
            (remove nil
                    (list* (ui:text (head-text snapshot (console-member console))

@@ -636,6 +636,28 @@
     (ok (not (uiop:directory-exists-p (draft-directory s id))))
     (ok (< id (space:open-draft s "claude-win" :title "next")) "a number is not used twice")))
 
+(deftest what-was-seen-is-what-is-ready-or-closed
+  (with-draft (s draft id)
+    (flet ((seen () (getf (space:draft-changes s "owner" id) :seen)))
+      (space:space-write draft "claude-win" :plan "new")
+      (settle draft)
+      (let ((old (seen)))
+        (space:space-write draft "claude-win" :plan "newer")
+        (settle draft)
+        (let ((condition (handler-case (space:ready-draft s "claude-win" id "Fits." :seen old)
+                           (space:draft-changed (condition) condition))))
+          (ok (typep condition 'space:draft-changed))
+          (ok (eql old (space:draft-changed-seen condition)))
+          (ok (eql (seen) (space:draft-changed-now condition))))
+        (ok (signals (space:close-draft s "claude-win" id :seen old) 'space:draft-changed))
+        (ok (eq :open (getf (first (space:space-drafts s)) :state)) "nothing was done")
+        (testing "who may not work in it learns nothing of its state"
+          (ok (signals (space:close-draft s "codex" id :seen old) 'space:space-forbidden))
+          (ok (signals (space:ready-draft s "codex" id "Fits." :seen old) 'space:space-forbidden)))
+        (ok (eq :ready (getf (space:ready-draft s "claude-win" id "Fits." :seen (seen)) :state)))
+        (ok (= id (space:close-draft s "claude-win" id :seen (seen))))
+        (ok (null (space:space-drafts s)))))))
+
 (deftest a-draft-is-reached-through-its-space-only
   (with-draft (s draft id)
     (ok (eq s (space:draft-parent draft)))
