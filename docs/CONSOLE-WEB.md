@@ -129,7 +129,8 @@ browser would say and what none would. `tests/console/web-scenario-test.lisp` pl
 scripts of `demos/console`, `demos/console-drafts` and `demos/assistant` twice, at a terminal
 and in a headless Chrome, Chromium or Edge. Every step is the same, the space has the same in
 it at the end, and every text, heading and button of the program is on the page. No window
-opens. Without a browser these are skipped; in CI, and with `DEMIURGE_BROWSER_TESTS=1`, that is an error.
+opens. Without a browser these are skipped; in CI on Windows and macOS, and with
+`DEMIURGE_BROWSER_TESTS=1`, that is an error. On Linux the job `web` runs them.
 
 Demo with a film: [demos/console-web](../demos/console-web/README.md).
 

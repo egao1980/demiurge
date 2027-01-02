@@ -9,8 +9,10 @@
 
 (defun browser-p ()
   (or (stack-browser:installed-browsers)
-      ;; the runners of GitHub have one: a skip there would hide that nothing was tested
-      (and (or (uiop:getenvp "CI") (uiop:getenvp "DEMIURGE_BROWSER_TESTS"))
+      ;; The runners of GitHub have one: a skip there would hide that nothing was tested. The
+      ;; image that CI uses on Linux has none, and the job `web` is for that.
+      (and (or (uiop:getenvp "DEMIURGE_BROWSER_TESTS")
+               (and (uiop:getenvp "CI") (not (uiop:getenvp "CL_CI_IMAGE"))))
            (error "There is no browser, and there has to be one here."))))
 
 (defun demo-file (name)
