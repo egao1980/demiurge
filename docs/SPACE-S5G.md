@@ -85,6 +85,10 @@ outcome, replay or not, after a restart too. The id for another author, tool or
 arguments, or while the first call still runs, is `tool-request-conflict`.
 Without an id the call gets a new one.
 
+In the function of an expert a call without an id has the one it had when the expert ran for
+the same inputs before, so that a run that has to be done again does not repeat what is in the
+record: [S5a](SPACE-S5A.md), "Once for the same inputs" (0.47.0).
+
 ## Replay
 
 `(with-tool-replay (space &key since) body...)` is a state of the space, so the

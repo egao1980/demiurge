@@ -147,6 +147,30 @@
   (heading 7 "Who posted what?")
   (show-record (space:space-tool-calls s :tool "chat/post" :author "owner")))
 
+(defvar *open-space* nil "The space whose chat the expert announcer posts to.")
+
+(space:register-expert-function
+ "announce" (lambda (note) (values (post *open-space* "announcer" note))))
+
+(defun announced-once (s)
+  "Returns the space as it is open at the end."
+  (heading 8 "An expert that posts each note does so once, however often the space is opened")
+  (flet ((settle (what)
+           (say "~a" what)
+           (let ((before *runs*))
+             (setf *open-space* s)
+             (space:run-space s)
+             (say "   posts made: ~d" (- *runs* before)))))
+    (space:space-write s "owner" :note "The build is green.")
+    (settle "owner writes a note")
+    (setf s (reopened s))
+    (settle "closed and opened")
+    (space:space-write s "owner" :note "0.8.0 is out.")
+    (setf s (reopened s))
+    (settle "another note, closed before the expert ran, and opened")
+    (show-record (space:space-tool-calls s :author "announcer"))
+    s))
+
 (defun copy-space-directory ()
   "Copy the space directory to a fresh temporary directory and return that."
   (let ((root (merge-pathnames (format nil "demiurge-recorded-tools-demo-~36r/"
@@ -169,7 +193,9 @@
            (once s)
            (failures s)
            (the-gate s)
-           (audit s))
+           (progn
+             (audit s)
+             (setf s (announced-once s))))
       (space:close-space s)
       (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore))
     (format t "~&~%Done.~%")))

@@ -28,3 +28,6 @@ What to look for:
 5. A failed call is on the record and is not tried again behind your back.
 6. The gate is asked before the record is.
 7. The audit: the calls of one tool by one author.
+8. An expert of kind `function` posts each note. Opening the space again posts
+   nothing; a note written just before closing is posted after opening
+   ([docs/SPACE-S5A.md](../../docs/SPACE-S5A.md), "Once for the same inputs").
