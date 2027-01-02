@@ -822,6 +822,79 @@ other difference, or a section with a sensitive name together with another."
           "it is a case: what it would have been, and from what")
       (ok (not (search "hunter3" (princ-to-string record))) "a secret is not in it"))))
 
+;;; Sent back
+
+(deftest who-may-not-accept-a-draft-may-not-send-it-back
+  (with-accepting (s draft id)
+    (space:space-write draft "claude-win" :plan "another")
+    (space:ready-draft s "claude-win" id "Longer.")
+    (dolist (text '(nil "" 7))
+      (ok (refused 'space:draft-error s (lambda () (space:return-draft s "owner" id text)))
+          "it says nothing"))
+    (let ((refusal (refused 'space:space-forbidden s
+                            (lambda () (space:return-draft s "claude-win" id "mine")))))
+      (ok refusal "who opened it is not somebody else")
+      (ok (equal (list "accept" (format nil "space/draft/~a" id))
+                 (and refusal (list (space:space-forbidden-action refusal)
+                                    (space:space-forbidden-resource refusal))))))
+    (ok (eq :ready (state-of s id)))
+    (space:with-space-member (draft "owner")
+      (ok (signals (space:return-draft s "owner" id "from inside") 'space:space-forbidden)))
+    (space:close-draft s "claude-win" id)
+    (ok (refused 'space:draft-not-open s
+                 (lambda () (space:return-draft s "owner" id "too late"))))))
+
+(deftest a-draft-is-sent-back-with-a-sentence
+  (with-accepting (s draft id)
+    (space:space-write draft "claude-win" :plan "another")
+    (space:ready-draft s "claude-win" id "Longer.")
+    (let ((board (on-the-board s)) (events (journaled s)) (seen (seen s id)))
+      (let ((sent (space:return-draft s "owner" id "Say why.")))
+        (ok (eq :open (getf sent :state)))
+        (ok (equal '(("owner" "Say why."))
+                   (loop for asked in (getf sent :asked-for)
+                         collect (list (getf asked :by) (getf asked :text))))))
+      (ok (= 1 (- (journaled s) events)))
+      (ok (equal board (on-the-board s)) "nothing of it reaches the space")
+      (ok (eql seen (seen s id)) "the draft itself is as it was"))
+    (ok (eq :open (state-of s id)))
+    (testing "its author goes on, and who asked sees what they asked for"
+      (space:space-write draft "claude-win" :plan "another, because")
+      (space:ready-draft s "claude-win" id "With the reason.")
+      (let ((shown (space:draft-changes s "owner" id)))
+        (ok (eq :ready (getf shown :state)))
+        (ok (string= "With the reason." (getf shown :note)))
+        (ok (equal '("Say why.") (mapcar (lambda (asked) (getf asked :text))
+                                         (getf shown :asked-for)))))
+      (space:return-draft s "codex" id "Shorter.")
+      (ok (equal '("owner" "codex") (mapcar (lambda (asked) (getf asked :by))
+                                            (getf (space:draft-changes s "claude-win" id)
+                                                  :asked-for)))
+          "oldest first"))
+    (testing "it can be accepted all the same, and the record keeps the sentences"
+      (ok (equal '("plan") (accept s "owner" id)))
+      (ok (= 2 (length (getf (space:draft-record s "owner" id) :asked-for)))))))
+
+(deftest who-may-not-read-all-of-a-draft-may-send-it-back
+  (with-accepting (s draft id)
+    (space:space-write draft "claude-win" :collab/tasks '("c"))
+    (space:space-write draft "owner" :secrets/k "hunter2")
+    (ok (space:return-draft s "codex" id "Without what I cannot see."))
+    (ok (refused 'space:space-forbidden s (lambda () (accept s "codex" id)))
+        "and accepts it no more than before")))
+
+(deftest what-was-asked-for-survives-a-reopen
+  (with-accepting (s draft id)
+    (space:space-write draft "claude-win" :plan "another")
+    (space:ready-draft s "claude-win" id "Longer.")
+    (space:return-draft s "owner" id "Say why.")
+    (space:close-space s)
+    (space:open-space s)
+    (let ((shown (space:draft-changes s "owner" id)))
+      (ok (eq :open (getf shown :state)))
+      (ok (equal '("Say why.") (mapcar (lambda (asked) (getf asked :text))
+                                       (getf shown :asked-for)))))))
+
 ;;; Brought up to date
 
 (defun refresh-with (space member id choice)

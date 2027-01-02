@@ -402,6 +402,7 @@ shared commit `%commit-changes` in `src/space/impasses.lisp`. Tests:
 |---|---|
 | `(accept-draft space member n :seen seen)` | the names of the sections. `seen` is the `:seen` of `draft-changes`; without it nothing is accepted |
 | `(reject-draft space member n reason)` | the record |
+| `(return-draft space member n text)` | since 0.39.0 (#164): asks for changes. `TEXT` goes to `:asked-for` of its record, and it is `:open` again |
 | `(refresh-draft space member n)` | as `draft-changes`, and `:refused`: what the checkers do not accept as things are now |
 | `(draft-record space member n)` | what was decided, as the member may see it: `:decided-by :decided :reason :changes :hidden :intended` |
 | `draft-changes` | has also `:behind`, `:hidden-behind`, and `:lost` in a change |
@@ -424,7 +425,12 @@ wrote the value) and `section-check-stale`.
   wrote, as a person may accept their own.
 - `accepts-what-it-reads`: nobody accepts a draft that changes a section they may not read.
   They are told how many, by `space-forbidden` and by `:hidden` of `draft-changes`.
-- Turning down needs `accept` too, but not that all can be read.
+- Turning down needs `accept` too, but not that all can be read. The same holds for asking for
+  changes (`return-draft`): whoever could end a draft may send it back, and nobody else. An
+  agent does not send back its own.
+- What was asked for is in `space/draft/<n>`, like the note: who may read the draft reads it,
+  also who may not read every section. Name no secret there. It stays through the next
+  `ready-draft`, so that who looks again sees what they asked for.
 - A section in a member's own namespace (`member.<name>/`) is written by that member only. A
   draft that changes one can be accepted by nobody else: leave notes to the space.
 - The gate is asked again at the commit. A policy accepted while the checkers ran holds.

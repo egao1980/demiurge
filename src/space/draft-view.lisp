@@ -272,9 +272,9 @@ matters whose a draft is."
 (defun %accepting-facts (space member resource arguments)
   "For the gate, when RESOURCE is the record of an open draft: is it expired; has MEMBER, or
 who is one with MEMBER, opened it or written in it; and does it change sections MEMBER may
-not read? The last is no reason not to turn it down, which ARGUMENTS say with :REJECT.
-Nothing for a thread that works in a draft: no lock of its space may be taken there, and the
-layer of the draft refuses."
+not read? The last is no reason not to turn it down or to send it back, which ARGUMENTS say
+with :REJECT and :RETURN. Nothing for a thread that works in a draft: no lock of its space
+may be taken there, and the layer of the draft refuses."
   (let ((record (and (%prefix-p "space/draft/" resource)
                      (space-open-p space)
                      (not (%acting-draft))
@@ -297,7 +297,7 @@ layer of the draft refuses."
                   (and (member one (cons (getf record :by) writers)
                                :key (lambda (name) (%one-with space name)) :test #'string=)
                        '(("own-draft")))
-                  (and (not (getf arguments :reject))
+                  (and (not (or (getf arguments :reject) (getf arguments :return)))
                        (notevery (lambda (change)
                                    (section-readable-p space member (drafted-name change)))
                                  changes)
@@ -331,7 +331,7 @@ space/intended in SPACE."
   "What the draft ID of SPACE would change there, as MEMBER may see it, a plist. MEMBER has
 opened it or needs the action read on space/draft/<n>.
 
-  :ID, :TITLE, :BY, :STATE, :NOTE  as SPACE-DRAFTS has them
+  :ID, :TITLE, :BY, :STATE, :NOTE, :ASKED-FOR  as SPACE-DRAFTS has them
   :SEEN      the number of the last event in the draft: the state that is shown here, for
              ACCEPT-DRAFT
   :CHANGES   the sections that are not what they were when the draft was opened, a list of
@@ -370,6 +370,7 @@ opened it or needs the action read on space/draft/<n>.
                   :by (getf record :by)
                   :state state
                   :note (getf record :note)
+                  :asked-for (getf record :asked-for)
                   :seen (view-seen view)
                   :changes (shown (view-changes view))
                   :follows (shown (view-follows view))
