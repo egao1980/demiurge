@@ -164,6 +164,7 @@
                          (test-op "demiurge/images/tests")
                          (test-op "demiurge/console/tests")
                          (test-op "demiurge/integration/tests")
+                         (test-op "demiurge/tutorial/tests")
                          (test-op "demiurge/tests"))))
 
 (defsystem "demiurge/improve"
@@ -822,6 +823,42 @@
   :components ((:file "desk" :pathname "demos/desk/desk")
                (:file "job" :pathname "demos/desk/job")
                (:file "desk-test" :pathname "tests/integration/desk-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/tutorial/tests"
+  :description "Does what docs/TUTORIAL.md says with this checkout, and compares the screens. tutorial/ has a system of its own, for the published package"
+  :depends-on ("demiurge"
+               "demiurge/space"
+               "demiurge/serve"
+               "demiurge/console"
+               "demiurge/console/terminal"
+               "ai-agent-protocol"
+               "capability-protocol"
+               "http-protocol"
+               "json-protocol"
+               "llm-protocol"
+               "llm-protocol-openai"
+               "log-protocol"
+               "mcp-protocol"
+               "mcp-backend-streamable-http"
+               "bordeaux-threads"
+               "event-backend-libuv"
+               "http-backend-async"
+               "sql-backend-sqlite3"
+               "crypto-backend-ironclad"
+               "json-backend-jzon"
+               "toml-backend-tomlet"
+               "rove")
+  :serial t
+  :pathname "tutorial"
+  :components ((:file "models")
+               (:file "house")
+               (:file "visitor")
+               (:file "reader")
+               (:file "steps")
+               (:file "tutorial-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
