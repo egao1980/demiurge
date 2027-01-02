@@ -7,11 +7,13 @@
 ;;; Who may, as rules
 
 (defparameter *lisp-rules*
-  '((rule lisp (:offer :lisp) :- (:me :person) (:may :start-image) (not (:watched)))
+  '((rule lisp (:offer :lisp) :- (not (:in-page)) (:me :person) (:may :start-image)
+          (not (:watched)))
     (rule instance (:offer :instance)
-     :- (:me :person) (:may :attach-instance) (not (:watched))))
-  "As *ATTENTION-RULES*. Facts: (:me :person); (:may action), what the gate lets the member do
-at once or after asking; (:watched), when somebody else can look at the window.")
+          :- (not (:in-page)) (:me :person) (:may :attach-instance) (not (:watched))))
+  "As *ATTENTION-RULES*. Facts: (:in-page), when a browser shows the console; (:me :person); (:may
+action), what the gate lets the member do at once or after asking; (:watched), when somebody
+else can look at the window.")
 
 (defun image-resource (console)
   (if (console-remote-p console) "repl/remote" "repl/here"))
@@ -49,6 +51,7 @@ words, and the same in the program's terms."
                    :facts (append
                            (when (person-p (manifest-member space member)) '((:me :person)))
                            (when (watched-p console (console-run console) model) '((:watched)))
+                           (when (console-in-page-p console) '((:in-page)))
                            (loop for (name action resource) in requests
                                  when (may-p space member action resource)
                                    collect `(:may ,name)))))
@@ -59,7 +62,9 @@ words, and the same in the program's terms."
                (literal (logic:reason-literal reason))
                (exact (format nil "the rule ~a needs ~(~s~)"
                               (logic:rule-name (logic:reason-rule reason)) literal)))
-          (cond ((eq :me (first literal)) (values nil "Only a person has a Lisp console." exact))
+          (cond ((console-in-page-p console)
+                 (values nil "The Lisp console is not in the browser yet. Use a terminal." exact))
+                ((eq :me (first literal)) (values nil "Only a person has a Lisp console." exact))
                 ((eq :may (first literal))
                  (destructuring-bind (action resource) (rest (assoc (second literal) requests))
                    (multiple-value-bind (words terms)

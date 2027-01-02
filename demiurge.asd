@@ -426,17 +426,33 @@
   :pathname "src/console"
   :components ((:file "terminal")))
 
+(defsystem "demiurge/console/web"
+  :version "0.46.1"
+  :description "The console of a space in the browser of this machine"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge/console"
+               (:version "ui-backend-webview" "0.11.0"))
+  :pathname "src/console"
+  :components ((:file "browser")))
+
 (defsystem "demiurge/console/wire"
   :version "0.46.1"
-  :description "The apps of served spaces over ui-wire: one run for each member, whom the wire decides"
+  :description "The apps of served spaces over ui-wire and in a browser: one run for each member, whom the server decides"
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/console"
                "demiurge/serve"
-               (:version "ui-wire" "0.16.0")
+               (:version "ui-wire" "0.17.0")
                "ui-wire/ws"
                (:version "ui-protocol" "0.29.1")
                "ui-protocol/headless"
+               ;; the pages: a run mounted behind the login here
+               (:version "ui-backend-webview" "0.11.0")
+               (:version "session-protocol" "0.3.1")
+               (:version "middleware-cross-origin" "0.2.0")
+               "canvas-protocol"
+               (:version "html-protocol" "0.7.1")
                (:version "secrets-protocol" "0.4.0")
                "encoding-protocol"
                "policy-protocol"
@@ -445,8 +461,10 @@
                "log-protocol"
                "quri"
                "bordeaux-threads")
+  :serial t
   :pathname "src/console"
-  :components ((:file "wire")))
+  :components ((:file "wire")
+               (:file "web")))
 
 (defsystem "demiurge/ingest"
   :version "0.46.1"
@@ -748,6 +766,7 @@
                "demiurge/console"
                "demiurge/console/terminal"
                "demiurge/console/wire"
+               "demiurge/console/web"
                "demiurge/serve"
                "demiurge/images"
                "supervisor-protocol"
@@ -763,6 +782,12 @@
                "policy-protocol"
                "bordeaux-threads"
                "event-backend-libuv"
+               (:version "html-protocol" "0.7.1")
+               (:version "html-backend-plump" "0.2.0")
+               "log-protocol"
+               "encoding-protocol"
+               "http-backend-async"
+               "http-protocol"
                "sql-backend-sqlite3"
                "crypto-backend-ironclad"
                "json-backend-jzon"
@@ -777,6 +802,7 @@
                (:file "lesson-test")
                (:file "people-test")
                (:file "wire-test")
+               (:file "web-test")
                (:file "lisp-test")
                (:file "assistant-test")
                (:file "draft-test")
