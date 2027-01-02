@@ -167,6 +167,18 @@ with a name, counts once the page is as far as the program."
   (click-in *chrome* text :right (plusp from))
   (rest-a-moment *chrome* run))
 
+(defun click-late (run text change)
+  "The person clicks on TEXT while the page is behind: the program is held until the click is there,
+and CHANGE is made meanwhile."
+  (let ((there (bt2:make-semaphore)))
+    (ui:ui-call (lambda () (bt2:wait-on-semaphore there :timeout *patience*)) :run run)
+    (unwind-protect
+         (progn (click-in *chrome* text)
+           (until (lambda () (ask *chrome* "told()")) "The click did not arrive.")
+           (funcall change))
+      (bt2:signal-semaphore there))
+    (rest-a-moment *chrome* run)))
+
 (defun press (run key &key text modifiers)
   (declare (ignore text))
   (press-in *chrome* key :modifiers modifiers)
@@ -181,7 +193,7 @@ with a name, counts once the page is as far as the program."
   (ask *chrome* "scroll(~:[false~;true~])" (eq :wheel-down direction)))
 
 (defun call-with-browser-hand (package function)
-  (let ((own (loop for mine in '(start finish settle screen click press type-text scroll)
+  (let ((own (loop for mine in '(start finish settle screen click click-late press type-text scroll)
                    for symbol = (find-symbol (string mine) package)
                    when (and symbol (fboundp symbol))
                      collect (cons symbol (fdefinition symbol))
