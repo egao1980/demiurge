@@ -159,10 +159,14 @@ content, and true for an error result."
 (defvar *gate-broken* nil
   "True: every question put to a layered policy is an error.")
 
+(defvar *gate-questions* 0
+  "How many questions were put to a layered policy.")
+
 (defmethod policy:evaluate-policy :around ((policy policy:layered-policy) request
                                            &key &allow-other-keys)
   "No rule can be written that fails, so the tests break the evaluation."
   (declare (ignore request))
+  (incf *gate-questions*)
   (when *gate-broken*
     (error "The gate is broken: hidden words."))
   (call-next-method))
@@ -172,6 +176,7 @@ content, and true for an error result."
     ("write" "key" "prompt" "value" "1") ("remove" "key" "plan")
     ("update" "changes" :changes) ("history") ("watch" "timeout" 0 "after" 0)
     ("fork") ("merge" "workspace" :workspace) ("discard" "workspace" :workspace)
+    ("draft" "do" "open" "title" "x")
     ("approvals") ("answer" "id" 1 "answer" "approve") ("ask" "expert" "worker" "prompt" "hi")
     ("correct" "key" "plan" "reason" "no") ("cases") ("lessons")
     ("propose" "expert" "worker" "text" "Look twice." "cases" ("correction/1"))

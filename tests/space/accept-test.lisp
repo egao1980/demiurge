@@ -970,6 +970,37 @@ other difference, or a section with a sensitive name together with another."
       (ok (accept s "owner" id))
       (ok (equal accepted (space:space-read s "owner" :plan))))))
 
+(deftest nothing-is-done-before-every-conflict-is-decided
+  (with-accepting (s draft id)
+    (space:space-write draft "claude-win" :plan "another")
+    (space:space-write draft "claude-win" :s5f/limit 20)
+    (space:space-write s "owner" :plan "mine")
+    (space:space-write s "owner" :s5f/limit 30)
+    (let ((before (journaled draft))
+          (asked '()))
+      ;; a value for the first, and no word about the second
+      (block refresh
+        (handler-bind ((space:draft-conflict
+                         (lambda (conflict)
+                           (push (space:draft-conflict-key conflict) asked)
+                           (if (rest asked)
+                               (return-from refresh)
+                               (use-value (if (equal "plan" (first asked)) "both" 25) conflict)))))
+          (space:refresh-draft s "claude-win" id)))
+      (ok (= 2 (length asked)))
+      (ok (= before (journaled draft)) "the value is not written"))
+    (testing "decided, both are in it"
+      (let ((after (handler-bind ((space:draft-conflict
+                                    (lambda (conflict)
+                                      (use-value (if (equal "plan" (space:draft-conflict-key conflict))
+                                                     "both"
+                                                     25)
+                                                 conflict))))
+                     (space:refresh-draft s "claude-win" id))))
+        (ok (null (getf after :behind)))
+        (ok (equal "both" (space:space-read draft "owner" :plan)))
+        (ok (eql 25 (space:space-read draft "owner" :s5f/limit)))))))
+
 (deftest what-was-removed-on-one-side
   (with-accepting (s draft id)
     (space:space-write draft "claude-win" :plan "another")

@@ -556,6 +556,20 @@
           (ok (equal '("z") (space:space-write draft "codex" :collab/tasks '("z"))))
           (ok (signals (space:space-write draft "codex" :result "z") 'space:space-forbidden)))))))
 
+(deftest who-may-see-a-draft
+  (with-draft (s draft id)
+    (flet ((ids (&rest arguments)
+             (mapcar (lambda (draft) (getf draft :id)) (apply #'space:space-drafts s arguments))))
+      (ok (space:draft-readable-p s "claude-win" id) "who opened it")
+      (ok (space:draft-readable-p s "owner" id))
+      (ok (not (space:draft-readable-p s "guest" id)))
+      (ok (not (space:draft-readable-p s "owner" 7)) "there is none")
+      (ok (equal (list id) (ids :member "claude-win")))
+      (ok (equal '() (ids :member "guest")))
+      (ok (equal (list id) (ids)) "without a member no gate is asked")
+      (space:close-draft s "claude-win" id)
+      (ok (not (space:draft-readable-p s "claude-win" id)) "it is gone"))))
+
 ;;; Its states
 
 (deftest an-assistant-has-no-more-in-a-draft-than-its-person

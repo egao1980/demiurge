@@ -9,6 +9,14 @@
   "How often a proposal is checked, because what its checkers read changed
 meanwhile, before SECTION-CHECK-STALE.")
 
+(defun checker-readable-p (space member name)
+  "May MEMBER be shown what the checker NAME of SPACE says of a value? It can say in its
+counterexample what it read: only who may read all that it watches, without asking anybody."
+  (let ((checker (find name (space-checkers space) :key #'checker-name :test #'equal)))
+    (and checker
+         (every (lambda (key) (section-readable-p space member key))
+                (checker-watch checker)))))
+
 (defun %needs-check-p (space member section)
   "Does a write of MEMBER (a member or a name) to SECTION wait for its checkers?
 What a person enters, a function computes or rules derive does not."

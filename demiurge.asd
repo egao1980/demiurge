@@ -239,6 +239,7 @@
                (:file "app")
                (:file "space-tool")
                (:file "space-lessons")
+               (:file "space-drafts")
                (:file "space-server")))
 
 (defsystem "demiurge/corporate"
@@ -665,7 +666,8 @@
                (:file "http-space-test")
                (:file "evaluation-test")
                (:file "draft-test")
-               (:file "accept-test"))
+               (:file "accept-test")
+               (:file "draft-tool-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
