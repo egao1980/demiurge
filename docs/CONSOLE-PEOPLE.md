@@ -156,6 +156,11 @@ A section may say `presentation = "text"`, `"table"`, `"record"`, `"list"` or
 - `schema = "string"` or `"markdown"`: one text field.
 - `fields = [...]`: one field for each, to add a row. The rows that are there
   can be ticked off to remove them.
+  The row gets the shape of those that are there: a record, or without names
+  where they have none, `("Friday" 2)`, with NIL for a field left empty (since
+  0.48.0, #216). An item with no rows gets a record. A list that an older
+  version left with both shapes is shown as a table, and the odd row can be
+  ticked off.
 - anything else: one field that takes Lisp data, with what is there now in it.
 
 A column whose values are all numbers takes a number; the rest is text. A form
