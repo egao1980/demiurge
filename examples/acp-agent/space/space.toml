@@ -1,0 +1,35 @@
+# A space to start with: what you decided, and what comes next. Copy it, and make it yours.
+
+[space]
+name = "desk"
+description = "What we decided, and what comes next."
+
+# The person at this machine. The command uses "local" when no --member is given.
+[[member]]
+name = "local"
+kind = "person"
+roles = ["owner"]
+
+[[section]]
+key = "decisions"
+relation = "decision"
+fields = ["what", "why"]
+
+[[section]]
+key = "plan"
+schema = "string"
+
+# It answers in the editor. Its model is in ../model.toml.
+[[expert]]
+name = "assistant"
+kind = "assistant"
+bundle = "model"
+roles = ["assistant"]
+
+# The files of the project, through the editor: each write is shown and asked about.
+[[tool]]
+catalogue = "editor"
+grants = ["read-file", "write-file"]
+
+[policy]
+rules = "rules/space.policy"

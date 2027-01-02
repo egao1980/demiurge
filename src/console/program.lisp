@@ -165,8 +165,9 @@ there, shows what it has."
 
 (defun refresh (console model)
   "MODEL, and the command that reads the space again, off the UI thread. One projection at
-a time: a change during one is seen by the next."
-  (cond ((model-projecting model)
+a time: a change during one is seen by the next. Without a window nothing is shown."
+  (cond (*at-once* model)
+        ((model-projecting model)
          (setf (model-dirty model) t)
          model)
         (t
@@ -288,56 +289,63 @@ it names has to be as it was shown, or FUNCTION is not called; and what came of 
   (let* ((space (console-space console))
          (person (console-member console))
          (turn *proposal*)
+         (cancelled-p *cancelled-p*)
          (id (and turn (turn-id turn))))
-    (flet ((note (state &optional said)
-             (when turn
-               (apply #'note-turn space person turn state (and said (list :outcome said))))))
+    (labels ((note (state &optional said)
+               (when turn
+                 (apply #'note-turn space person turn state (and said (list :outcome said)))))
+             (attempt ()
+               (handler-case
+                   (let ((value (space:call-with-approvals
+                                 space
+                                 (lambda ()
+                                   (when turn (require-unchanged space turn))
+                                   (funcall function))
+                                 :cancelled-p cancelled-p)))
+                     (if (or (stringp value)
+                             ;; it says itself what came of it
+                             (and (consp value)
+                                  (member (first value) '(:refused :conflict :moved :closing))))
+                         value
+                         done))
+                 (proposal-changed (condition)
+                   (list :changed (proposal-changed-names condition)))
+                 (space:section-stale (condition)
+                   (list :changed
+                         (list (section-name (space:section-stale-key condition)))))
+                 (space:space-forbidden (condition)
+                   (list :refused (refusal-text space condition)
+                         (princ-to-string condition)))
+                 (space:section-check-failed (condition)
+                   (list :refused
+                         (format nil "~a proposed a change to ~a. The check ~a refused it."
+                                 (space:section-check-failed-member condition)
+                                 (section-name (space:section-check-failed-key condition))
+                                 (space:section-check-failed-checker condition))
+                         (check-exactly space person condition)))
+                 (space:draft-error (condition)
+                   (list :refused (draft-trouble condition)
+                         (princ-to-string condition)))))
+             (run ()
+               (handler-bind
+                   ((error (lambda (condition) (note :failed (princ-to-string condition)))))
+                 (let ((result (attempt)))
+                   (cond ((atom result) (note :ran result))
+                         ((eq :moved (first result)) (note :ran (second result)))
+                         (t (note (first result) (princ-to-string (second result)))))
+                   result))))
       (setf (model-notice model) doing
             (model-notice-exact model) nil)
-      (values model
-              (ui:task (lambda ()
-                         (handler-bind
-                             ((error (lambda (condition) (note :failed (princ-to-string condition)))))
-                           (let ((result
-                                   (handler-case
-                                       (let ((value (space:call-with-approvals
-                                                     space
-                                                     (lambda ()
-                                                       (when turn (require-unchanged space turn))
-                                                       (funcall function)))))
-                                         (if (or (stringp value)
-                                                 ;; it says itself what came of it
-                                                 (and (consp value)
-                                                      (member (first value)
-                                                              '(:refused :conflict :moved :closing))))
-                                             value
-                                             done))
-                                     (proposal-changed (condition)
-                                       (list :changed (proposal-changed-names condition)))
-                                     (space:section-stale (condition)
-                                       (list :changed
-                                             (list (section-name (space:section-stale-key condition)))))
-                                     (space:space-forbidden (condition)
-                                       (list :refused (refusal-text space condition)
-                                             (princ-to-string condition)))
-                                     (space:section-check-failed (condition)
-                                       (list :refused
-                                             (format nil "~a proposed a change to ~a. The check ~a refused it."
-                                                     (space:section-check-failed-member condition)
-                                                     (section-name (space:section-check-failed-key condition))
-                                                     (space:section-check-failed-checker condition))
-                                             (check-exactly space person condition)))
-                                     (space:draft-error (condition)
-                                       (list :refused (draft-trouble condition)
-                                             (princ-to-string condition))))))
-                             (cond ((atom result) (note :ran result))
-                                   ((eq :moved (first result)) (note :ran (second result)))
-                                   (t (note (first result) (princ-to-string (second result)))))
-                             result)))
-                       :message (if turn (list :assistant-done id) '(:done))
-                       :error-message (if turn
-                                          (list :assistant-broke id failing)
-                                          (list :failed failing)))))))
+      (cond (*at-once*
+             (funcall *at-once* #'run)
+             model)
+            (t
+             (values model
+                     (ui:task #'run
+                              :message (if turn (list :assistant-done id) '(:done))
+                              :error-message (if turn
+                                                 (list :assistant-broke id failing)
+                                                 (list :failed failing)))))))))
 
 (defun take-result (model result)
   "Say RESULT, what came of ACT: a text or NIL, or (:refused TEXT EXACT); (:conflict TEXT CONFLICT),

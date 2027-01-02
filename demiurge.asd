@@ -122,6 +122,7 @@
                            "demiurge/console"
                            "demiurge/console/terminal"
                            "demiurge/console/wire"
+                           "demiurge/acp"
                            "demiurge/ingest"
                            "demiurge/workflows"
                            "demiurge/bundle"
@@ -164,6 +165,7 @@
                          (test-op "demiurge/collab/tests")
                          (test-op "demiurge/images/tests")
                          (test-op "demiurge/console/tests")
+                         (test-op "demiurge/acp/tests")
                          (test-op "demiurge/integration/tests")
                          (test-op "demiurge/tests"))))
 
@@ -414,7 +416,8 @@
                (:file "drafts")
                (:file "draft-work")
                (:file "assistant")
-               (:file "run")))
+               (:file "run")
+               (:file "conversation")))
 
 (defsystem "demiurge/console/terminal"
   :version "0.50.0"
@@ -448,6 +451,42 @@
                "bordeaux-threads")
   :pathname "src/console"
   :components ((:file "wire")))
+
+(defsystem "demiurge/acp"
+  :version "0.50.0"
+  :description "A space as an agent of the Agent Client Protocol: an editor as a way into it"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge/console"
+               "demiurge/space"
+               "demiurge"
+               ;; the option --expert
+               "demiurge/bundle"
+               (:version "acp-protocol" "0.2.0")
+               (:version "acp-backend-stdio" "0.2.0")
+               (:version "ai-agent-protocol" "0.29.0")
+               (:version "policy-protocol" "0.9.0")
+               ;; the MCP servers of the editor
+               (:version "mcp-protocol" "0.11.0")
+               (:version "mcp-backend-stdio" "0.5.0")
+               (:version "cl-stack-pathlib" "0.27.0")
+               (:version "json-protocol" "0.20.0")
+               "cli-protocol"
+               "cli-backend-clingon"
+               ;; what an open space needs
+               "event-backend-libuv"
+               "sql-backend-sqlite3"
+               "crypto-backend-ironclad"
+               "json-backend-jzon"
+               "toml-backend-tomlet"
+               "bordeaux-threads")
+  :serial t
+  :pathname "src/acp"
+  :components ((:file "package")
+               (:file "session")
+               (:file "tools")
+               (:file "agent")
+               (:file "command")))
 
 (defsystem "demiurge/ingest"
   :version "0.50.0"
@@ -783,6 +822,34 @@
                (:file "assistant-test")
                (:file "draft-test")
                (:file "draft-work-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
+                      (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/acp/tests"
+  :description "Tests of a space as an ACP agent (docs/ACP-AGENT.md), from the side of the editor"
+  :depends-on ("demiurge/acp"
+               "demiurge/console"
+               "demiurge/space"
+               "demiurge"
+               "acp-protocol"
+               "acp-backend-stdio"
+               "ai-agent-protocol"
+               "llm-protocol"
+               "mcp-protocol"
+               "mcp-backend-stdio"
+               "cl-stack-pathlib"
+               "json-protocol"
+               "process-protocol"
+               "bordeaux-threads"
+               (:version "rove" "0.15.1"))
+  :serial t
+  :pathname "tests/acp"
+  :components ((:file "package")
+               (:file "fixture")
+               (:file "agent-test")
+               (:file "file-test")
+               (:file "process-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

@@ -56,6 +56,11 @@
      (forbid :id "instance-is-for-persons" :action "attach-instance" :when (not (kind "person")))
      (forbid :id "instance-is-named" :action "attach-instance" :when (not (named))
              :feedback "An operator rule has to name attach-instance on what is asked for.")
+     (forbid :id "an-editor-is-of-a-person" :action "answer-in-editor" :when (not (kind "person")))
+     (forbid :id "an-editor-is-named" :action "answer-in-editor" :when (not (named))
+             :feedback "An operator rule has to name answer-in-editor on space/approval.")
+     (forbid :id "a-server-is-named" :action "connect" :when (not (named))
+             :feedback "An operator rule has to name connect on the server.")
      (forbid :id "no-more-than-its-person" :when (person-forbidden)
              :feedback "An assistant may do no more than the person it works for.")
      (ask :id "asked-as-its-person" :when (person-asked))
@@ -261,7 +266,8 @@ strings) with ARGUMENTS."
                            (%accepting-facts space member resource arguments)))
                   ((and (string= action "open") (string= resource "space/draft"))
                    (%opening-facts space member))
-                  ((member action '("start-image" "attach-instance") :test #'string=)
+                  ((member action '("start-image" "attach-instance" "answer-in-editor" "connect")
+                           :test #'string=)
                    (and (%named-p space action resource facts) '(("named"))))))))
 
 ;;; The gate

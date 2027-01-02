@@ -1,0 +1,15 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  (permit :id agents-read :action read :when (role agent))
+  (permit :id agents-plan :action write :resource "plan" :when (role agent))
+  ;; the assistant: each of it only when its person may too, and a change after their yes
+  (permit :id assistant-reads :action read :when (role assistant))
+  (permit :id assistant-plans :action write :resource "plan" :when (role assistant))
+  (permit :id assistant-files :action call :resource "editor/*" :when (role assistant))
+  ;; a yes in an editor is not enough for this one: a person looks at it in the console
+  (ask :id releases-are-looked-at :action write :resource "release" :when (role assistant)
+       :feedback "A release goes to customers.")
+  (permit :id workers-read :action read :when (role worker))
+  (permit :id workers-write :action write :resource (:exact "verdicts") :when (role worker))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

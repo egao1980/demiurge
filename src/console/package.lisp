@@ -73,6 +73,29 @@
    #:cancel-proposal
    #:correct-answer
    #:suggest-prompt
-   #:console-remote-p)
+   #:console-remote-p
+   #:make-conversation
+   #:not-a-person
+   #:not-waiting
+   #:conversation-id
+   #:conversation-space
+   #:conversation-person
+   #:conversation-assistant
+   #:conversation-record
+   #:conversation-commands
+   #:conversation-needs
+   #:converse
+   #:give-up
+   #:confirm-proposal
+   #:drop-proposal
+   #:turn-state
+   #:turn-outcome
+   #:turn-refusal
+   #:turn-texts
+   #:turn-looks-p
+   #:look-texts
+   #:proposal-words
+   #:proposal-texts
+   #:proposal-change)
   (:documentation
    "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))

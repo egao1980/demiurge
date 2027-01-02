@@ -8,3 +8,8 @@
 
 # cl-repository client lock (local tool state)
 cl-repo.lock
+
+# executables saved by cl-repo bundle, and the lock of demiurge/acp
+/examples/acp-agent/dist/
+/demos/editor/dist/
+.acp.lock

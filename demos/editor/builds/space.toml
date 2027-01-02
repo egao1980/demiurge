@@ -1,0 +1,56 @@
+# The demo space: what to do with a failed build. The owner works in it from an editor.
+
+[space]
+name = "builds"
+description = "What to do with a failed build."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "incidents"
+relation = "incident"
+fields = ["build", "kind"]
+
+[[section]]
+key = "verdicts"
+relation = "verdict"
+fields = ["build", "action"]
+
+[[section]]
+key = "plan"
+schema = "string"
+
+[[section]]
+key = "release"
+schema = "string"
+
+[[expert]]
+name = "triage"
+kind = "rules"
+roles = ["worker"]
+rules = "rules/triage.dl"
+watch = ["incidents"]
+sections = ["verdicts"]
+
+# The assistant answers in the editor. Its model is the one of the expert-domain "house-model".
+[[expert]]
+name = "assistant"
+kind = "assistant"
+bundle = "house-model"
+roles = ["assistant"]
+
+# The files of the project, through the editor.
+[[tool]]
+catalogue = "editor"
+grants = ["read-file", "write-file"]
+
+[policy]
+rules = "rules/space.policy"

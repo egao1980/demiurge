@@ -1,0 +1,8 @@
+(defpolicy operator ()
+  (permit :id owner :when (role owner))
+  (permit :id manifest :action read :resource (:exact "space/manifest"))
+  ;; the assistant does nothing that you may not, and changes nothing before your yes
+  (permit :id assistant-reads :action read :when (role assistant))
+  (permit :id assistant-writes :action write :when (role assistant))
+  (permit :id assistant-files :action call :resource "editor/*" :when (role assistant))
+  (default (forbid :id no-operator-rule :feedback "No operator rule permits this.")))

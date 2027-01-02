@@ -8,6 +8,8 @@
 never for a new proposal. STATE: :THINKING; :ANSWERED; :WAITING, for the person to say yes;
 :RUNNING; :DONE; :CANCELLED; :FAILED."
   id state question
+  ;; the conversation it belongs to when that has no window (conversation.lisp), a text
+  session
   ;; the member the assistant is here
   member
   ;; what the model was given besides the question, and what it said
@@ -22,11 +24,21 @@ never for a new proposal. STATE: :THINKING; :ANSWERED; :WAITING, for the person 
   basis
   ;; what is said besides: that something changed
   note
+  ;; without a window: what came of it, in words
+  outcome
   ;; the case the person made of it
   correction)
 
 (defvar *proposal* nil
   "The turn whose command runs now: as the assistant, after its person said yes.")
+
+(defvar *at-once* nil
+  "NIL, or a function that is called with what ACT would do off the UI thread, a function that
+returns what came of it. A conversation without a window (conversation.lisp) is on a thread of
+its own already.")
+
+(defvar *cancelled-p* (constantly nil)
+  "A function of no arguments: has the person who waits for what runs now given up?")
 
 (define-condition proposal-changed (console-error)
   ((names :initarg :names :reader proposal-changed-names))
@@ -62,5 +74,10 @@ never for a new proposal. STATE: :THINKING; :ANSWERED; :WAITING, for the person 
              (append (and (turn-reply turn) (list :answer (turn-reply turn)))
                      (and (turn-command turn)
                           (list :command (command:unparse-invocation (turn-command turn))))
+                     (and (turn-session turn)
+                          (list :session (turn-session turn)
+                                ;; who loads the conversation has to be able to read them still
+                                :about (loop for (kind name) in (turn-evidence turn)
+                                             when (eq :item kind) collect (princ-to-string name))))
                      details))
     (space:space-not-open () nil)))

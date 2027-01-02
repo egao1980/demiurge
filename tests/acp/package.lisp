@@ -1,0 +1,12 @@
+(defpackage #:demiurge/acp/tests
+  (:use #:cl #:rove)
+  (:local-nicknames (#:space #:demiurge/space)
+                    (#:console #:demiurge/console)
+                    (#:editor #:demiurge/acp)
+                    (#:acp #:acp-protocol)
+                    (#:stdio #:acp-backend-stdio)
+                    (#:agent #:ai-agent-protocol)
+                    (#:llm #:llm-protocol)
+                    (#:mcp #:mcp-protocol)
+                    (#:path #:cl-stack-pathlib)
+                    (#:bt2 #:bordeaux-threads-2)))

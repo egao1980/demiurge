@@ -39,11 +39,14 @@ memory. What the assistant is told is in the space, and what it can do is the ap
              :message (format nil "the space ~a has no assistant with a model"
                               (ds:space-name space)))))
 
-(defun run-assistant-turn (space person question context)
+(defun run-assistant-turn (space person question context &key tools)
   "What the assistant of SPACE answers PERSON, a name, who asks QUESTION: a text. It gets the
-prompt of the space, then CONTEXT, a text, then the question, in one turn of its harness with
-no tools. The turn is made as the member `assistant for PERSON` and has its receipt
-(HARNESS-TURNS)."
+prompt of the space, then CONTEXT, a text, then the question, in one turn of its harness. The
+turn is made as the member `assistant for PERSON` and has its receipt (HARNESS-TURNS).
+
+TOOLS, agent tools, are none in the console. Of those that an app gives it the turn is offered
+what the manifest grants and the gate does not forbid that member, and each call is asked at
+the gate and recorded."
   (let* ((ks (%require-assistant-ks space))
          (member (or (ds:assistant-member space person)
                      (error 'invalid-expert
@@ -60,6 +63,7 @@ no tools. The turn is made as the member `assistant for PERSON` and has its rece
                                   :skills (list (ds:assistant-prompt space) context)
                                   :session (format nil "~a/assistant/~a" (ds:space-name space)
                                                    (%turn-id))
+                                  :tools tools
                                   :agent (%bare-agent ks)))
           :text)))
 
