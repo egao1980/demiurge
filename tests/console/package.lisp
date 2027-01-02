@@ -5,6 +5,8 @@
                     (#:serve #:demiurge/serve)
                     (#:space #:demiurge/space)
                     (#:bb #:blackboard-protocol)
+                    (#:llm #:llm-protocol)
+                    (#:agent #:ai-agent-protocol)
                     (#:images #:demiurge/images)
                     (#:sup #:supervisor-protocol)
                     (#:pp #:process-protocol)

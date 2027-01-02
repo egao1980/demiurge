@@ -398,11 +398,14 @@ that name loaded earlier is replaced, and closed first if it is open."
            (members (%make-members (cdr (assoc "member" tables :test #'string=))))
            (sections (%make-sections (cdr (assoc "section" tables :test #'string=)) file))
            (experts (%make-experts (cdr (assoc "expert" tables :test #'string=))))
+           (sections (%with-assistant-section sections experts))
+           (assistants (%make-assistants experts members))
            (checkers (%make-checkers (cdr (assoc "checker" tables :test #'string=)) file))
            (harnesses (%make-harnesses (cdr (assoc "harness" tables :test #'string=))))
            (rules (getf (cdr (assoc "policy" tables :test #'string=)) :rules)))
       (%check-unique (append (mapcar #'member-name members)
-                             (mapcar #'expert-entry-name experts))
+                             (mapcar #'expert-entry-name experts)
+                             (mapcar #'member-name assistants))
                      "the member or expert name" file)
       (%check-unique (mapcar (lambda (section) (%lower (section-key section))) sections)
                      "the section key" file)
@@ -413,6 +416,7 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%check-solver-experts experts sections directory file)
       (%check-reflection-experts experts sections file)
       (%check-control-experts experts sections file)
+      (%check-assistant experts harnesses file)
       (%check-derivations experts file)
       (%check-checkers checkers sections experts directory file)
       (%check-harness-references
@@ -423,6 +427,8 @@ that name loaded earlier is replaced, and closed first if it is open."
       (%register-space
        (make-instance
         'space
+        :assistants
+        assistants
         :name name
         :description (getf header :description)
         :checkers

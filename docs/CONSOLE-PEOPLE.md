@@ -216,9 +216,10 @@ last said to you; then the tabs on the left and the chosen item on the right.
 REPL on an image of the person's own. With it on, the tabs and the item
 (`"body"`) and the pane (`"lisp"`) are the two halves of a vertical split
 (`"work"`); off, `"body"` is a child of the window again and nothing of the pane
-is in the tree. The line where a person writes to the assistant in their own
-words (#150) goes below everything, the pane included: the last child of
-`"main"` before the forms and the palette.
+is in the tree. The line where a person writes to the [assistant](ASSISTANT.md)
+in their own words (`"ask"`, Ctrl+G) is below everything, the pane included: the
+last child of `"main"` before the forms and the palette. What the assistant
+answers is under what the console last said (`"answer"`), while there is one.
 
 ## Agents
 

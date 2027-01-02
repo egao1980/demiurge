@@ -132,21 +132,23 @@ case of an impasse is in the record of the impasse, and has what the section was
          (reason (%string-argument arguments "reason"))
          (replaces (%string-argument arguments "replaces"))
          (cases (%string-list-argument arguments "cases"))
-         (expert (%find-expert-entry space name)))
+         (expert (%find-expert-entry space name))
+         (kind (and expert (space:expert-entry-kind expert))))
     ;; before anything is said about the expert
     (when (eq :forbid (%effect space member "propose" (%learned-resource name)))
       (%require server space member "propose" (%learned-resource name)))
+    (when (and replaces (member kind '(:agent :assistant)))
+      (%bad-request "only a rule replaces another"))
     (let ((id (call-with-server-approvals
                server space
                (lambda ()
-                 (cond ((not (and expert (string-equal "agent" (space:expert-entry-kind expert))))
-                        (space:propose-rule space member name text
-                                            :cases cases :replaces replaces :reason reason))
-                       (replaces
-                        (%bad-request "a skill replaces nothing"))
-                       (t
-                        (space:propose-skill space member name text
-                                             :cases cases :reason reason)))))))
+                 (case kind
+                   (:agent (space:propose-skill space member name text
+                                                :cases cases :reason reason))
+                   (:assistant (space:propose-prompt space member text
+                                                     :cases cases :reason reason))
+                   (t (space:propose-rule space member name text
+                                          :cases cases :replaces replaces :reason reason)))))))
       (%data-result (%lesson-json space member (%find-lesson space id))))))
 
 (defun %known-lesson (server space member arguments action)

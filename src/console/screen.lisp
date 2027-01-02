@@ -18,10 +18,13 @@
 
 (defun shown-name (name &optional exact)
   "The name of the item NAME on the screen. The section that keeps the corrections is
-called what the screen calls them; EXACT: every item by its own name."
-  (if (and (not exact) (stringp name) (string-equal name *rejections*))
-      "corrections"
-      name))
+called what the screen calls them, and so is what the assistant is told; EXACT: every item by
+its own name."
+  (cond ((or exact (not (stringp name))) name)
+        ((string-equal name *rejections*) "corrections")
+        ((string= name *prompt-item*) "how the assistant works")
+        ((string= name *answer-item*) "an answer of the assistant")
+        (t name)))
 
 (defparameter *says-width* 28
   "Characters of what an item says in the table of items, and *WHERE-WIDTH* of where it
@@ -33,7 +36,7 @@ comes from: a table that is too wide for its place cuts the names of the items."
         ((corrections-p entry)
          (let ((latest (first (last (entry-value entry)))))
            (format nil "~d, the last: ~a is wrong"
-                   (length (entry-value entry)) (getf latest :entry))))
+                   (length (entry-value entry)) (shown-name (getf latest :entry)))))
         (t (value-line (entry-value entry) :fields (entry-fields entry)
                                            :presentation (entry-presentation entry)
                                            :width *says-width*))))
@@ -231,6 +234,7 @@ whole sentence is the name of the node, for who reads the tree and not the scree
 (defun kind-words (kind)
   (case kind
     (:function "a function") (:rules "rules") (:agent "an agent")
+    (:assistant "your assistant")
     (:constraints "constraints") (:optimize "an optimizer")
     (t (string-downcase kind))))
 
@@ -310,7 +314,7 @@ whole sentence is the name of the node, for who reads the tree and not the scree
     (let ((instead (remove (list :not value) expect :test #'equal)))
       (ui:stack
        (remove nil
-               (list (ui:text (format nil "~a said ~a is wrong: ~a" by entry reason) :key "said")
+               (list (ui:text (format nil "~a said ~a is wrong: ~a" by (shown-name entry) reason) :key "said")
                      (ui:text (if origin
                                   (format nil "  It said: ~a (~a)" (value-line value :width 60)
                                           (origin-phrase origin author))
@@ -405,9 +409,25 @@ asked of it in one row, what changes it in the next."
     (:ran (format nil "Why did ~a run?" name))
     (:lesson (format nil "Suggestion ~d" name))))
 
-(defun detail-pane (model snapshot)
+(defun long-detail-p (model snapshot)
+  "Is what is open longer than a screen has room for: a text of many lines, or an explanation
+with many steps?"
   (destructuring-bind (&optional kind name) (model-detail model)
-    (ui:stack
+    (let ((text (case kind
+                  (:show (let ((entry (find-entry snapshot name)))
+                           (and entry (entry-value entry))))
+                  (:lesson (getf (find name (snapshot-lessons snapshot)
+                                       :key (lambda (lesson) (getf lesson :id)))
+                                 :text)))))
+      (or (and (stringp text) (< 800 (length text)))
+          (< 16 (length (snapshot-lines snapshot)))))))
+
+(defun detail-pane (model snapshot)
+  "The item or the suggestion that is open. A long one scrolls, so that it does not push the
+line at the foot of the window out of sight."
+  (destructuring-bind (&optional kind name) (model-detail model)
+    (funcall
+     (if (long-detail-p model snapshot) #'ui:scroll #'ui:stack)
      (if (null kind)
          (list (ui:text "Pick an item to read it, to ask how we know it, or to change it."
                         :key "none"))
@@ -510,12 +530,15 @@ window, so it is said here only when the space does not say what it is for."
                           (if (model-picking model) (picking-bar model) notice)
                           (and (model-exact model) (model-notice-exact model)
                                (ui:text (model-notice-exact model) :key "notice-exact"))
+                          (answer-pane console model)
                           (attached-sign model)
                           (if (model-lisp-shown model)
                               (ui:split (list body (lisp-pane console model snapshot))
                                         :key "work" :direction :vertical :position 50)
                               body)
+                          (ask-line console model)
                           (or (and (model-form model) (item-form snapshot (model-form model))
                                    (list (item-form snapshot (model-form model))))
+                              (and (answer-form model) (list (answer-form model)))
                               (cmd:command-surfaces model))))))
      :key "main" :title (format nil "Space ~a" (space:space-name (console-space console))))))

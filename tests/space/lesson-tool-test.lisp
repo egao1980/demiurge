@@ -179,3 +179,26 @@
                  (try-it s 2)
                  (ok (equal "accepted" (gethash "state" (call-as nil server "op" "accept" "id" 2))))))
           (serve:stop-space-server server))))))
+
+(deftest a-prompt-for-the-assistant-over-the-tool
+  (with-assistant-space (s)
+    (let ((server (serve:make-space-server (list s))))
+      (unwind-protect
+           (progn
+             (correct-it s :expect '((:has "short")))
+             (ok (equal "correction/1"
+                        (get-in (call-as "claude-win" server "op" "cases" "expert" "assistant")
+                                "cases" 0 "case")))
+             (let ((proposed
+                     ;; not claude: who wrote a lesson is refused by another rule first
+                     (call-as "owner" server "op" "propose" "expert" "assistant"
+                              "text" "Be short." "cases" '("correction/1"))))
+               (ok (equal "prompt" (gethash "kind" proposed))))
+             (ok (equal "passed" (gethash "state" (call-as "claude-win" server "op" "trial" "id" 1))))
+             (ok (search "a-person-puts-a-prompt-in-force"
+                         (reason-or-text "claude-win" server "op" "accept" "id" 1)))
+             (call-as "owner" server "op" "accept" "id" 1)
+             (ok (equal "Be short." (space:assistant-prompt s)))
+             (testing "nobody is the assistant of a person over the wire"
+               (ok (reason-or-text "assistant for owner" server "op" "read" "key" "plan"))))
+        (serve:stop-space-server server)))))

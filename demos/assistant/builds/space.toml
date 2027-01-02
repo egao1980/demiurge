@@ -1,0 +1,57 @@
+# The demo space: what to do with a failed build. The owner works in it with the assistant at
+# the foot of the console.
+
+[space]
+name = "builds"
+description = "What to do with a failed build."
+
+[[member]]
+name = "owner"
+kind = "person"
+roles = ["owner"]
+
+[[member]]
+name = "claude"
+kind = "agent"
+roles = ["agent"]
+
+[[section]]
+key = "incidents"
+relation = "incident"
+fields = ["build", "kind"]
+
+[[section]]
+key = "verdicts"
+relation = "verdict"
+fields = ["build", "action"]
+
+[[section]]
+key = "plan"
+schema = "string"
+
+# The corrections are kept here, those of the assistant too.
+[[section]]
+key = "rejections"
+
+# The space takes suggestions.
+[[section]]
+key = "space/lesson"
+
+[[expert]]
+name = "triage"
+kind = "rules"
+roles = ["worker"]
+rules = "rules/triage.dl"
+watch = ["incidents"]
+sections = ["verdicts"]
+
+# The assistant. Its model is the first agent of the expert-domain "house-model", which
+# script.lisp registers; what it is told is the item "how the assistant works".
+[[expert]]
+name = "assistant"
+kind = "assistant"
+bundle = "house-model"
+roles = ["assistant"]
+
+[policy]
+rules = "rules/space.policy"

@@ -285,6 +285,7 @@ Each slice is a queue item; the queue ranks them, this list gives the dependenci
 | S10 | #55 | tasks with bids and a rule that awards (section 11), and needs decided by a rule | S7 | done, 0.23.0 ([SPACE-S10.md](SPACE-S10.md)); collab-protocol 0.7.0, collab-backend-sql 0.6.0, collab-mcp 0.8.0 |
 | S11 | #56 | learning through review: rules and skills proposed from impasses and corrections, trialled by `demiurge/improve` (section 11, [SPACE-S11.md](SPACE-S11.md)) | S5e | done, 0.26.0; over the tool `space` and in the console in 0.28.0 (#116) |
 | S12 | #96 | `constraints` and `optimize` experts and checker kinds: SAT over section facts, `optimize-protocol` with its logical acceptance checker | S5c, S5d, S5f | done, 0.21.0; sat-protocol 0.9.0, logic-protocol 0.11.0, optimize-protocol 0.14.0 |
+| | #150 | the assistant at the foot of the console: answers from the record, one command that waits for a yes, a prompt that is part of the space ([ASSISTANT.md](ASSISTANT.md)) | S4, S6, S11 | done, 0.33.0 |
 | W0 | #137 | an image launcher for a space, shared by worker images and the user's REPL image (#129) | | open |
 | W1 | #138 | where an expert runs: `[[worker]]`, `runs`, placement rules, the gate action ([WORKERS.md](WORKERS.md)) | S1 | open |
 | W2 | #139 | the worker image; the function of a `function` expert computed in it; same result either way | W0, W1 | open |
@@ -305,7 +306,7 @@ Drafts (#161 to #166) are designed in [DRAFTS.md](DRAFTS.md) (#157): a sandboxed
 Follow-ups split off the finished slices, each its own queue item:
 
 - Served space: why, how and reads as of an event (#78); typed questions as MCP elicitation (#79); query and stale entries (#87); list and abandon proposals (#93); a CLI command that serves a space by name, with a lock on its journal (#82); `watch` and `history` read the whole journal on each call (#146).
-- Board: versions of sections, refuse a stale write (#80); `ask-expert`, the AG-UI runner and the A2A handler on the space's board, not a fresh one per call (#81).
+- Board: versions of sections over the tool `space`, refuse a stale write (#80; in Lisp it is `space-write :seen` since 0.33.0); `ask-expert`, the AG-UI runner and the A2A handler on the space's board, not a fresh one per call (#81).
 - Tools: record and replay MCP, skill and asynchronous tools, and give operations the request id (#75). Until then replay is safe for function tools only.
 - Checkers: ask an agent expert again with the counterexample (#92).
 - Smaller: the session name of an expert's run (#71); a revised knowledge source loses its tool grants (#69); `parse-expert-config` on a TOML string on Windows (#68); a collab test that never reaches the merge (#91).

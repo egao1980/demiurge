@@ -54,12 +54,14 @@
                (:file "control")
                (:file "impasses")
                (:file "learning")
+               (:file "assistant-prompt")
+               (:file "assistant")
                (:file "tool-calls")
                (:file "evaluation"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
-  :version "0.32.1"
+  :version "0.33.0"
   :description "Self-improving expert-system core for cl-stack (defexpert + agent-ks + controller)"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -149,6 +151,7 @@
                (:file "harness")
                (:file "acp-harness")
                (:file "reflection")
+               (:file "assistant")
                (:file "echo-expert" :pathname "../examples/echo-expert")
                (:file "decision-expert" :pathname "../examples/decision-expert")
                (:file "cl-dev-expert" :pathname "../examples/cl-dev-expert"))
@@ -365,6 +368,8 @@
   :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("demiurge/space"
+               ;; the turns of the assistant
+               "demiurge"
                ;; the trial of a lesson
                "demiurge/improve"
                "demiurge/images"
@@ -379,6 +384,8 @@
                (:version "command-protocol" "0.1.2")
                (:version "ui-protocol" "0.29.1")
                "ui-protocol/commands"
+               ;; what a suggested prompt changes
+               (:version "diff-protocol" "0.5.2")
                "sexp-protocol"
                "serdes-protocol"
                "canvas-protocol"
@@ -393,10 +400,12 @@
                (:file "attention")
                (:file "feed")
                (:file "forms")
+               (:file "turn")
                (:file "program")
                (:file "screen")
                (:file "lisp")
                (:file "lessons")
+               (:file "assistant")
                (:file "run")))
 
 (defsystem "demiurge/console/terminal"
@@ -643,6 +652,7 @@
                (:file "memory-test")
                (:file "impasse-test")
                (:file "learning-test")
+               (:file "assistant-test")
                (:file "approvals-test")
                (:file "serve-space-test")
                (:file "lesson-tool-test")
@@ -715,7 +725,10 @@
 
 (defsystem "demiurge/console/tests"
   :description "Tests of slice S6 (docs/SPACE-S6.md): the console over a space, and over ui-wire"
-  :depends-on ("demiurge/console"
+  :depends-on ("demiurge"
+               "llm-protocol"
+               "ai-agent-protocol"
+               "demiurge/console"
                "demiurge/console/terminal"
                "demiurge/console/wire"
                "demiurge/serve"
@@ -747,7 +760,8 @@
                (:file "lesson-test")
                (:file "people-test")
                (:file "wire-test")
-               (:file "lisp-test"))
+               (:file "lisp-test")
+               (:file "assistant-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))

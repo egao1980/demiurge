@@ -10,6 +10,7 @@
                     (#:logic #:logic-protocol)
                     (#:datalog #:logic-backend-datalog)
                     (#:command #:command-protocol)
+                    (#:diff #:diff-protocol)
                     (#:sexp #:sexp-protocol)
                     (#:canvas #:canvas-protocol)
                     (#:ui #:ui-protocol)
@@ -58,6 +59,12 @@
    #:restart-lisp
    #:use-instance
    #:leave-instance
+   ;; the assistant (docs/ASSISTANT.md)
+   #:ask-assistant
+   #:do-proposal
+   #:cancel-proposal
+   #:correct-answer
+   #:suggest-prompt
    #:console-remote-p)
   (:documentation
    "The console of a space: a ui-protocol program over its sections (docs/SPACE-S6.md)."))

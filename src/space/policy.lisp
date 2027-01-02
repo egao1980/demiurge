@@ -38,6 +38,13 @@
      (forbid :id "instance-is-for-persons" :action "attach-instance" :when (not (kind "person")))
      (forbid :id "instance-is-named" :action "attach-instance" :when (not (named))
              :feedback "An operator rule has to name attach-instance on what is asked for.")
+     (forbid :id "no-more-than-its-person" :when (person-forbidden)
+             :feedback "An assistant may do no more than the person it works for.")
+     (ask :id "asked-as-its-person" :when (person-asked))
+     (forbid :id "prompt-is-for-persons" :action "write" :resource (:exact "space/assistant/prompt")
+             :when (not (kind "person")))
+     (forbid :id "a-person-puts-a-prompt-in-force" :action "accept"
+             :when (and (assistant-lesson) (not (kind "person"))))
      (default (forbid :id "no-role"))))
   "The envelope of every space. Its forbids hold for the owner too.")
 
@@ -185,12 +192,14 @@ all the rest through and does not say this."
 strings) with ARGUMENTS."
   (let ((facts (%member-facts space member)))
     (append facts
+            (%person-facts space member action resource arguments)
             (cond ((member action '("read" "write") :test #'string=)
                    (%section-facts space member resource))
                   ((string= action "call")
                    (%tool-facts space resource))
                   ((string= action "accept")
-                   (%lesson-facts space member arguments))
+                   (append (%lesson-facts space member arguments)
+                           (%assistant-lesson-facts space resource)))
                   ((member action '("start-image" "attach-instance") :test #'string=)
                    (and (%named-p space action resource facts) '(("named"))))))))
 
