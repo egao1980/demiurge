@@ -51,16 +51,16 @@ before *DRAFT-SECONDS*."
 
 (defun changeable-names (space member id)
   "The items MEMBER can change in the draft ID."
-  (handler-case
-      (when (space:draft-workable-p space member id)
-        (let ((draft (space:draft-space space id)))
+  (and (space:draft-workable-p space member id)
+       (read-in-draft
+        space id
+        (lambda (draft)
           (remove-if (lambda (name)
                        (or (instance-section-p name)
                            (space:section-derived-by draft name)
                            (not (may-p draft member "write" name))))
                      (readable-names draft member
-                                     (space:space-read draft member :space/manifest)))))
-    (space:draft-error () nil)))
+                                     (space:space-read draft member :space/manifest)))))))
 
 (defun changeable-part (model shown)
   "The items the member can change in the draft: each opens as it is there."

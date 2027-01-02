@@ -489,7 +489,8 @@ message DEFAULT."
          (setf (model-projecting model) nil
                (model-notice model) (format nil "~a" (first arguments))
                (model-notice-exact model) nil)
-         model)
+         ;; what changed meanwhile is still to be read
+         (if (model-dirty model) (refresh console model) model))
         (:done (refresh console (take-result model (first arguments))))
         (:failed
          (setf (model-notice model) (format nil "~a: ~a" (first arguments) (second arguments))

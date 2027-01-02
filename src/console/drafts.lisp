@@ -6,6 +6,18 @@
 (defun draft-resource (id)
   (format nil "space/draft/~d" id))
 
+(defun read-in-draft (space id function)
+  "What FUNCTION returns for the draft ID, or NIL when there is none or it ends meanwhile: nobody
+holds it while it is read, and on a draft that is closed any reading may fail."
+  (let ((draft (handler-case (space:draft-space space id)
+                 (space:draft-error () nil))))
+    (when draft
+      (handler-bind ((error (lambda (condition)
+                              (declare (ignore condition))
+                              (unless (space:space-open-p draft)
+                                (return-from read-in-draft nil)))))
+        (funcall function draft)))))
+
 ;;; Which there are. The gate looks at the whole of a draft when it is asked who may accept it,
 ;;; so an answer is kept until the draft, its record or the policy is another one.
 
@@ -47,18 +59,19 @@
 (defun watch-draft (console space id)
   "Have the run told of what is written in the draft ID: nothing of it reaches the board of its
 space."
-  (handler-case
-      (let ((board (space:space-board (space:draft-space space id))))
-        (unless (eq board (cdr (assoc id (console-draft-boards console))))
-          (setf (console-draft-boards console)
-                (acons id board (remove id (console-draft-boards console) :key #'car)))
-          (bb:add-section-write-interceptor board console
-                                            (lambda (board changes)
-                                              (declare (ignore board changes))
-                                              (tell-changed console id)))
-          ;; it was closed, or never watched: what is known of it may be old
-          t))
-    (space:draft-error () nil)))
+  (read-in-draft
+   space id
+   (lambda (draft)
+     (let ((board (space:space-board draft)))
+       (unless (eq board (cdr (assoc id (console-draft-boards console))))
+         (bb:add-section-write-interceptor board console
+                                           (lambda (board changes)
+                                             (declare (ignore board changes))
+                                             (tell-changed console id)))
+         (setf (console-draft-boards console)
+               (acons id board (remove id (console-draft-boards console) :key #'car)))
+         ;; it was closed, or never watched: what is known of it may be old
+         t)))))
 
 (defun forget-drafts (console)
   "Watch no draft any more."
@@ -200,6 +213,35 @@ cannot do their part, three lists of keywords."
          (every (lambda (part) (and (string/= "" part) (every #'digit-char-p part))) parts)
          (mapcar #'parse-integer parts))))
 
+(defun open-draft-view (space member draft)
+  "What DRAFT-VIEW says of DRAFT, which is open."
+  (let* ((id (space:draft-id draft))
+         (shown (space:draft-changes space member id))
+         (unwritable (unwritable-names space member (getf shown :changes))))
+    (multiple-value-bind (offers stops bars) (draft-offers space member shown unwritable)
+      (append
+       shown
+       (list :offers offers :stops stops :bars bars :unwritable unwritable
+             :others (and (member :not-theirs stops)
+                          (others-who-may space "accept" (draft-resource id)
+                                          (list :draft id)))
+             :own (and (member :not-theirs stops)
+                       (own-draft-p space member id))
+             :workers (and (member :not-workers bars)
+                           (others-who-may space "work" (draft-resource id)))
+             :checks (loop for change in (getf shown :changes)
+                           for name = (getf change :key)
+                           for why = (space:entry-justification draft name)
+                           when (getf why :checks)
+                             collect (cons name (mapcar (lambda (check)
+                                                          (getf check :checker))
+                                                        (getf why :checks))))
+             :refused (remove-if-not
+                       (lambda (proposal)
+                         (and (eq :refused (getf proposal :state))
+                              (readable-p space member (getf proposal :entry))))
+                       (space:space-proposals draft)))))))
+
 (defun draft-view (space member id)
   "All that the screen says of the draft ID, a plist, or NIL when there is none for MEMBER to
 see: what DRAFT-CHANGES says, and for one that is open :OFFERS, :STOPS and :BARS
@@ -207,37 +249,9 @@ see: what DRAFT-CHANGES says, and for one that is open :OFFERS, :STOPS and :BARS
 may not, :CHECKS, the checks that accepted each change, and :REFUSED, the changes a check refused
 in the draft. One that is decided has :DECIDED-BY."
   (handler-case
-      (let* ((shown (space:draft-changes space member id))
-             (draft (space:draft-space space id))
-             (unwritable (unwritable-names space member (getf shown :changes))))
-        (multiple-value-bind (offers stops bars) (draft-offers space member shown unwritable)
-          (append
-           shown
-           (list :offers offers :stops stops :bars bars :unwritable unwritable
-                 :others (and (member :not-theirs stops)
-                              (others-who-may space "accept" (draft-resource id)
-                                              (list :draft id)))
-                 :own (and (member :not-theirs stops)
-                           (own-draft-p space member id))
-                 :workers (and (member :not-workers bars)
-                               (others-who-may space "work" (draft-resource id)))
-                 :checks (loop for change in (getf shown :changes)
-                               for name = (getf change :key)
-                               for why = (space:entry-justification draft name)
-                               when (getf why :checks)
-                                 collect (cons name (mapcar (lambda (check)
-                                                              (getf check :checker))
-                                                            (getf why :checks))))
-                 :refused (remove-if-not
-                           (lambda (proposal)
-                             (and (eq :refused (getf proposal :state))
-                                  (readable-p space member (getf proposal :entry))))
-                           (space:space-proposals draft))))))
-    (space:draft-not-open ()
-      (handler-case (let ((record (space:draft-record space member id)))
-                      (and (getf record :decided-by) record))
-        (space:space-forbidden () nil)
-        (space:draft-error () nil)))
+      (or (read-in-draft space id (lambda (draft) (open-draft-view space member draft)))
+          (let ((record (space:draft-record space member id)))
+            (and (getf record :decided-by) record)))
     (space:draft-error () nil)
     (space:space-forbidden () nil)))
 
@@ -251,17 +265,17 @@ in the draft. One that is decided has :DECIDED-BY."
 (defun drafted-item (space member id name)
   "The item NAME as it is in the draft ID, for MEMBER: :ID, :ENTRY, :HOW, the lines that say how
 we know it, and :WRITABLE. NIL when it is not there for them to read."
-  (handler-case
-      (when (space:draft-readable-p space member id)
-        (let ((draft (space:draft-space space id)))
+  (and (space:draft-readable-p space member id)
+       (read-in-draft
+        space id
+        (lambda (draft)
           (when (readable-p draft member name)
             (let ((entry (project-entry draft member name (space:stale-entries draft))))
               (list :id id :entry entry
                     :how (and (entry-present entry) (how-lines draft member name))
                     :writable (and (space:draft-workable-p space member id)
                                    (null (entry-by entry))
-                                   (may-p draft member "write" name)))))))
-    (space:draft-error () nil)))
+                                   (may-p draft member "write" name)))))))))
 
 ;;; In words
 
