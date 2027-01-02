@@ -98,8 +98,11 @@ lines of text, either of them maybe none."
                      (hand:press-in (pane-chrome owner) :tab)
                      (hand:type-in (pane-chrome owner) "30")
                      (click owner "[ Save ]")
-                     (shows owner "owner changed timings.")
-                     (shows terminal "owner changed timings.")
+                     (dolist (pane (list owner terminal))
+                       (shows pane "owner changed timings.")
+                       ;; the board is read again after that
+                       (shows pane "(3 rows)")
+                       (shows pane "lint 30"))
                      (stage "Saved from the browser, and both show it" (list owner terminal))
 
                      (space:space-write s "claude" :cause
@@ -111,11 +114,13 @@ lines of text, either of them maybe none."
                             (list owner terminal))
 
                      (click owner "[ How do we know? ]")
-                     (shows owner "claude concluded it")
+                     (progn (shows owner "claude concluded [ cause ]. Nobody checked it.")
+                       (shows terminal "How do we know cause?"))
                      (stage "The same questions, the same rules, the same answers" (list owner terminal))
 
                      (click owner "[ Lisp ]")
                      (shows owner "The Lisp console is not in the browser yet.")
+                     (shows owner "claude concluded [ cause ]. Nobody checked it.")
                      (stage "One thing is not here. The Lisp console runs code, and a browser is easier to get at than a terminal"
                             (list owner))
 
