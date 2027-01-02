@@ -584,12 +584,12 @@ SLYNK's ASDF loader finished.
    |Needs you                                                                      │to change it.
    |Nothing needs you.                                                             │
    |What happened                                                                  │
+   |owner, in the instance itself: ;; left the instance                            │
    |owner, in the instance itself: (mapcar #'demiurge/space:space-name             │
    |(demiurge/space:list-spaces))                                                  │
    |owner, in the instance itself: ;; attached to the instance                     │
    |ada wrote [ plan ]: Split the tests.                                           │
    |owner wrote [ timings ]: compile 40 · link 5 · tests 75                        │
-   |owner wrote [ report ]: The build takes two minutes.                           │
    |What is here                                                                   │
    | Item     Says                          Where it comes from                    │
    | plan     Split the tests.              written by ada                         │
