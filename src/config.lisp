@@ -336,3 +336,35 @@ audience = \"\"
 
 (defun current-demiurge-config ()
   (or *demiurge-config* (load-demiurge-config :env nil)))
+
+(defparameter +corporate-slots+
+  '(corporate-oidc-issuer corporate-oidc-client-id
+    corporate-ldap-url corporate-ldap-base-dn corporate-ldap-group-role-map
+    corporate-postgres-dsn corporate-otlp-endpoint corporate-tenant-id
+    corporate-role-grants
+    corporate-session-secret corporate-session-kid
+    corporate-session-previous-secret corporate-session-previous-kid
+    corporate-session-issuer corporate-session-audience
+    corporate-insecure-local))
+
+(defparameter +other-slots+
+  '(agenda-max-concurrency ksar-timeout-seconds session-window-turns
+    llm-default-model llm-catalog paths-data-dir workspace-root workspace-seed
+    improve-enabled raw))
+
+(defun complete-corporate-config (&optional config)
+  "A copy of CONFIG with each corporate value it leaves open taken from
+*DEMIURGE-CONFIG*, or else from the environment (DEMIURGE_CORPORATE__…, and the
+file DEMIURGE_CONFIG names). Without CONFIG: the first of these two there is."
+  (let* ((environment (let ((*demiurge-config* nil))
+                        (load-demiurge-config)))
+         (loaded (or *demiurge-config* environment))
+         (config (or config loaded))
+         (new (make-instance 'demiurge-config)))
+    (dolist (slot +other-slots+)
+      (setf (slot-value new slot) (slot-value config slot)))
+    (dolist (slot +corporate-slots+ new)
+      (setf (slot-value new slot)
+            (or (slot-value config slot)
+                (slot-value loaded slot)
+                (slot-value environment slot))))))

@@ -15,6 +15,10 @@
 
 (defclass corporate-profile (deployment-profile)
   ((tenant :initarg :tenant :accessor profile-tenant :initform "default")
+   (one-tenant-p :initarg :one-tenant-p
+                 :reader corporate-profile-one-tenant-p
+                 :initform nil
+                 :documentation "True: who is of another tenant than TENANT is not let in.")
    (oidc-discovery :initarg :oidc-discovery
                    :accessor corporate-profile-oidc-discovery
                    :initform nil)
@@ -408,6 +412,45 @@
           (list (cons (corporate-profile-session-kid profile)
                       (corporate-profile-session-secret profile))))))
 
+(defun %refuse-configuration (keys control &rest arguments)
+  (error 'corporate-configuration-error
+         :keys keys
+         :message (apply #'format nil control arguments)))
+
+(defun %check-configuration (cfg &key directory group-role-map role-grants)
+  "Signal CORPORATE-CONFIGURATION-ERROR unless CFG, with what the caller gives
+beside it, makes a profile that lets somebody in and restricts what they call."
+  (let* ((url (demiurge-config-corporate-ldap-url cfg))
+         (group-role-map (or group-role-map
+                             (demiurge-config-corporate-ldap-group-role-map cfg)))
+         (ldap (or url directory group-role-map
+                   (demiurge-config-corporate-ldap-base-dn cfg)))
+         (missing
+           (append
+            (unless (demiurge-config-corporate-oidc-issuer cfg)
+              '("corporate.oidc.issuer"))
+            (unless (demiurge-config-corporate-oidc-client-id cfg)
+              '("corporate.oidc.client-id"))
+            (when (and ldap (not (or url directory)))
+              '("corporate.ldap.url"))
+            (when (and ldap (not group-role-map))
+              '("corporate.ldap.group-role-map"))
+            ;; without grants every role could call everything
+            (unless (or role-grants (demiurge-config-corporate-role-grants cfg))
+              '("corporate.role-grants")))))
+    (when missing
+      (%refuse-configuration missing "~{~a~^, ~} ~:[is~;are~] missing in expert.toml ~
+                                  ([profile.corporate]), in the loaded configuration ~
+                                  and in the environment (DEMIURGE_CORPORATE__...)"
+                             missing (rest missing)))
+    (when (and url (not directory))
+      (%refuse-configuration
+       '("corporate.ldap.url")
+       "corporate.ldap.url is set, and nothing here opens an LDAP directory from it: ~
+    give the directory to make-corporate-profile as :ldap-directory, or leave ~
+    corporate.ldap out and take the roles from the token"))
+    cfg))
+
 (defun %make-corporate-profile (&key data-dir config journal session-store
                                   chunker rag-store llm-catalog default-model
                                   skill-store (require-hitl-p nil)
@@ -419,11 +462,20 @@
                                   session-audience previous-secret previous-kid
                                   insecure-local-p
                                   ldap-directory group-role-map role-grants
-                                  (force-recording nil))
+                                  (force-recording nil)
+                                  as-configured)
   "Postgres sessions/journal/pgvector when DSN present; else sqlite/memory.
    Applies corporate observability (FORCE-RECORDING for tests).
-   SESSION-SECRET must be a strong external value (arg / config / env)."
-  (let* ((cfg (or config (current-demiurge-config)))
+   SESSION-SECRET must be a strong external value (arg / config / env).
+   AS-CONFIGURED holds the profile to CONFIG: what is missing there or cannot be
+   done is a CORPORATE-CONFIGURATION-ERROR, and with a tenant in it nobody of
+   another tenant is let in."
+  (let* ((cfg (let ((cfg (or config (current-demiurge-config))))
+                (if as-configured
+                    (%check-configuration cfg :directory ldap-directory
+                                              :group-role-map group-role-map
+                                              :role-grants role-grants)
+                    cfg)))
          (root (uiop:ensure-directory-pathname
                 (or data-dir (default-data-dir cfg))))
          (tenant (or tenant
@@ -450,14 +502,17 @@
                        +default-session-audience+))
          (insecure (if insecure-local-p
                        t
-                       (and cfg (demiurge-config-corporate-insecure-local cfg)))))
+                       (and cfg (demiurge-config-corporate-insecure-local cfg))))
+         (conn (%open-corporate-connection cfg)))
+    (when (and as-configured (not conn) (demiurge-config-corporate-postgres-dsn cfg))
+      ;; The reason is left out: it may repeat the DSN, and that a password.
+      (%refuse-configuration '("corporate.postgres.dsn")
+                             "no connection to the database of corporate.postgres.dsn"))
     (ensure-directories-exist root)
     (obs:apply-corporate-observability
      :endpoint (and cfg (demiurge-config-corporate-otlp-endpoint cfg))
      :force-recording force-recording)
-    (let* ((dsn (demiurge-config-corporate-postgres-dsn cfg))
-           (conn (and dsn (%open-postgres-connection dsn)))
-           (migrate (%tenant-migrations conn tenant))
+    (let* ((migrate (%tenant-migrations conn tenant))
            (sessions (or session-store (%open-corporate-session-store cfg root)))
            (journal (or journal (%open-corporate-journal cfg root)))
            (rag (or rag-store (%open-corporate-rag cfg root))))
@@ -466,6 +521,8 @@
                      :data-dir (namestring root)
                      :config cfg
                      :tenant tenant
+                     :one-tenant-p
+                     (and as-configured (demiurge-config-corporate-tenant-id cfg) t)
                      :session-store sessions
                      :journal journal
                      :chunker (or chunker
@@ -682,11 +739,15 @@
 (defun %decode-session-cookie (profile token)
   (decode-session-cookie profile token))
 
+(defun %tenant-let-in-p (profile tenant)
+  (or (not (corporate-profile-one-tenant-p profile))
+      (equal tenant (profile-tenant profile))))
+
 (defun %session-from-request (env profile)
   (let ((raw (%cookie env "demiurge_session")))
     (when raw
       (let ((sess (%decode-session-cookie profile raw)))
-        (when sess
+        (when (and sess (%tenant-let-in-p profile (getf sess :tenant)))
           (assert-tenant-scope
            (format nil "tenant/~a/session/~a"
                    (getf sess :tenant)
@@ -829,10 +890,15 @@ CSRF, #37). The token must then carry that login's nonce."
         (let* ((sub (cdr (assoc "sub" claims :test #'string=)))
                (tenant (or (cdr (assoc "tenant" claims :test #'string=))
                            (profile-tenant profile)
-                           "default"))
-               (roles (resolve-principal-roles profile sub claims))
-               (cookie (%encode-session-cookie profile sub tenant roles)))
-          (%redirect "/" (%set-cookie-header cookie profile)))))))
+                           "default")))
+          (if (%tenant-let-in-p profile tenant)
+              (%redirect "/" (%set-cookie-header
+                              (%encode-session-cookie
+                               profile sub tenant
+                               (resolve-principal-roles profile sub claims))
+                              profile))
+              '(403 (:content-type "text/plain; charset=utf-8")
+                ("not a member of the tenant served here"))))))))
 
 (defun wrap-corporate-auth (app profile)
   "OIDC login middleware. /healthz and /readyz stay unauthenticated.

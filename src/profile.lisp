@@ -55,6 +55,16 @@ Signals MISSING-SYSTEM when that system is not loaded; there is no other
 profile in its place. ARGUMENTS: see the README."
   (apply (require-extension :profile :corporate) arguments))
 
+(defun make-configured-corporate-profile (&rest arguments &key config &allow-other-keys)
+  "The corporate profile that `corporate' in a configuration stands for:
+`kind = \"corporate\"' in expert.toml, or the keyword :CORPORATE. CONFIG is
+completed as COMPLETE-CORPORATE-CONFIG says. Signals CORPORATE-CONFIGURATION-ERROR
+when the configuration lacks what the profile needs or says what cannot be done."
+  (apply (require-extension :profile :corporate)
+         :config (complete-corporate-config config)
+         :as-configured t
+         arguments))
+
 (defun default-data-dir (config)
   "Where a profile of CONFIG keeps its files."
   (or (and config (demiurge-config-paths-data-dir config))

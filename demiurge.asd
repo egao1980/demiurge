@@ -594,6 +594,7 @@
                (:file "cli-test")
                (:file "optional-systems-test")
                (:file "corporate-test")
+               (:file "corporate-config-test")
                (:file "decision-ks-test")
                (:file "decision-demo-test")
                (:file "memory-test"))

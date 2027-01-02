@@ -311,7 +311,11 @@
    #:open-sqlite-session-store
    #:open-sqlite-journal
    #:open-sqlite-rag-store
-   #:as-string-list)
+   #:as-string-list
+   #:corporate-configuration-error
+   #:corporate-configuration-error-keys
+   #:make-configured-corporate-profile
+   #:complete-corporate-config)
   (:documentation
    "Expert-domain model + KSAR controller. Persistence is the task-protocol journal."))
 
