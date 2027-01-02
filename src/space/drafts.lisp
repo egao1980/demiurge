@@ -460,8 +460,9 @@ since: that is seen here and not written, a write in a draft writes nothing in i
   :STATE   :OPEN; :READY, its author says it can be looked at; :EXPIRED, nobody worked in
            it for too long, and it is thrown away when a draft or the space is opened
   :OPENED  when, a universal time
-  :NOTE    of one that is ready: what it does, and why
+  :NOTE    of one that was said to be ready: what it does, and why
   :SEEN    of one that was said to be ready: the number of its last event then
+  :ASKED-FOR  what was asked for by RETURN-DRAFT, oldest first: :BY, :AT, :TEXT of each
 
 It asks no gate: who shows this to a member does."
   (%require-open space)
@@ -575,9 +576,11 @@ work in it makes it :OPEN again. Returns its plist, as SPACE-DRAFTS does."
       (%require-draft space member record :work)
       (unless (%text-p note)
         (%draft-error space id "it needs a sentence on what it does, and why"))
-      (let ((ready (list :id id :title (getf record :title) :by (getf record :by)
-                         :state :ready :opened (getf record :opened) :note note
-                         :seen (call-with-held-draft space id #'%last-work))))
+      (let ((ready (append (list :id id :title (getf record :title) :by (getf record :by)
+                                 :state :ready :opened (getf record :opened) :note note
+                                 :seen (call-with-held-draft space id #'%last-work))
+                           (and (getf record :asked-for)
+                                (list :asked-for (getf record :asked-for))))))
         (%call-as space :decided member
                   (lambda () (%write-draft-record space id ready)))
         (%shown-draft space ready)))))

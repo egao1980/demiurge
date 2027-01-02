@@ -58,6 +58,7 @@ many sections that is, and no name."
   (append (list :id (getf record :id) :title (getf record :title) :by (getf record :by)
                 :state state :opened (getf record :opened))
           (and (getf record :note) (list :note (getf record :note)))
+          (and (getf record :asked-for) (list :asked-for (getf record :asked-for)))
           (list :decided-by (%member-name member) :decided (get-universal-time)
                 :changed (length (view-changes view)))
           more))
@@ -212,6 +213,29 @@ afterwards, DRAFT-RECORD says what it was."
                              :space space :key (%section-keyword (second (first changes)))))))))
 
 ;;; Turn down
+
+(defun return-draft (space member id text)
+  "Ask for changes of the draft ID of SPACE, as MEMBER: TEXT says what is to be different.
+MEMBER needs the action accept on space/draft/<n>, as to turn it down, and need not be able
+to read all of it. Nothing else changes: the draft is as it was, and :OPEN until somebody
+says again that it is ready. Its record keeps each text, :ASKED-FOR, for who may read the
+draft. Returns its plist, as SPACE-DRAFTS does."
+  (%stay-in-draft space :accept (%draft-name id))
+  (let ((arguments (list :return id :reason text)))
+    (%current-draft space id)
+    (require-space-permission space member :accept (%draft-name id) :arguments arguments)
+    (unless (%text-p text)
+      (%draft-error space id "it needs a sentence on what should be different"))
+    (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+      (let ((returned (copy-list (%current-draft space id))))
+        (setf (getf returned :state) :open
+              (getf returned :asked-for)
+              (append (getf returned :asked-for)
+                      (list (list :by (%member-name member) :at (get-universal-time)
+                                  :text text))))
+        (%call-as space :decided member
+                  (lambda () (%write-draft-record space id returned)))
+        (%shown-draft space returned)))))
 
 (defun reject-draft (space member id reason)
   "Turn the draft ID of SPACE down as MEMBER, for REASON, a text. MEMBER needs the action

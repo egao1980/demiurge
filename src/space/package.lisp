@@ -316,6 +316,7 @@
    #:use-space
    #:accept-draft
    #:reject-draft
+   #:return-draft
    #:refresh-draft
    #:draft-record
    #:draft-changed
