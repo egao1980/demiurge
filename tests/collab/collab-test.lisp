@@ -30,6 +30,21 @@
       (ok (equal (mcp:mcp-tool-description theirs) (mcp:mcp-tool-description ours)))
       (ok (equalp (mcp:mcp-tool-input-schema theirs) (mcp:mcp-tool-input-schema ours))))))
 
+(deftest the-handler-checks-the-arguments
+  "collab-mcp 0.9.0: the schema has types, and the tool takes what collab-mcp takes."
+  (with-collab (service space store) ()
+    (testing "an object may come as its JSON text"
+      (multiple-value-bind (answer status)
+          (collab-call service "t-win" "task-post" "what=Run the suite" "asker=l1"
+                       "needs={\"os\":\"macos\"}")
+        (ok (eql 0 status))
+        (ok (equal "macos" (get-in answer "task" "needs" "os")))))
+    (testing "another string is the tool error of collab-mcp"
+      (multiple-value-bind (answer status)
+          (collab-call service "t-win" "task-post" "what=Run the suite" "asker=l1" "needs=macos")
+        (ok (eql 4 status))
+        (ok (equal "bad-arguments" (get-in answer "error")))))))
+
 (deftest a-bare-call-and-health
   "What the shell scripts send: tools/call without initialize, and GET /health."
   (with-collab (service space store) ()
