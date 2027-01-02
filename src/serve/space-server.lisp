@@ -256,6 +256,29 @@ experts go on until CLOSE-SPACE."
   (mapc #'http-server-protocol:stop (%service-https service))
   (stop-space-server (space-service-server service)))
 
+(defun serve-member (space member &key (approval-timeout space:*approval-timeout*))
+  "Serve the open SPACE to one more program of MEMBER, the name of a [[member]], on a free port
+of the loopback interface. Returns a SPACE-SERVICE and the token that means MEMBER there: 32
+random bytes, made for this and known to nobody else. STOP-SERVING-SPACES ends both. Unlike
+SERVE-SPACES it does not set the experts to work."
+  (let ((tokens (list (cons (secrets-protocol:token-urlsafe 32) member)))
+        (server nil)
+        (service nil))
+    (%check-tokens (list space) tokens)
+    (unwind-protect
+         (progn
+           (setf server (make-space-server (list space) :approval-timeout approval-timeout)
+                 service (make-instance
+                          'space-service
+                          :server server :host "127.0.0.1" :wires '()
+                          :https (list (http-server-protocol:serve
+                                        (make-space-app server :tokens tokens)
+                                        :host "127.0.0.1" :port 0
+                                        :backend (or http-server-protocol:*http-server-backend*
+                                                     (http-server-backend-async:make-async-backend))))))
+           (values service (car (first tokens))))
+      (when (and server (null service)) (stop-space-server server)))))
+
 ;;; Stdio
 
 (defun serve-spaces-stdio (spaces &key (member "local")

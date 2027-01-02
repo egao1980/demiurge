@@ -277,7 +277,9 @@
    #:reflection-failed-reason
    #:expert-entry-every
    #:section-presentation
-   #:find-section-schema)
+   #:find-section-schema
+   #:call-at-close
+   #:record-evaluation)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

@@ -54,7 +54,8 @@
                (:file "control")
                (:file "impasses")
                (:file "learning")
-               (:file "tool-calls"))
+               (:file "tool-calls")
+               (:file "evaluation"))
   :in-order-to ((test-op (test-op "demiurge/space/tests"))))
 
 (defsystem "demiurge"
@@ -211,6 +212,7 @@
                "ag-ui-backend-sse"
                "http-server-protocol"
                "http-server-backend-async"
+               (:version "secrets-protocol" "0.4.0")
                "rpc-protocol"
                "json-protocol"
                "encoding-protocol"
@@ -312,6 +314,42 @@
   :components ((:file "package")
                (:file "server")
                (:file "command")))
+
+(defsystem "demiurge/images"
+  :version "0.31.0"
+  :description "Lisp images beside the instance, started for a space: a person's REPL image, a worker"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  :depends-on ("demiurge/space"
+               (:version "repl-protocol" "0.18.1")
+               (:version "repl-backend-slynk" "0.5.0")
+               (:version "supervisor-protocol" "0.7.1")
+               (:version "process-protocol" "0.20.0")
+               "trivial-garbage"
+               "bordeaux-threads")
+  :serial t
+  :pathname "src/images"
+  :components ((:file "package")
+               (:file "launcher")))
+
+(defsystem "demiurge/client"
+  :version "0.31.0"
+  :description "A served space from another image, as one of its members: what a person types in the Lisp console"
+  :author "Nikolai Matiushev"
+  :license "MIT"
+  ;; nothing of demiurge: this is loaded into the person's image
+  :depends-on ((:version "blackboard-wire" "0.3.0")
+               "blackboard-wire/mcp"
+               (:version "mcp-protocol" "0.13.1")
+               (:version "mcp-backend-streamable-http" "0.12.0")
+               "http-protocol"
+               (:version "http-backend-async" "0.10.2")
+               (:version "event-backend-libuv" "0.3.0")
+               "json-backend-jzon")
+  :serial t
+  :pathname "src/client"
+  :components ((:file "package")
+               (:file "client")))
 
 (defsystem "demiurge/console"
   :version "0.31.0"
@@ -597,7 +635,8 @@
                (:file "approvals-test")
                (:file "serve-space-test")
                (:file "lesson-tool-test")
-               (:file "http-space-test"))
+               (:file "http-space-test")
+               (:file "evaluation-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
@@ -635,6 +674,31 @@
                (:file "server-test"))
   :perform (test-op (o c)
                     (unless (symbol-call :demiurge/collab/tests :run-suites c)
+                      (error "tests failed for ~A" (component-name c)))))
+
+(defsystem "demiurge/images/tests"
+  :description "Tests of the image launcher (docs/IMAGES.md)"
+  :depends-on ("demiurge/images"
+               "demiurge/client"
+               "demiurge/serve"
+               "demiurge/space"
+               "repl-protocol"
+               "supervisor-protocol"
+               "process-protocol"
+               "policy-protocol"
+               "blackboard-protocol"
+               "alexandria"
+               "sql-backend-sqlite3"
+               "crypto-backend-ironclad"
+               "toml-backend-tomlet"
+               (:version "rove" "0.15.1"))
+  :serial t
+  :pathname "tests/images"
+  :components ((:file "package")
+               (:file "launcher-test")
+               (:file "client-test"))
+  :perform (test-op (o c)
+                    (unless (symbol-call :rove :run c)
                       (error "tests failed for ~A" (component-name c)))))
 
 (defsystem "demiurge/console/tests"
