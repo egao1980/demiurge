@@ -39,9 +39,7 @@
   (let ((head (1+ (position #\Newline *deriver-policy*))))
     (concatenate 'string
                  (subseq *deriver-policy* 0 head)
-                 (lines "  (permit :id agents-propose :action write :resource \"s5f/*\" :when (role agent))"
-                        "  (permit :id agents-fork :action \"fork\" :when (role agent))"
-                        "  (permit :id agents-merge :action \"merge\" :when (role agent))")
+                 (lines "  (permit :id agents-propose :action write :resource \"s5f/*\" :when (role agent))")
                  (subseq *deriver-policy* head)))
   "The operator rules of the fixture space, and agents may write s5f/* and have
 workspaces.")

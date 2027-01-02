@@ -255,7 +255,7 @@ When one is accepted the others are compared with the space like with any write:
 | the workspace of an impasse (S5e, `impasse-board`) | **becomes a draft** | The place changes, so the derived sections follow the attempt: that is #100. The ending stays: `resolve-impasse` by the one who worked on it, under `work`, and failed attempts are remembered |
 | the trial of a lesson (S11, `trial-lesson`) | **stays** | It answers another question: many cases, each with its own inputs, with and without the lesson, and no board (`expert-conclusions`, `try-agent-ks`). A draft can *in addition* be opened with a lesson in force (below) |
 | a write the assistant shows before it runs (#150) | **stays** for one command; **a draft** for more than one | One command with its arguments shown is its own difference. Several that belong together are a draft by the assistant, which it cannot accept |
-| `fork`, `merge`, `discard` of the tool `space` (S2), not in the issue's table | **stays for now** | It gathers a member's own writes into one update, without experts and without a second look. Two ways to work aside are one too many: see section 13 |
+| `fork`, `merge`, `discard` of the tool `space` (S2), not in the issue's table | **gone** since 0.49.0 (#207) | It gathered a member's own writes into one update, without experts and without a second look. Two ways to work aside were one too many: see section 13 |
 
 **A lesson tried in a draft.** `open-draft` with `:lessons '(3)` has them in force in the draft only, for who may `trial` them. Its experts then run on the real board with the candidate. Accepting such a draft does not accept the lesson: `space/learned/*` is the instance's and is never merged. `accept-lesson` keeps its own conditions.
 
@@ -295,7 +295,7 @@ Turned down:
 Each has a recommendation, and the build does not wait.
 
 1. **May a person accept over a checker's refusal?** Recommended: no, not with the same click (section 6). Entering the value as their own is the way, and the record then says so.
-2. **Do `fork`, `merge` and `discard` go** once drafts are on the tool? Recommended: yes, after a release in which both exist.
+2. **Do `fork`, `merge` and `discard` go** once drafts are on the tool? Recommended: yes, after a release in which both exist. Done in 0.49.0 (#207).
 3. **May a draft read from the network** with tools the owner lists? Recommended: not in the first version.
 4. **Agent experts in a draft, off unless named.** Recommended: as designed. The other way round is convenient and spends money nobody asked for.
 
@@ -559,8 +559,10 @@ who accept at once: one wins, the other gets `draft-not-open`.
 - A draft can be the board of another image: `make-remote-blackboard` with `"draft"` among its
   arguments.
 
-**Open questions of section 13**: as recommended. `fork`, `merge` and `discard` stay beside drafts
-for now, and their description says that they are on their way out.
+**Open questions of section 13**: as recommended. `fork`, `merge` and `discard` stayed beside drafts
+until 0.49.0 (#207). Since then a draft is the only way to work aside over the tool, and a call with
+the argument `workspace` is refused: done in the space instead, it would be the opposite of what was
+asked.
 
 ---
 

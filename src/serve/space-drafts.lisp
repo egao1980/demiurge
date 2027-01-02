@@ -31,8 +31,6 @@ write the experts of the draft have run."
     (unless (member op *ops-in-a-draft* :test #'string=)
       (%bad-request "op ~a takes no draft; ~{~a~^, ~} do" op *ops-in-a-draft*))
     (let ((draft (space:draft-space space (%known-draft space member arguments))))
-      (when (%argument arguments "workspace")
-        (%bad-request "a draft has no workspaces: leave out \"workspace\" or \"draft\""))
       (let ((result (funcall function server draft member arguments)))
         (if (or (not (member op '("write" "remove" "update") :test #'string=))
                 (eq t (gethash "isError" result))

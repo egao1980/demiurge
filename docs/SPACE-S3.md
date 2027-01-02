@@ -55,8 +55,8 @@ Demo with its transcript: [demos/collab](../demos/collab/README.md).
 - After each op that can write, the sections that changed are written in one
   `update-sections`, as the member `collab` (argument `:writer`).
 - **Read only.** A policy that `mount-collab` adds forbids everybody else to
-  write them: the owner, an expert, a merge, another image. Records change
-  through the tool.
+  write them: the owner, an expert, another image. In a workspace of the board the write is
+  refused too, so a merge has nothing of them. Records change through the tool.
 - Who reads them is up to the operator rules. A message to one lane is in
   `:collab/board` like every other, so a member that may read the section reads
   them all.

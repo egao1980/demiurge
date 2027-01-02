@@ -158,7 +158,7 @@ A section may say `presentation = "text"`, `"table"`, `"record"`, `"list"` or
   can be ticked off to remove them.
   The row gets the shape of those that are there: a record, or without names
   where they have none, `("Friday" 2)`, with NIL for a field left empty (since
-  0.48.0, #216). An item with no rows gets a record. A list that an older
+  0.51.0, #216). An item with no rows gets a record. A list that an older
   version left with both shapes is shown as a table, and the odd row can be
   ticked off.
 - anything else: one field that takes Lisp data, with what is there now in it.

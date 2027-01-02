@@ -181,7 +181,7 @@
   (visitor "op" "draft" "do" "show" "draft" 1)
   (visitor "op" "draft" "do" "show" "draft" 9)
   (say "An op without drafts does not do it in the space instead:")
-  (claude-win "op" "fork" "draft" 1))
+  (claude-win "op" "watch" "draft" 1 "timeout" 0))
 
 (defun accepted ()
   (heading 4 "Somebody else looks at it and accepts it: one update")
