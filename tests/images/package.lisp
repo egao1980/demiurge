@@ -8,4 +8,5 @@
                     (#:sup #:supervisor-protocol)
                     (#:pp #:process-protocol)
                     (#:policy #:policy-protocol)
-                    (#:bb #:blackboard-protocol)))
+                    (#:bb #:blackboard-protocol)
+                    (#:bt2 #:bordeaux-threads-2)))

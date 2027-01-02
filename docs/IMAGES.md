@@ -242,7 +242,13 @@ with the button to leave it.
 - The gate is asked again at each evaluation. A rule that changed in between
   decides.
 - It goes through `repl-protocol` too: a Slynk server in this process on a
-  loopback port, which takes the console's connection and no other.
+  loopback port, which serves one connection and ends with it. It runs in one
+  thread of the instance and starts no other (0.32.1). Slynk's usual way kills
+  its threads when it stops, and on macOS a killed thread can take the whole
+  process with it (egao1980/cl-stack#464). Leaving kills nothing either: what is
+  still evaluated goes on to its end.
+- While somebody is attached, an interrupt signal (Ctrl+C in a terminal that is
+  not drawn on) stops what is evaluated there, and not the instance.
 - It is the whole instance: whoever may do this can go around the gate. The
   record is what is left. That is why nobody may by default.
 
@@ -260,6 +266,9 @@ with the button to leave it.
   console's connection, another process of the machine could connect. It would
   find an image with no credential in it: the token is sent after the port is
   closed.
+- The same for attaching to the instance: whoever connects first, in the moment
+  before the console does, is served in its place. The console notices that
+  nobody answers it and does not attach.
 - An agent gets no image. That is another design.
 
 Demo with a film: [demos/lisp-console](../demos/lisp-console/README.md).

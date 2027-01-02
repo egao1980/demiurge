@@ -108,9 +108,10 @@ VALUE (a string) gives when it takes one. Returns what the evaluation gives then
 (defmethod pick-restart ((place person-image) state restart &optional value)
   (invoke-restart-info place state restart value))
 
-(defun interrupt (place)
-  "Interrupt what is evaluated at PLACE: it stops in the debugger."
-  (repl:repl-interrupt (place-connection place)))
+(defgeneric interrupt (place)
+  (:documentation "Interrupt what is evaluated at PLACE: it stops in the debugger.")
+  (:method ((place person-image))
+    (repl:repl-interrupt (place-connection place))))
 
 (defun select-item (place name)
   "Set *ITEM* in the image PLACE to the item NAME, or to nothing."

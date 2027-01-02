@@ -165,7 +165,12 @@ coded. FACTS-P: the facts in it are made of names alone."
 
 (defclass space-journal (task-backend-sql:sql-task-journal)
   ((row-prefixes :initform '() :accessor %journal-row-prefixes
-                 :documentation "Of the section names whose values are kept rows."))
+                 :documentation "Of the section names whose values are kept rows.")
+   (use-lock :initform (bordeaux-threads-2:make-recursive-lock :name "demiurge/space journal")
+             :reader %journal-use-lock
+             :documentation "Held by whoever uses the database, and by who closes it. Under it
+nothing else is locked but what is the database's.")
+   (released-p :initform nil :accessor %journal-released-p))
   (:documentation "The journal of a space, which loses no names to the redaction."))
 
 (defun make-space-journal (connection)
@@ -175,6 +180,23 @@ sections, and lists of names, as vectors."
   (change-class (task-backend-sql:make-sql-task-journal :connection connection
                                                         :ensure-schema t)
                 'space-journal))
+
+(defun %call-with-journal (journal function)
+  "Call FUNCTION while nobody closes the database of JOURNAL. SPACE-NOT-OPEN when it is closed:
+a thread can still hold the journal of a space that was closed, and SQLite does not survive
+being closed under a statement (#179)."
+  (bordeaux-threads-2:with-recursive-lock-held ((%journal-use-lock journal))
+    (when (%journal-released-p journal)
+      (error 'space-not-open))
+    (funcall function)))
+
+(defun %release-journal (journal connection)
+  "Close CONNECTION, the database of JOURNAL, once nobody uses it. JOURNAL may be NIL."
+  (if (typep journal 'space-journal)
+      (bordeaux-threads-2:with-recursive-lock-held ((%journal-use-lock journal))
+        (setf (%journal-released-p journal) t)
+        (sql-protocol:disconnect connection))
+      (sql-protocol:disconnect connection)))
 
 (defun %prefix-p (prefix name)
   (and (>= (length name) (length prefix))
@@ -277,12 +299,19 @@ impasses reason about is names alone; the facts of a rules expert hold values."
   event)
 
 (defmethod task-protocol:append-event :around ((journal space-journal) event)
-  (%code-event journal event :in)
-  (%code-event journal (call-next-method) :out))
+  (%call-with-journal journal
+                      (lambda ()
+                        (%code-event journal event :in)
+                        (%code-event journal (call-next-method) :out))))
 
 (defmethod task-protocol:journal-events :around ((journal space-journal) task)
-  (loop for event in (call-next-method)
+  (declare (ignorable task))
+  (loop for event in (%call-with-journal journal (lambda () (call-next-method)))
         collect (%code-event journal event :out)))
+
+(defmethod task-protocol:delete-task-events-before :around ((journal space-journal) task seq)
+  (declare (ignorable task seq))
+  (%call-with-journal journal (lambda () (call-next-method))))
 
 (defun keep-record-names (space prefix)
   "Say that the values of the sections of SPACE whose names start with PREFIX are
@@ -381,7 +410,8 @@ Returns KEY. A closed space signals SPACE-NOT-OPEN."
         (unwind-protect
              (when (and board (blackboard-protocol:scheduler-running-p board))
                (blackboard-protocol:stop-scheduler board))
-          (let ((connection (%space-connection space)))
+          (let ((connection (%space-connection space))
+                (journal (and board (blackboard-journal:board-journal board))))
             (setf (%space-started space) '()
                   (%space-connection space) nil
                   (%space-board space) nil)
@@ -390,7 +420,7 @@ Returns KEY. A closed space signals SPACE-NOT-OPEN."
               (%forget-board-space board)
               (blackboard-journal:disable-blackboard-journal board))
             (when connection
-              (sql-protocol:disconnect connection))))))))
+              (%release-journal journal connection))))))))
 
 (defun %open (space)
   ;; Experts start before the sections are replayed: a knowledge source
