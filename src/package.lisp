@@ -285,6 +285,12 @@
    #:agent-ks-harness
    #:agent-ks-projection
    #:harness-turns
+   ;; the assistant of a space (docs/ASSISTANT.md)
+   #:assistant-ready-p
+   #:run-assistant-turn
+   #:try-assistant
+   #:note-assistant-turn
+   #:assistant-turns
    #:missing-system
    #:missing-system-name
    #:*extensions*

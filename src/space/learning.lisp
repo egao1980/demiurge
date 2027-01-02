@@ -66,6 +66,11 @@ is the justification of the entry, or NIL."
                                           (integerp (getf entry :id))))
                      value))))
 
+(defun %next-correction (space)
+  "The number of the next correction."
+  (1+ (reduce #'max (%corrections space)
+              :key (lambda (entry) (getf entry :id)) :initial-value 0)))
+
 (defun %check-expectations (space expect)
   (unless (and (consp expect)
                (every (lambda (expectation)
@@ -96,8 +101,7 @@ decided by the gate for MEMBER."
            (why (entry-justification space name))
            (by (section-derived-by space name))
            (keep (find-section space *corrections-key*))
-           (id (1+ (reduce #'max (%corrections space)
-                           :key (lambda (entry) (getf entry :id)) :initial-value 0)))
+           (id (%next-correction space))
            (case-name (%one-line "correction/~a" id)))
       (unless (or why expect)
         (%lesson-error space nil "there is no entry ~s; say with :expect what it should be" name))
@@ -156,7 +160,8 @@ board that changed, which no expert answers in."
   "What EXPERT can learn, or NIL."
   (case (expert-entry-kind expert)
     (:rules :rule)
-    (:agent :skill)))
+    (:agent :skill)
+    (:assistant :prompt)))
 
 (defun %case-for-p (space expert case)
   "Can EXPERT be tried on CASE: does it answer in its section, and is there something
@@ -167,6 +172,7 @@ to ask?"
        (ecase (%lesson-kind expert)
          (:rule (listp (getf case :given :unknown)))
          (:skill (or (getf case :given) (getf case :text)))
+         (:prompt (getf case :given))
          ((nil) nil))
        t))
 
@@ -281,8 +287,14 @@ Like SPACE-IMPASSES it asks no gate."
                                     (%section-keyword (%learned-name expert))))
 
 (defun %in-force-ids (space expert)
-  (loop for lesson in (%in-force space expert)
-        collect (getf lesson :id)))
+  "What the expert called EXPERT works with now, for a trial to say what it was made with: the
+numbers of its lessons, and for the assistant the version of its prompt too."
+  (let ((ids (loop for lesson in (%in-force space expert)
+                   collect (getf lesson :id)))
+        (assistant (find-assistant space)))
+    (if (and assistant (string= expert (expert-entry-name assistant)))
+        (append ids (list (section-version space *assistant-prompt-key*)))
+        ids)))
 
 (defun %as-in-force (record)
   (list :id (getf record :id) :kind (getf record :kind)
@@ -294,9 +306,9 @@ Like SPACE-IMPASSES it asks no gate."
         when (eq :skill (getf lesson :kind))
           collect (getf lesson :text)))
 
-(defun %write-lesson (space member record &optional (learned '() learned-p))
-  "Write RECORD as MEMBER and, when given, LEARNED as what is in force for its expert,
-as one update."
+(defun %write-lesson (space member record &optional (learned '() learned-p) prompt)
+  "Write RECORD as MEMBER and, when given, LEARNED as what is in force for its expert, and
+PROMPT as what the assistant is told, as one update."
   (let* ((board (%space-board space))
          (name (%lesson-name (getf record :id)))
          (learned-name (%learned-name (getf record :expert)))
@@ -307,6 +319,9 @@ as one update."
                  board
                  (lambda (sections)
                    (blackboard-protocol:write-section sections (%section-keyword name) record)
+                   (when prompt
+                     (blackboard-protocol:write-section
+                      sections (%section-keyword *assistant-prompt-key*) prompt))
                    (cond (learned
                           (blackboard-protocol:write-section sections learned-key learned))
                          (learned-p
@@ -473,10 +488,11 @@ as if that were in force too. The board is not read, and nothing is written."
             (error (condition)
               (%lesson-error space nil "the rule does not read: ~a" (%logic-text condition))))
           (when (string= "" (%canonical-text kind text))
-            (%lesson-error space nil "the skill has no text")))
+            (%lesson-error space nil "the ~(~a~) has no text" kind)))
       (%refuse-same-lesson space name kind text replaces)
-      (when (eq :rule kind)
-        (%check-new-rule space expert text replaces))
+      (case kind
+        (:rule (%check-new-rule space expert text replaces))
+        (:prompt (%check-new-prompt space text)))
       (%write-lesson space member record)
       (getf record :id))))
 
@@ -604,22 +620,28 @@ is recorded; nothing else changes. Returns the lesson. See DEMIURGE/IMPROVE:TRIA
 
 (defun accept-lesson (space member id)
   "Put the lesson ID of SPACE in force, as MEMBER, who needs the action accept on
-space/learned/<expert>; only a person may accept a lesson of their own. It must have
-passed a trial on all the cases there are now: else LESSON-NOT-TRIALLED. Returns the
-lesson."
+space/learned/<expert>; only a person may accept a lesson of their own, or a prompt. It must
+have passed a trial on all the cases there are now: else LESSON-NOT-TRIALLED. A prompt takes
+the place of the text in space/assistant/prompt. Returns the lesson."
   (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
     (let* ((record (%lesson-record space id))
-           (expert (%learning-expert space (getf record :expert))))
+           (expert (%learning-expert space (getf record :expert)))
+           (prompt-p (eq :prompt (getf record :kind))))
       (%require-lesson-permission space member "accept" record)
       (%lesson-record space id :proposed :passed :failed)
       (%require-trial space record)
+      (when prompt-p
+        (%check-new-prompt space (getf record :text)))
       (let ((learned (append (%in-force space (getf record :expert))
-                             (list (%as-in-force record)))))
+                             (list (append (%as-in-force record)
+                                           (and prompt-p
+                                                (list :before (assistant-prompt space))))))))
         (when (eq :rule (getf record :kind))
           (%learned-program space expert learned))
         (%write-lesson space member
                        (%revised record :state :accepted :decided-by (%member-name member))
-                       learned)))))
+                       learned
+                       (and prompt-p (getf record :text)))))))
 
 (defun reject-lesson (space member id reason)
   "Close the lesson ID of SPACE, which is not in force, as MEMBER, for REASON, a text. It
@@ -640,8 +662,9 @@ space/learned/<expert>, or propose for a lesson of their own. Returns the lesson
 
 (defun retire-lesson (space member id reason)
   "Take back the lesson ID of SPACE, which is in force, as MEMBER, for REASON, a text. A
-rule it replaced is back. MEMBER needs the action accept on space/learned/<expert>.
-Returns the lesson. LESSON-ERROR when a later rule builds on it: retire that first."
+rule it replaced is back, and so is the prompt before it. MEMBER needs the action accept on
+space/learned/<expert>. Returns the lesson. LESSON-ERROR when a later rule or prompt builds on
+it: retire that first. The same when the prompt was changed by hand since."
   (check-type reason string)
   (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
     (let* ((record (%lesson-record space id))
@@ -658,7 +681,9 @@ Returns the lesson. LESSON-ERROR when a later rule builds on it: retire that fir
           (when (and expert (eq :rule (getf record :kind))
                      (problem left) (not (problem in-force)))
             (%lesson-error space id "without it the others do not fit: ~a" (problem left))))
-        (%write-lesson space member
-                       (%revised record :state :retired :decided-by (%member-name member)
-                                        :note reason)
-                       left)))))
+        (let ((prompt (and (eq :prompt (getf record :kind)) (find-assistant space)
+                           (%prompt-before space record))))
+          (%write-lesson space member
+                         (%revised record :state :retired :decided-by (%member-name member)
+                                          :note reason)
+                         left prompt))))))

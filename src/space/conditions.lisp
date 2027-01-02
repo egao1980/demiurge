@@ -165,6 +165,16 @@ KEY. CAUSE is the error when the checker itself failed.")
                      (section-check-failed-key c)
                      (section-check-failed-counterexample c)))))
 
+(define-condition section-stale (space-error)
+  ((key :initarg :key :reader section-stale-key)
+   (seen :initarg :seen :reader section-stale-seen)
+   (version :initarg :version :reader section-stale-version))
+  (:documentation "A write said which version of the section it saw (SEEN), and the section has
+another one, VERSION. Nothing was written.")
+  (:report (lambda (c s)
+             (format s "Section ~s changed since it was read: version ~a was seen, and it has ~a."
+                     (section-stale-key c) (section-stale-seen c) (section-stale-version c)))))
+
 (define-condition section-check-stale (space-error)
   ((key :initarg :key :reader section-check-stale-key))
   (:report (lambda (c s)

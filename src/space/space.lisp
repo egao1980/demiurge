@@ -9,6 +9,16 @@
    (harness :initarg :harness :initform nil :reader member-harness))
   (:documentation "A [[member]] of a space; an [[expert]] is one too, of kind :EXPERT."))
 
+(defgeneric assistant-for (member)
+  (:documentation "The name of the person the member MEMBER is the assistant of, or NIL.")
+  (:method (member)
+    (declare (ignore member))
+    nil))
+
+(defclass space-assistant (space-member)
+  ((for :initarg :for :reader assistant-for))
+  (:documentation "The assistant of a space at work for one person (assistant.lisp)."))
+
 (defclass space-section ()
   ((key :initarg :key :reader section-key)
    (schema :initarg :schema :initform "any" :reader section-schema)
@@ -93,6 +103,7 @@ sections it reads."))
    (checkers :initarg :checkers :initform '() :reader space-checkers)
    (experts :initarg :experts :initform '() :reader space-experts)
    (expert-members :initarg :expert-members :initform '() :reader %space-expert-members)
+   (assistants :initarg :assistants :initform '() :reader %space-assistants)
    (harnesses :initarg :harnesses :initform '() :reader space-harnesses)
    (tools :initarg :tools :initform '() :reader space-tools)
    (apps :initarg :apps :initform '() :reader space-apps)
@@ -158,10 +169,11 @@ sections it reads."))
   (intern (string-upcase name) :keyword))
 
 (defun find-member (space name)
-  "The member of SPACE called NAME, an expert included, or NIL."
+  "The member of SPACE called NAME, an expert and the assistant of a person included, or NIL."
   (let ((name (string name)))
     (or (find name (space-members space) :key #'member-name :test #'string=)
-        (find name (%space-expert-members space) :key #'member-name :test #'string=))))
+        (find name (%space-expert-members space) :key #'member-name :test #'string=)
+        (find name (%space-assistants space) :key #'member-name :test #'string=))))
 
 (defun find-section (space key)
   "The declared section of SPACE under KEY (a keyword or a string), or NIL."

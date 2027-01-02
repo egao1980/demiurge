@@ -30,7 +30,14 @@ answers it.")
           (try-agent-ks ks (if prompt (second prompt) (getf case :text))
                         :skills (append (demiurge/space:learned-skills space expert)
                                         (and with-lesson-p (list (getf lesson :text))))
-                        :catalogue (and catalogue (make-restricted-catalogue catalogue))))))))
+                        :catalogue (and catalogue (make-restricted-catalogue catalogue)))))))
+  (:method ((kind (eql :prompt)) space lesson case with-lesson-p)
+    (flet ((given (name)
+             (or (second (assoc name (getf case :given) :test #'string-equal)) "")))
+      (try-assistant space (if with-lesson-p
+                               (getf lesson :text)
+                               (demiurge/space:assistant-prompt space))
+                     (given "question") (given "context")))))
 
 (defun %case-scores (case baseline-runs candidate-runs)
   "What DEMIURGE/SPACE:TRY-LESSON wants to know about CASE."

@@ -460,7 +460,8 @@ Returns KEY. A closed space signals SPACE-NOT-OPEN."
              (%as-instance (space)
                (blackboard-protocol:write-section board :space/manifest
                                                   (%manifest-section space)))
-             (%withdraw-left-approvals space board))
+             (%withdraw-left-approvals space board)
+             (%seed-assistant-prompt space board))
            (%recompute-derived space)
            (%install-control space)
            (%install-impasses space)
@@ -654,7 +655,13 @@ MANIFEST-FOR-MEMBER gives it."
         (manifest-for-member space member (blackboard-protocol:read-section board key))
         (blackboard-protocol:read-section board key :default default))))
 
-(defun space-write (space member key value &key support)
+(defun section-version (space key)
+  "The version of the section KEY of SPACE: the number of the event that wrote or removed it
+last, or NIL for one that never was there. For SPACE-WRITE :SEEN. It asks no gate."
+  (%require-open space)
+  (%current-event space (%lower key)))
+
+(defun space-write (space member key value &key support (seen nil seen-p))
   "Write VALUE to the section KEY of SPACE as MEMBER: the gate, the merge rule
 of the section, the schema check on the merged value, the write and its author
 in one event. Returns the stored value. A value that fails the schema signals
@@ -669,31 +676,53 @@ shows it.
 
 SUPPORT is a list of section keys: the entries MEMBER names as what supports
 this one (ENTRY-JUSTIFICATION). MEMBER must be allowed to read them. One that is
-not on the board signals INVALID-SUPPORT; CONTINUE writes without it."
+not on the board signals INVALID-SUPPORT; CONTINUE writes without it.
+
+SEEN, when given, is the version of the section MEMBER saw (SECTION-VERSION). When
+the section has another one at the write, SECTION-STALE, and nothing is written."
   (let ((name (%lower key)))
-    (when (%needs-check-p space member (find-section space name))
-      ;; its checkers run with no lock held
-      (return-from space-write (%propose space member key value :support support)))
-    (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
-      (let ((board (%require-open space)))
-        (require-space-permission space member :write name :arguments (list :write value))
-        (let* ((keyword (%section-keyword name))
-               (section (find-section space name))
-               (stored (if section
-                           (funcall (find-merge-rule (section-merge section))
-                                    (blackboard-protocol:read-section board keyword)
-                                    value)
-                           value)))
-          (%check-value space name keyword stored)
-          (let* ((references (%check-support space member name support))
-                 (grounds (and references (list :support references))))
-            ;; decided and checked above: the gate on raw writes does not ask
-            ;; again
-            (let ((*grounds* (cons name grounds)))
-              (%call-as space :decided member
-                        (lambda ()
-                          (blackboard-protocol:write-section board keyword stored))))
-            (when (space-anonymous-p space)
-              (%note-metadata-aside space name
-                                    (%metadata space (%member-name member) grounds))))
-          stored)))))
+    (flet ((check-seen ()
+             (when seen-p
+               (let ((version (section-version space name)))
+                 (unless (eql seen version)
+                   (error 'section-stale :space space :key key :seen seen :version version))))
+             t))
+      (when (%needs-check-p space member (find-section space name))
+        (check-seen)
+        ;; its checkers run with no lock held
+        (return-from space-write
+          (%propose space member key value
+                    :support support
+                    :holds (lambda (sections)
+                             (declare (ignore sections))
+                             (check-seen)))))
+      (bordeaux-threads-2:with-recursive-lock-held ((%space-lock space))
+        (let ((board (%require-open space)))
+          (require-space-permission space member :write name :arguments (list :write value))
+          (let* ((keyword (%section-keyword name))
+                 (section (find-section space name))
+                 (stored (if section
+                             (funcall (find-merge-rule (section-merge section))
+                                      (blackboard-protocol:read-section board keyword)
+                                      value)
+                             value)))
+            (%check-value space name keyword stored)
+            (let* ((references (%check-support space member name support))
+                   (grounds (and references (list :support references))))
+              ;; decided and checked above: the gate on raw writes does not ask
+              ;; again
+              (let ((*grounds* (cons name grounds)))
+                (%call-as space :decided member
+                          (lambda ()
+                            (if seen-p
+                                ;; no other write comes between the look and this one
+                                (blackboard-protocol:update-sections
+                                 board
+                                 (lambda (sections)
+                                   (check-seen)
+                                   (blackboard-protocol:write-section sections keyword stored)))
+                                (blackboard-protocol:write-section board keyword stored)))))
+              (when (space-anonymous-p space)
+                (%note-metadata-aside space name
+                                      (%metadata space (%member-name member) grounds))))
+            stored))))))

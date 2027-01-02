@@ -265,7 +265,7 @@ second value its expert-domain. NIL for an expert that is not running or has non
                       (find name (demiurge/space:space-experts space)
                             :key #'demiurge/space:expert-entry-name :test #'string=)))
          (domain (and expert
-                      (eq :agent (demiurge/space:expert-entry-kind expert))
+                      (member (demiurge/space:expert-entry-kind expert) '(:agent :assistant))
                       (find-expert (%expert-domain-name expert))))
          (ks (and domain (find-if #'agent-ks-p (expert-ks-set domain)))))
     (and ks (values ks domain))))

@@ -279,7 +279,22 @@
    #:section-presentation
    #:find-section-schema
    #:call-at-close
-   #:record-evaluation)
+   #:record-evaluation
+   ;; the assistant (docs/ASSISTANT.md)
+   #:find-assistant
+   #:assistant-member
+   #:assistant-for
+   #:assistant-prompt
+   #:assistant-budget
+   #:*default-assistant-prompt*
+   #:correct-answer
+   #:propose-prompt
+   ;; a write that says what it saw
+   #:section-version
+   #:section-stale
+   #:section-stale-key
+   #:section-stale-seen
+   #:section-stale-version)
   (:documentation
    "Spaces: manifest, persistent board, members and the gate (slice S1)."))
 

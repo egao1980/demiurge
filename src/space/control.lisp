@@ -17,9 +17,11 @@ facts. space/control/rating holds rules.")
   (append *control-sections*
           '(("space/control/goal" :relation "goal")
             ("space/impasse")
-            ("space/lesson")))
-  "All the sections under space/ that a manifest may declare. The last three are for
-impasses (impasses.lisp) and lessons (learning.lisp) and take no part in a choice.")
+            ("space/lesson")
+            ("space/assistant/prompt" :schema "string")))
+  "All the sections under space/ that a manifest may declare. The last ones are for
+impasses (impasses.lisp), lessons (learning.lisp) and the assistant (assistant.lisp), and
+take no part in a choice.")
 
 (defparameter *control-argument-types*
   '((:strategy real string) (:focus string) (:handoff string) (:goal string))
