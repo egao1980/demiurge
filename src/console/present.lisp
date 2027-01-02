@@ -29,21 +29,39 @@
                      (= (length row) (length (first value)))))
               value)))
 
-(defun value-shape (value &optional presentation)
+(defun mixed-rows-p (value fields)
+  "Are some rows of VALUE records and the others tuples of FIELDS? Before 0.53.0 the form of an
+item added a record to rows without names."
+  (and fields (consp value) (proper-list-p value)
+       (some #'plist-p value)
+       (let ((tuples (remove-if #'plist-p value)))
+         (and (tuples-p tuples) (= (length fields) (length (first tuples)))))))
+
+(defun as-record (row fields)
+  "ROW, a record or a tuple of FIELDS, as a record."
+  (if (plist-p row)
+      row
+      (loop for field in fields
+            for cell in row
+            collect field collect cell)))
+
+(defun value-shape (value &optional presentation fields)
   "How VALUE is shown: :TEXT, :ROWS, :RECORD, :LIST or :LISP. PRESENTATION, the name a
-section gives in the manifest, wins where the value can be shown so."
+section gives in the manifest, wins where the value can be shown so. FIELDS are those the
+section declares."
   (let ((named (and presentation
                     (find presentation '(:text :rows :record :list :lisp)
                           :test (lambda (name shape)
-                                  (string-equal name (if (eq shape :rows) "table" shape)))))))
+                                  (string-equal name (if (eq shape :rows) "table" shape))))))
+        (rows-p (or (records-p value) (tuples-p value) (mixed-rows-p value fields))))
     (cond ((eq named :lisp) :lisp)
           ((and (eq named :text) (simple-p value)) :text)
           ((and (eq named :list) (proper-list-p value)) :list)
           ((and (eq named :record) (plist-p value)) :record)
-          ((and (eq named :rows) (or (records-p value) (tuples-p value))) :rows)
+          ((and (eq named :rows) rows-p) :rows)
           ((simple-p value) :text)
           ((plist-p value) :record)
-          ((or (records-p value) (tuples-p value)) :rows)
+          (rows-p :rows)
           ((and (consp value) (proper-list-p value) (every #'simple-p value)) :list)
           (t :lisp))))
 
@@ -124,7 +142,7 @@ an ellipsis and TOTAL-TEXT, which is made with the number of all of them."
 (defun value-line (value &key fields presentation (width 44))
   "VALUE on one line for a person, at most WIDTH characters: a text as it is, rows one
 after the other, a record by its fields, and never a form cut in the middle."
-  (ecase (value-shape value presentation)
+  (ecase (value-shape value presentation fields)
     (:text (cut-at-word (word value) width))
     (:rows (joined (loop for row in value collect (format nil "~{~a~^ ~}" (row-words row fields)))
                    " · " width (lambda (count) (format nil "~d rows" count))))
@@ -186,9 +204,12 @@ WIDTH characters."
                           :key key)))
     (if exact
         (lisp)
-        (ecase (value-shape value presentation)
+        (ecase (value-shape value presentation fields)
           (:text (ui:text (word value) :key key))
-          (:rows (rows-node value fields key))
+          (:rows (rows-node (if (mixed-rows-p value fields)
+                                (loop for row in value collect (as-record row fields))
+                                value)
+                            fields key))
           (:record (record-node value fields key))
           (:list (ui:item-list (loop for item in value
                                      for index from 0

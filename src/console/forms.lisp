@@ -8,11 +8,15 @@
 (defun form-kind (entry)
   "How the item ENTRY is filled in: :TEXT, one text; :ROWS, a row of fields to add; :RECORD,
 its fields; :LISP, Lisp data."
-  (let ((value (entry-value entry)))
+  (let ((value (and (entry-present entry) (entry-value entry))))
     (cond ((entry-text entry) :text)
-          ((and (entry-present entry) (plist-p value)) :record)
-          ((or (entry-fields entry) (and (entry-present entry) (records-p value))) :rows)
-          ((and (entry-present entry) (stringp value)) :text)
+          ((plist-p value) :record)
+          ((or (records-p value)
+               (and (entry-fields entry)
+                    (proper-list-p value)
+                    (every (lambda (row) (and (consp row) (proper-list-p row))) value)))
+           :rows)
+          ((stringp value) :text)
           (t :lisp))))
 
 (defun form-fields (entry)
@@ -42,20 +46,44 @@ number, else the text."
                      (ignore-errors (let ((value (read-sexp "" text))) (and (realp value) value))))))
     (or number text)))
 
+(defun rows-there (entry)
+  "The rows ENTRY has now, each as a record."
+  (let ((value (and (entry-present entry) (entry-value entry))))
+    (ecase (form-kind entry)
+      (:record (list value))
+      (:rows (loop for row in value collect (as-record row (entry-fields entry))))
+      ((:text :lisp) '()))))
+
+(defun as-the-rows-there (entry record)
+  "RECORD as a row of ENTRY: a tuple where a row that is there is one, with NIL for what was
+left empty and for what has no field. Of an item with no rows nobody can know; there it is a
+record."
+  (let ((tuple (and (eq :rows (form-kind entry)) (entry-present entry)
+                    (find-if-not #'plist-p (entry-value entry)))))
+    (if (and record tuple)
+        (let ((cells (loop for field in (entry-fields entry) collect (getf record field))))
+          (append cells (make-list (max 0 (- (length tuple) (length cells))))))
+        record)))
+
 (defun filled-row (entry filled)
   "The record of the fields of ENTRY that were filled in, or NIL when none was."
-  (let ((rows (let ((value (and (entry-present entry) (entry-value entry))))
-                (cond ((plist-p value) (list value)) ((records-p value) value)))))
+  (let ((rows (rows-there entry)))
     (loop for key in (form-fields entry)
           for text = (filled-text filled (field-name key))
           when text
             append (list key (typed text (numeric-column-p rows key))))))
 
+(defpackage #:demiurge/console/data
+  (:documentation "What a value is printed in: NIL and T are READ-SEXP's too, without a prefix. Any other
+symbol that is no keyword has one and is refused there.")
+  (:use)
+  (:import-from #:common-lisp #:nil #:t))
+
 (defun data-text (value)
   "VALUE as Lisp data that READ-SEXP reads back."
   (with-standard-io-syntax
       ;; not readably: a text that was typed need not be a simple string
-      (let ((*package* (find-package '#:keyword))
+      (let ((*package* (find-package '#:demiurge/console/data))
             (*print-readably* nil)
             (*print-case* :downcase))
         (prin1-to-string value))))
@@ -77,7 +105,7 @@ text of an item that is a text, Lisp data of any other."
                             for index from 0
                             unless (getf filled (intern (format nil "REMOVE-~d" index) '#:keyword))
                               collect row)
-                      (let ((row (filled-row entry filled)))
+                      (let ((row (as-the-rows-there entry (filled-row entry filled))))
                         (and row (list row)))))))))
 
 (defun filled-expectations (entry filled)
@@ -85,11 +113,15 @@ text of an item that is a text, Lisp data of any other."
 list for DEMIURGE/SPACE:CORRECT-ENTRY as Lisp data, or NIL for `just not this`."
   (let* ((choice (getf filled :expect))
          (kind (and choice (find choice '(:is :has :lacks) :test #'string-equal)))
-         (rows-p (member (form-kind entry) '(:rows :record)))
+         (row (and kind (member (form-kind entry) '(:rows :record))
+                   (let ((record (filled-row entry filled)))
+                     ;; a tuple is compared as a whole, a record by the fields it names
+                     (if (= (length record) (* 2 (length (form-fields entry))))
+                         (as-the-rows-there entry record)
+                         record))))
          (what (cond ((null kind) nil)
-                     ((and rows-p (eq kind :is))
-                      (let ((row (filled-row entry filled))) (and row (list row))))
-                     (rows-p (filled-row entry filled))
+                     ((member (form-kind entry) '(:rows :record))
+                      (if (and row (eq kind :is)) (list row) row))
                      ((eq :lisp (form-kind entry))
                       (and (filled-text filled "value")
                            (read-sexp (entry-name entry) (getf filled :value))))
