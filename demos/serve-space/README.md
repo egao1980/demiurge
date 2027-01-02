@@ -30,7 +30,7 @@ What to look for:
    `answer` or by writing `approval/1`; the owner can.
 4. An approval is for one value: another one asks again, and is denied here.
 5. No answer by the deadline is a refusal, and nothing was written.
-6. A workspace shows on the board when it is merged.
+6. A draft shows in the space when somebody else has looked at it and accepted it.
 7. The expert's answer is a section. The tool it looks things up with is granted
    in `space.toml`.
 8. The same space as a board in the agent's own image, with the same refusals

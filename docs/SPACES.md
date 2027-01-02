@@ -215,7 +215,7 @@ The instance serves one endpoint per wire for all its spaces. Every request goes
 
 | Tool | Does |
 |---|---|
-| `space` | one tool, argument `op`, like `collab`: `list`, `manifest`, `read`, `write`, `update`, `watch` (long poll from a cursor), `history`, `fork`, `merge`, `approvals`, `answer`, `ask` (post a request for an expert) |
+| `space` | one tool, argument `op`, like `collab`: `list`, `manifest`, `read`, `write`, `update`, `watch` (long poll from a cursor), `history`, `draft`, `approvals`, `answer`, `ask` (post a request for an expert) |
 | each granted catalogue | as today, one tool per operation, or one tool per catalogue with `op` where the catalogue says so (`collab`) |
 
 Sections are also MCP resources (`space://<space>/<key>`) with subscriptions. The section tools and the board proxy belong in `blackboard-wire` (its owner), used by Demiurge.
@@ -301,7 +301,7 @@ Of the logic family, Datalog (`logic-protocol`), layered policy (`policy-protoco
 
 Workers (W0 to W8) are designed in [WORKERS.md](WORKERS.md), 2027-01-01 (#132): the service process keeps the board, the journal and the gate; the code of an expert may compute in a worker image that the service starts and calls. The split of the board from the service was considered and turned down there.
 
-Drafts (#161 to #166) are designed in [DRAFTS.md](DRAFTS.md) (#157): a sandboxed copy of a space in which a member and the experts work, accepted as one update. The draft itself (#161) is built since 0.35.0: open, work, see the difference, close. Accepting, turning down and refreshing (#162) since 0.38.0, the tool `space` (#163) since 0.40.0, agent experts in a draft (#165) since 0.42.0, the console (#164) since 0.43.0, a person's own draft in the console (#208) since 0.45.0, experts and lessons over the tool (#206) since 0.46.0.
+Drafts (#161 to #166) are designed in [DRAFTS.md](DRAFTS.md) (#157): a sandboxed copy of a space in which a member and the experts work, accepted as one update. The draft itself (#161) is built since 0.35.0: open, work, see the difference, close. Accepting, turning down and refreshing (#162) since 0.38.0, the tool `space` (#163) since 0.40.0, agent experts in a draft (#165) since 0.42.0, the console (#164) since 0.43.0, a person's own draft in the console (#208) since 0.45.0, experts and lessons over the tool (#206) since 0.46.0. `fork`, `merge` and `discard` of the tool are gone since 0.49.0 (#207).
 
 Follow-ups split off the finished slices, each its own queue item:
 
@@ -309,7 +309,7 @@ Follow-ups split off the finished slices, each its own queue item:
 - Board: versions of sections over the tool `space`, refuse a stale write (#80; in Lisp it is `space-write :seen` since 0.33.0); `ask-expert`, the AG-UI runner and the A2A handler on the space's board, not a fresh one per call (#81).
 - Tools: record and replay MCP, skill and asynchronous tools, and give operations the request id (#75). Until then replay is safe for function tools only.
 - Checkers: ask an agent expert again with the counterexample (#92).
-- Smaller: the session name of an expert's run (#71); a revised knowledge source loses its tool grants (#69); `parse-expert-config` on a TOML string on Windows (#68); a collab test that never reaches the merge (#91).
+- Smaller: the session name of an expert's run (#71); a revised knowledge source loses its tool grants (#69); `parse-expert-config` on a TOML string on Windows (#68).
 
 Stale entries are computed on request (`stale-entries`), not marked on the board. S5e did not need to watch them: after a write, once nothing else waits, the instance looks for impasses itself. Still open, for the owner: a goal that is present but stale counts as reached (`docs/SPACE-S5E.md`). Follow-ups of S5e: derived sections recomputed inside an impasse's workspace (#100); working an impasse over the MCP tool `space` (#101).
 
