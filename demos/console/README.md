@@ -21,7 +21,7 @@ cl-repo.cmd ros run --load demos/console/run.lisp --quit
 ```
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no
-window. Here `demiurge` is the published one, 0.29.0 or later:
+window. Here `demiurge` is the published one, 0.31.0 or later:
 
 ```powershell
 cd demos/console

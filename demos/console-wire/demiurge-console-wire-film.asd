@@ -6,7 +6,7 @@
   :description "The systems that film the demo of the console over the wire"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ((:version "demiurge" "0.29.0")
+  :depends-on ((:version "demiurge" "0.31.0")
                "demiurge/console/wire"
                (:version "ui-backend-tui" "0.8.2")
                "ui-backend-tui/wire"

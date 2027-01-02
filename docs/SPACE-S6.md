@@ -21,7 +21,7 @@ Demo with its film: [demos/console](../demos/console/README.md).
 It shows what the **member** of the console may read, and nothing else. An entry
 that rests on one the member may not read says so, without the name.
 
-Since 0.29.0 the screen is written for people: [CONSOLE-PEOPLE.md](CONSOLE-PEOPLE.md)
+Since 0.31.0 the screen is written for people: [CONSOLE-PEOPLE.md](CONSOLE-PEOPLE.md)
 has the parts, the words, the forms and the rules. The commands below keep their names.
 
 | Tab | |

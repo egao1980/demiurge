@@ -17,7 +17,7 @@ cl-repo ros run --load demos/console-wire/run.lisp --quit
 ```
 
 Film it again, which needs Chrome or Chromium, and ffmpeg. The browser opens no window.
-Here `demiurge` is the published one, 0.29.0 or later:
+Here `demiurge` is the published one, 0.31.0 or later:
 
 ```sh
 cd demos/console-wire
