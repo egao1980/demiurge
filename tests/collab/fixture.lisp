@@ -43,8 +43,6 @@ rules = \"space.policy\"
   (permit :id agents-read :action read :when (role agent))
   (permit :id agents-write :action write :resource \"collab/*\" :when (role agent))
   (permit :id agents-write-records :action write :resource \"member.collab/*\" :when (role agent))
-  (permit :id agents-merge :action \"merge\" :when (role agent))
-  (permit :id agents-fork :action \"fork\" :when (role agent))
   (ask :id ask-delete :action call :resource \"collab/delete-message\" :when (role agent))
   (permit :id agents-collab :action call :resource \"collab/*\" :when (role agent))
   (permit :id guests-look :action call :resource \"collab/list\" :when (role guest))

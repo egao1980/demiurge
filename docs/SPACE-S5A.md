@@ -63,7 +63,7 @@ section = "progress"         # the section it derives
 
 ## Once for the same inputs
 
-Since 0.47.0 (#215). A function may call a tool ([S5g](SPACE-S5G.md)), such as one that posts
+Since 0.50.0 (#215). A function may call a tool ([S5g](SPACE-S5G.md)), such as one that posts
 each note. Before, each opening of its space posted the last note again.
 
 - **An expert that has its result does not run again**, for the inputs as they are: not when
@@ -85,7 +85,7 @@ each note. Before, each opening of its space posted the last note again.
 - Another `:version`, another `function` or `watch` in the manifest: it runs at the next
   opening. Its calls with the same arguments are answered from the record; other ones are made.
 - `:effects :pure` says that it calls nothing. Such a function is computed at every opening, as
-  all were before 0.47.0, so a change of it shows without a version. Without the key nothing is
+  all were before 0.50.0, so a change of it shows without a version. Without the key nothing is
   declared, and nothing declared may be an effect, as for a tool.
 
 **When it has to run again**, because something failed after a call or the process died, a call

@@ -176,7 +176,8 @@
     (ok (= 1 (getf (first (shown space :collab/tasks)) :id)))))
 
 (deftest nobody-writes-the-records
-  "Not the owner either: not as a member, on the board, or by a merge."
+  "Not the owner either: not as a member, on the board, or in a workspace, so a merge has
+nothing of them."
   (with-collab (service space store) ()
     (collab-call service "t-win" "post" "topic=everyone" "text=hello")
     (let ((board (space:space-board space))
@@ -185,12 +186,14 @@
         (ok (signals (space:space-write space member :collab/board '()) 'space:space-forbidden))
         (ok (signals (space:with-space-member (space member)
                        (bb:write-section board :collab/board '()))
-                'space:space-forbidden))
-        (ok (signals (space:with-space-member (space member)
-                       (let ((fork (bb:fork-workspace board (format nil "fork-~a" member))))
-                         (bb:write-section (bb:workspace-blackboard fork) :collab/board '())
-                         (bb:merge-workspace board fork)))
-                'space:space-forbidden)))
+                     'space:space-forbidden))
+        (let ((fork (bb:fork-workspace board (format nil "fork-~a" member))))
+          (ok (signals (space:with-space-member (space member)
+                         (bb:write-section (bb:workspace-blackboard fork) :collab/board '()))
+                       'space:space-forbidden))
+          (space:with-space-member (space member)
+            (bb:merge-workspace fork))
+          (ok (equal before (shown space :collab/board)) "the merge changed nothing")))
       (ok (and before (equal before (shown space :collab/board)))))))
 
 (deftest a-space-that-does-not-declare-them-is-refused

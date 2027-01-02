@@ -112,7 +112,7 @@
                         :tool-name "space" :arguments (list "space" (space:space-name s)))
                        :space/manifest)
                       :sections)))
-         (ok (equal '("collab/tasks" "plan" "prompt" "result") (sections "token-win")))
+         (ok (equal '("collab/tasks" "plan" "prompt" "result" "space/draft") (sections "token-win")))
          (ok (equal (getf (bb:read-section (space:space-board s) :space/manifest) :sections)
                     (sections "token-owner"))))))))
 

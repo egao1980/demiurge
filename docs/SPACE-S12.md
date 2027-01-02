@@ -113,7 +113,7 @@ There is no arithmetic in rules: a coefficient is a field of a section or a cons
 - After a reopen the next `run-space` solves again. An answer that did not change is not
   written again. With a registered `backend` it solves only when the facts, the rules or the
   `:version` of the backend are others than for the answer that is there
-  ([S5a](SPACE-S5A.md), since 0.47.0).
+  ([S5a](SPACE-S5A.md), since 0.50.0).
 
 ## The reasons
 
